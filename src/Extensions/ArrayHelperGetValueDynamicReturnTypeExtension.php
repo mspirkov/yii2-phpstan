@@ -119,7 +119,8 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
     }
 
     /**
-     * Whether every class whose methods `getValue()` calls keeps the lookup methods of `BaseArrayHelper`.
+     * Whether every class whose methods `getValue()` calls is a subclass of `BaseArrayHelper` that keeps its lookup
+     * methods.
      */
     private function hasBaseLookupMethods(StaticCall $methodCall, Scope $scope): bool
     {
@@ -129,6 +130,11 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         }
 
         foreach ($classReflections as $classReflection) {
+            // A class in a union of class-strings may have `getValue()` only through `@method` or `__callStatic()`
+            if (!$this->expressionTypeAnalyzer->isClassReflectionOf($classReflection, BaseArrayHelper::class)) {
+                return false;
+            }
+
             foreach (self::LOOKUP_METHODS as $methodName) {
                 $declaringClass = $classReflection->getNativeMethod($methodName)->getDeclaringClass();
                 if ($declaringClass->getName() !== BaseArrayHelper::class) {
