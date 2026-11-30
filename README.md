@@ -326,6 +326,22 @@ Yii::$app->params;             // array{adminEmail: string, pageSize: int}
 Yii::$app->params['pageSzie']; // ✗ Offset 'pageSzie' does not exist
 ```
 
+### `ArrayHelper::getValue()` return type
+
+Resolves the value at a key, a dotted path or a key path in arrays and object properties, with the default value for a key that may be missing.
+
+```php
+/** @var array{mail: array{host: string, port: int}} $config */
+ArrayHelper::getValue($config, 'mail.port');            // int instead of mixed
+ArrayHelper::getValue($config, ['mail', 'host']);       // string instead of mixed
+ArrayHelper::getValue($config, 'mail.user', 'guest');   // 'guest' instead of mixed
+ArrayHelper::getValue(Yii::$app->params, 'adminEmail'); // string, from the params of the config
+ArrayHelper::getValue($post, 'author.name');            // string|null for a nullable `author` relation
+
+/** @var yii\web\Application $app */
+ArrayHelper::getValue($app, 'db');                      // the class of the db component in the config
+```
+
 ### Attached behaviors
 
 Makes the methods and properties of the behaviors attached by `attachBehavior()` / `attachBehaviors()` available on the component until `detachBehavior()` / `detachBehaviors()`.
