@@ -94,7 +94,7 @@ final class ExpressionTypeAnalyzer
      */
     public function isObjectOf(Expr $expr, Scope $scope, string $className): bool
     {
-        return (new ObjectType($className))->isSuperTypeOf($scope->getType($expr))->yes();
+        return $this->isTypeOf($scope->getType($expr), $className);
     }
 
     /**
