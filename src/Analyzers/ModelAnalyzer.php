@@ -7,11 +7,21 @@ namespace MSpirkov\Yii2\PHPStan\Analyzers;
 use PhpParser\Node\Expr;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
+use PHPStan\Type\Type;
 use yii\base\DynamicModel;
 use yii\base\Model;
+use yii\db\BaseActiveRecord;
 
 final class ModelAnalyzer
 {
+    /**
+     * The `ArrayAccess` methods of models that resolve the elements as properties, and the classes that declare them.
+     */
+    private const ELEMENT_METHODS = [
+        'offsetExists' => [Model::class, BaseActiveRecord::class],
+        'offsetGet' => [Model::class],
+    ];
+
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
     public function __construct(ExpressionTypeAnalyzer $expressionTypeAnalyzer)
@@ -28,6 +38,28 @@ final class ModelAnalyzer
         );
 
         return $this->shouldSkipAttributeExistenceCheck($classReflection) ? null : $classReflection;
+    }
+
+    /**
+     * Whether the models of the type resolve their `ArrayAccess` elements as their properties, i.e. don't override
+     * `offsetExists()` or `offsetGet()`.
+     */
+    public function hasPropertiesAsElements(Type $modelType): bool
+    {
+        foreach ($modelType->getObjectClassReflections() as $classReflection) {
+            if (!$this->expressionTypeAnalyzer->isClassReflectionOf($classReflection, Model::class)) {
+                continue;
+            }
+
+            foreach (self::ELEMENT_METHODS as $methodName => $declaringClasses) {
+                $declaringClass = $classReflection->getNativeMethod($methodName)->getDeclaringClass();
+                if (!in_array($declaringClass->getName(), $declaringClasses, true)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /**

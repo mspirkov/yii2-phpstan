@@ -7,7 +7,9 @@ namespace MSpirkov\Yii2\PHPStan\Extensions;
 use ArrayAccess;
 use Closure;
 use MSpirkov\Yii2\PHPStan\Analyzers\ApplicationConfigAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\ModelAnalyzer;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrayDimFetch;
@@ -34,7 +36,6 @@ use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\TypeUtils;
 use yii\base\Application;
 use yii\base\Model;
-use yii\db\BaseActiveRecord;
 use yii\helpers\BaseArrayHelper;
 
 /**
@@ -48,24 +49,24 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
      */
     private const LOOKUP_METHODS = ['getValue', 'keyExists'];
 
-    /**
-     * The `ArrayAccess` methods of models that resolve the elements as properties, and the classes that declare them.
-     */
-    private const MODEL_ELEMENT_METHODS = [
-        'offsetExists' => [Model::class, BaseActiveRecord::class],
-        'offsetGet' => [Model::class],
-    ];
-
     private ApplicationConfigAnalyzer $applicationConfigAnalyzer;
+
+    private BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer;
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
+    private ModelAnalyzer $modelAnalyzer;
+
     public function __construct(
         ApplicationConfigAnalyzer $applicationConfigAnalyzer,
-        ExpressionTypeAnalyzer $expressionTypeAnalyzer
+        BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer,
+        ExpressionTypeAnalyzer $expressionTypeAnalyzer,
+        ModelAnalyzer $modelAnalyzer
     ) {
         $this->applicationConfigAnalyzer = $applicationConfigAnalyzer;
+        $this->baseObjectPropertyAnalyzer = $baseObjectPropertyAnalyzer;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
+        $this->modelAnalyzer = $modelAnalyzer;
     }
 
     public function getClass(): string
@@ -410,7 +411,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         Scope $scope,
         ?Expr $objectExpr
     ): ?Type {
-        if ($this->isDeclaredProperty($objectType, $key)) {
+        if ($this->baseObjectPropertyAnalyzer->hasDeclaredProperty($objectType, $key)) {
             return $this->resolveProperty($objectType, $key, $scope, $objectExpr);
         }
 
@@ -444,17 +445,15 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
             return $configuredType;
         }
 
-        if ($this->hasNonPublicDeclaredProperty($objectType, $name)) {
-            return null;
-        }
-
-        if (!$objectType->hasInstanceProperty($name)->yes()) {
+        // A declared property that isn't public is read through `__get()` from outside the class, but directly by
+        // `offsetGet()` of a model, so its type depends on how it's looked up
+        if ($this->baseObjectPropertyAnalyzer->hasNonPublicDeclaredProperty($objectType, $name)) {
             return null;
         }
 
         // `getValue()` reads the property from outside the class
-        $property = $objectType->getInstanceProperty($name, $scope);
-        if (!$property->isPublic() || !$property->isReadable()) {
+        $propertyType = $this->baseObjectPropertyAnalyzer->findPublicReadableType($objectType, $name, $scope);
+        if ($propertyType === null) {
             return null;
         }
 
@@ -463,7 +462,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
             ? new PropertyFetch($objectExpr, new Identifier($name))
             : null;
 
-        return $this->narrowToFetchedType($property->getReadableType(), $propertyFetch, $scope);
+        return $this->narrowToFetchedType($propertyType, $propertyFetch, $scope);
     }
 
     /**
@@ -476,7 +475,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
             return null;
         }
 
-        if ($name !== 'params' && $this->isDeclaredProperty($objectType, $name)) {
+        if ($name !== 'params' && $this->baseObjectPropertyAnalyzer->hasDeclaredProperty($objectType, $name)) {
             return null;
         }
 
@@ -497,7 +496,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
     private function hasPropertiesAsElements(Type $objectType): bool
     {
         if ($this->expressionTypeAnalyzer->isTypeOf($objectType, Model::class)) {
-            return $this->keepsModelElementMethods($objectType);
+            return $this->modelAnalyzer->hasPropertiesAsElements($objectType);
         }
 
         if ($objectType->getObjectClassReflections() === []) {
@@ -505,54 +504,6 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         }
 
         return !$this->expressionTypeAnalyzer->isTypeAnyOf($objectType, [ArrayAccess::class]);
-    }
-
-    private function keepsModelElementMethods(Type $objectType): bool
-    {
-        foreach ($objectType->getObjectClassReflections() as $classReflection) {
-            if (!$this->expressionTypeAnalyzer->isClassReflectionOf($classReflection, Model::class)) {
-                continue;
-            }
-
-            foreach (self::MODEL_ELEMENT_METHODS as $methodName => $declaringClasses) {
-                $declaringClass = $classReflection->getNativeMethod($methodName)->getDeclaringClass();
-                if (!in_array($declaringClass->getName(), $declaringClasses, true)) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * A declared property that isn't public is read through `__get()` from outside the class, but directly by
-     * `offsetGet()` of a model, so its type depends on how it's looked up.
-     */
-    private function hasNonPublicDeclaredProperty(Type $objectType, string $name): bool
-    {
-        foreach ($objectType->getObjectClassReflections() as $classReflection) {
-            if (!$classReflection->hasNativeProperty($name)) {
-                continue;
-            }
-
-            if (!$classReflection->getNativeProperty($name)->isPublic()) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function isDeclaredProperty(Type $objectType, string $name): bool
-    {
-        foreach ($objectType->getObjectClassReflections() as $classReflection) {
-            if ($classReflection->hasNativeProperty($name)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

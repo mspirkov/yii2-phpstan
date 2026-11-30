@@ -85,6 +85,52 @@ final class BaseObjectPropertyAnalyzer
     }
 
     /**
+     * Whether a class of the object natively declares the property, which `property_exists()` finds.
+     */
+    public function hasDeclaredProperty(Type $objectType, string $propertyName): bool
+    {
+        foreach ($objectType->getObjectClassReflections() as $classReflection) {
+            if ($classReflection->hasNativeProperty($propertyName)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function hasNonPublicDeclaredProperty(Type $objectType, string $propertyName): bool
+    {
+        foreach ($objectType->getObjectClassReflections() as $classReflection) {
+            if (!$classReflection->hasNativeProperty($propertyName)) {
+                continue;
+            }
+
+            if (!$classReflection->getNativeProperty($propertyName)->isPublic()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The type of a property that is read from outside the class, or `null` when it may not exist or can't be read.
+     */
+    public function findPublicReadableType(Type $objectType, string $propertyName, Scope $scope): ?Type
+    {
+        if (!$objectType->hasInstanceProperty($propertyName)->yes()) {
+            return null;
+        }
+
+        $property = $objectType->getInstanceProperty($propertyName, $scope);
+        if (!$property->isPublic() || !$property->isReadable()) {
+            return null;
+        }
+
+        return $property->getReadableType();
+    }
+
+    /**
      * Attribute names coming from free-form config (e.g. model `rules()` or
      * `attributeLabels()` keys) may reference relation properties (`user.name`) or
      * arbitrary expressions (`COALESCE(map_id, 0)`) a custom validator interprets on its
