@@ -28,6 +28,7 @@ use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\TypeUtils;
 use yii\base\Application;
 use yii\base\Model;
+use yii\db\BaseActiveRecord;
 use yii\helpers\BaseArrayHelper;
 
 /**
@@ -40,6 +41,14 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
      * The methods of `BaseArrayHelper` whose lookup rules are followed, so a subclass mustn't override them.
      */
     private const LOOKUP_METHODS = ['getValue', 'keyExists'];
+
+    /**
+     * The `ArrayAccess` methods of models that resolve the elements as properties, and the classes that declare them.
+     */
+    private const MODEL_ELEMENT_METHODS = [
+        'offsetExists' => [Model::class, BaseActiveRecord::class],
+        'offsetGet' => [Model::class],
+    ];
 
     private ApplicationConfigAnalyzer $applicationConfigAnalyzer;
 
@@ -397,14 +406,15 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
     }
 
     /**
-     * Whether the elements of the object are its properties: those of a model are, other `ArrayAccess` objects may
-     * have elements that differ from them. A subclass of a class that doesn't implement `ArrayAccess` is taken not to
-     * implement it either, while an object without a class, like an object shape, may be any object.
+     * Whether the elements of the object are its properties: those of a model are, unless it overrides how they're
+     * looked up, other `ArrayAccess` objects may have elements that differ from them. A subclass of a class that doesn't
+     * implement `ArrayAccess` is taken not to implement it either, while an object without a class, like an object
+     * shape, may be any object.
      */
     private function hasPropertiesAsElements(Type $objectType): bool
     {
         if ($this->expressionTypeAnalyzer->isTypeOf($objectType, Model::class)) {
-            return true;
+            return $this->keepsModelElementMethods($objectType);
         }
 
         if ($objectType->getObjectClassReflections() === []) {
@@ -412,6 +422,24 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         }
 
         return !$this->expressionTypeAnalyzer->isTypeAnyOf($objectType, [ArrayAccess::class]);
+    }
+
+    private function keepsModelElementMethods(Type $objectType): bool
+    {
+        foreach ($objectType->getObjectClassReflections() as $classReflection) {
+            if (!$this->expressionTypeAnalyzer->isClassReflectionOf($classReflection, Model::class)) {
+                continue;
+            }
+
+            foreach (self::MODEL_ELEMENT_METHODS as $methodName => $declaringClasses) {
+                $declaringClass = $classReflection->getNativeMethod($methodName)->getDeclaringClass();
+                if (!in_array($declaringClass->getName(), $declaringClasses, true)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /**

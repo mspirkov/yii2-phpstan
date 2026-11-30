@@ -17,6 +17,8 @@ use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\KeyExistsA
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\MagicArrayHelper;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\Passthrough;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\Record;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\SettingsModel;
+use yii\base\Model;
 use yii\helpers\ArrayHelper;
 
 use function PHPStan\Testing\assertType;
@@ -95,13 +97,16 @@ function generalArrays(
 
 /**
  * @param Item&Countable $countableItem
+ * @param Model&Countable $countableModel
  */
 function objects(
     Holder $holder,
     Item $item,
     Item $countableItem,
+    Model $countableModel,
     Record $record,
     Bag $bag,
+    SettingsModel $settings,
     Attributes $attributes
 ): void {
     assertType('int', ArrayHelper::getValue($item, 'count'));
@@ -119,6 +124,8 @@ function objects(
     assertType('int', ArrayHelper::getValue($record, 'count'));
     assertType('int|null', ArrayHelper::getValue($record, 'item.count'));
     assertType('int|null', ArrayHelper::getValue($holder, 'record.count'));
+    assertType('int', ArrayHelper::getValue($settings, 'count'));
+    assertType('string', ArrayHelper::getValue($countableModel, 'scenario'));
 
     assertType('42', ArrayHelper::getValue($attributes, 'a.b', 42));
 }
@@ -132,6 +139,7 @@ function objects(
  * @param list<mixed> $args
  * @param object{foo: int} $objectShape
  * @param array{count: int}|Item $arrayOrObject
+ * @param array{settings: SettingsModel} $settingsShape
  * @param class-string<ArrayHelper> $helper
  * @param class-string<ExtendedArrayHelper>|class-string<KeyExistsArrayHelper> $finalHelper
  * @param class-string<ExtendedArrayHelper>|class-string<MagicArrayHelper> $magicHelper
@@ -149,6 +157,7 @@ function skipped(
     Bag $bag,
     object $objectShape,
     $arrayOrObject,
+    array $settingsShape,
     array $args,
     string $helper,
     string $finalHelper,
@@ -198,6 +207,7 @@ function skipped(
     assertType('mixed', ArrayHelper::getValue($holder, 'bag.label'));
     assertType('mixed', ArrayHelper::getValue($holder, 'record.status'));
     assertType('mixed', ArrayHelper::getValue($record, 'password', 'def'));
+    assertType('mixed', ArrayHelper::getValue($settingsShape, 'settings.count'));
     assertType('mixed', ArrayHelper::getValue($bag, 'size'));
     assertType('mixed', ArrayHelper::getValue($bag, 'label.length'));
     assertType('mixed', ArrayHelper::getValue($objectShape, 'foo'));
