@@ -9,6 +9,8 @@ use MSpirkov\Yii2\PHPStan\Config\ApplicationConfigProvider;
 use MSpirkov\Yii2\PHPStan\Resolvers\ConfigValueTypeResolver;
 use PHPStan\Analyser\Scope;
 use PHPStan\Type\Generic\GenericObjectType;
+use PHPStan\Type\MixedType;
+use PHPStan\Type\NeverType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\ObjectWithoutClassType;
 use PHPStan\Type\Type;
@@ -66,6 +68,29 @@ final class ApplicationConfigAnalyzer
             $scope,
             fn(array $config): ?Type => $this->resolveConfigModuleType($id, $config)
         );
+    }
+
+    /**
+     * Resolves `params` or a component of the application from the config.
+     */
+    public function resolveApplicationPropertyType(string $name, Scope $scope): ?Type
+    {
+        return $name === 'params' ? $this->resolveParamsType($scope) : $this->resolveComponentType($name, $scope);
+    }
+
+    /**
+     * Keeps what the declared property type knows beyond the configured class, e.g. the identity class of
+     * `yii\web\User<TIdentity>` from `yiiAppTypes`. A configured class unrelated to the declared type wins.
+     */
+    public function narrowToDeclaredPropertyType(Type $type, Type $applicationType, string $name, Scope $scope): Type
+    {
+        $property = $scope->getInstancePropertyReflection($applicationType, $name);
+        $intersection = TypeCombinator::intersect(
+            $type,
+            $property !== null ? $property->getReadableType() : new MixedType()
+        );
+
+        return (new NeverType())->isSuperTypeOf($intersection)->yes() ? $type : $intersection;
     }
 
     public function resolveParamsType(Scope $scope): ?Type
