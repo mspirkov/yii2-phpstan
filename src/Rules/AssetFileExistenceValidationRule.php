@@ -241,7 +241,7 @@ final class AssetFileExistenceValidationRule implements Rule
             return null;
         }
 
-        return substr($file, 0, strcspn($file, '?#'));
+        return substr($file, 0, strcspn($file, '?#')) . '';
     }
 
     /**

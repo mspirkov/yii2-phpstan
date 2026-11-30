@@ -70,8 +70,6 @@ final class ViewFileAnalyzer
     }
 
     /**
-     * @param string $file the analysed file, aliases are resolved for its code
-     *
      * @return array{message: string, tip: string|null}|null
      */
     public function findControllerViewProblem(ClassReflection $controller, string $view, string $file): ?array
@@ -80,8 +78,6 @@ final class ViewFileAnalyzer
     }
 
     /**
-     * @param string $file the analysed file, aliases are resolved for its code
-     *
      * @return array{message: string, tip: string|null}|null
      */
     public function findRenderedViewProblem(?string $viewFile, string $view, string $file): ?array
