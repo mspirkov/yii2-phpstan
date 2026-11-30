@@ -152,8 +152,7 @@ function objects(
     Model $countableModel,
     Record $record,
     Bag $bag,
-    SettingsModel $settings,
-    Attributes $attributes
+    SettingsModel $settings
 ): void {
     assertType('int', ArrayHelper::getValue($item, 'count'));
     assertType('string', ArrayHelper::getValue($item, 'label'));
@@ -172,8 +171,6 @@ function objects(
     assertType('int|null', ArrayHelper::getValue($holder, 'record.count'));
     assertType('int', ArrayHelper::getValue($settings, 'count'));
     assertType('string', ArrayHelper::getValue($countableModel, 'scenario'));
-
-    assertType('42', ArrayHelper::getValue($attributes, 'a.b', 42));
 }
 
 /**
@@ -203,6 +200,7 @@ function skipped(
     Bag $bag,
     object $objectShape,
     stdClass $std,
+    Attributes $attributes,
     $arrayOrObject,
     array $settingsShape,
     array $args,
@@ -261,4 +259,6 @@ function skipped(
     assertType('mixed', ArrayHelper::getValue($std, ''));
     assertType('mixed', ArrayHelper::getValue($std, ['']));
     assertType('mixed', ArrayHelper::getValue($std, '.x'));
+    assertType('mixed', ArrayHelper::getValue($std, 'a.b'));
+    assertType('mixed', ArrayHelper::getValue($attributes, 'a.b', 42));
 }

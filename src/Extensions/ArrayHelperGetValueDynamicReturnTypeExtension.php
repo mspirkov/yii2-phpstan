@@ -419,6 +419,11 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
             return $this->resolveObjectElement($objectType, $key, $scope, $objectExpr);
         }
 
+        // A universal object crate may have a dynamic property named by the whole key
+        if ($objectType->hasInstanceProperty($key)->yes()) {
+            return null;
+        }
+
         if (!$this->hasPropertiesAsElements($objectType)) {
             return null;
         }
