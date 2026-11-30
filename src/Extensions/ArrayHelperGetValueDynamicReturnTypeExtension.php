@@ -9,8 +9,14 @@ use Closure;
 use MSpirkov\Yii2\PHPStan\Analyzers\ApplicationConfigAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use PhpParser\Node\Arg;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\ArrayDimFetch;
+use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\StaticCall;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\Int_;
+use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\MethodReflection;
@@ -102,10 +108,10 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         }
 
         if ($keyType->isArray()->yes()) {
-            return $this->resolveKeyPath($arrayType, $keyType, $defaultType, $scope);
+            return $this->resolveKeyPath($arrayType, $keyType, $defaultType, $scope, $args[0]->value);
         }
 
-        return $this->resolveKey($arrayType, $keyType, $defaultType, $scope);
+        return $this->resolveKey($arrayType, $keyType, $defaultType, $scope, $args[0]->value);
     }
 
     /**
@@ -199,8 +205,13 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         return true;
     }
 
-    private function resolveKeyPath(Type $arrayType, Type $keyType, Type $defaultType, Scope $scope): ?Type
-    {
+    private function resolveKeyPath(
+        Type $arrayType,
+        Type $keyType,
+        Type $defaultType,
+        Scope $scope,
+        Expr $arrayExpr
+    ): ?Type {
         $keyArrays = $keyType->getConstantArrays();
         if (count($keyArrays) !== 1) {
             return null;
@@ -217,20 +228,28 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
             return null;
         }
 
-        // The lookups before the last key don't pass the default value on
+        // The lookups before the last key don't pass the default value on. Only the first one reads the argument.
         $type = $arrayType;
+        $typeExpr = $arrayExpr;
         foreach ($keyParts as $keyPart) {
-            $type = $this->resolveKey($type, $keyPart, new NullType(), $scope);
+            $type = $this->resolveKey($type, $keyPart, new NullType(), $scope, $typeExpr);
             if ($type === null) {
                 return null;
             }
+
+            $typeExpr = null;
         }
 
-        return $this->resolveKey($type, $lastKeyPart, $defaultType, $scope);
+        return $this->resolveKey($type, $lastKeyPart, $defaultType, $scope, $typeExpr);
     }
 
-    private function resolveKey(Type $arrayType, Type $keyType, Type $defaultType, Scope $scope): ?Type
-    {
+    private function resolveKey(
+        Type $arrayType,
+        Type $keyType,
+        Type $defaultType,
+        Scope $scope,
+        ?Expr $arrayExpr
+    ): ?Type {
         $keys = $keyType->getConstantScalarValues();
         if ($keys === []) {
             return $this->resolveNonConstantKey($arrayType, $keyType, $defaultType);
@@ -242,7 +261,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
                 return null;
             }
 
-            $type = $this->resolveConstantKey($arrayType, $key, $defaultType, $scope, false);
+            $type = $this->resolveConstantKey($arrayType, $key, $defaultType, $scope, false, $arrayExpr);
             if ($type === null) {
                 return null;
             }
@@ -277,22 +296,32 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
      * @param int|string $key
      * @param bool $isLastPathPart Whether the key is the part after the last dot of a dotted path. Such a part is
      *     looked up among the elements of `ArrayAccess` before the properties.
+     * @param Expr|null $arrayExpr The argument that `$arrayType` is the type of, when the key is looked up in it
+     *     directly, so the elements and properties narrowed in the scope can be used
      */
     private function resolveConstantKey(
         Type $arrayType,
         $key,
         Type $defaultType,
         Scope $scope,
-        bool $isLastPathPart
+        bool $isLastPathPart,
+        ?Expr $arrayExpr
     ): ?Type {
-        $arrayElementType = $this->resolveArrayElements($arrayType, $key, $defaultType, $scope);
+        $arrayElementType = $this->resolveArrayElements($arrayType, $key, $defaultType, $scope, $arrayExpr);
         if ($arrayElementType === null) {
             return null;
         }
 
         $types = [$arrayElementType];
         foreach ($this->getNonArrayMemberTypes($arrayType) as $memberType) {
-            $type = $this->resolveConstantKeyOfNonArray($memberType, (string) $key, $defaultType, $scope, $isLastPathPart);
+            $type = $this->resolveConstantKeyOfNonArray(
+                $memberType,
+                (string) $key,
+                $defaultType,
+                $scope,
+                $isLastPathPart,
+                $arrayExpr
+            );
             if ($type === null) {
                 return null;
             }
@@ -308,10 +337,11 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         string $key,
         Type $defaultType,
         Scope $scope,
-        bool $isLastPathPart
+        bool $isLastPathPart,
+        ?Expr $arrayExpr
     ): ?Type {
         if ($this->hasNoElements($memberType)) {
-            return $this->resolveDottedPath($memberType, $key, $defaultType, $scope);
+            return $this->resolveDottedPath($memberType, $key, $defaultType, $scope, null);
         }
 
         if (!$memberType->isObject()->yes()) {
@@ -319,8 +349,8 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         }
 
         return $isLastPathPart
-            ? $this->resolveObjectElement($memberType, $key, $scope)
-            : $this->resolveObjectKey($memberType, $key, $defaultType, $scope);
+            ? $this->resolveObjectElement($memberType, $key, $scope, $arrayExpr)
+            : $this->resolveObjectKey($memberType, $key, $defaultType, $scope, $arrayExpr);
     }
 
     /**
@@ -329,17 +359,17 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
      *
      * @param int|string $key
      */
-    private function resolveArrayElements(Type $type, $key, Type $defaultType, Scope $scope): ?Type
+    private function resolveArrayElements(Type $type, $key, Type $defaultType, Scope $scope, ?Expr $arrayExpr): ?Type
     {
         $arrayType = TypeCombinator::intersect($type, $this->createArrayType());
         $offsetType = $this->createOffsetType($key);
         if ($arrayType->hasOffsetValueType($offsetType)->yes()) {
-            return $arrayType->getOffsetValueType($offsetType);
+            return $this->narrowToElement($arrayType->getOffsetValueType($offsetType), $arrayExpr, $key, $scope);
         }
 
         $types = [];
         foreach ($arrayType->getArrays() as $memberType) {
-            $memberElementType = $this->resolveArrayElement($memberType, $key, $defaultType, $scope);
+            $memberElementType = $this->resolveArrayElement($memberType, $key, $defaultType, $scope, $arrayExpr);
             if ($memberElementType === null) {
                 return null;
             }
@@ -353,16 +383,16 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
     /**
      * @param int|string $key
      */
-    private function resolveArrayElement(Type $arrayType, $key, Type $defaultType, Scope $scope): ?Type
+    private function resolveArrayElement(Type $arrayType, $key, Type $defaultType, Scope $scope, ?Expr $arrayExpr): ?Type
     {
         $offsetType = $this->createOffsetType($key);
         $hasOffset = $arrayType->hasOffsetValueType($offsetType);
         if ($hasOffset->yes()) {
-            return $arrayType->getOffsetValueType($offsetType);
+            return $this->narrowToElement($arrayType->getOffsetValueType($offsetType), $arrayExpr, $key, $scope);
         }
 
         // A key without the element is looked up as a dotted path
-        $pathType = $this->resolveDottedPath($arrayType, (string) $key, $defaultType, $scope);
+        $pathType = $this->resolveDottedPath($arrayType, (string) $key, $defaultType, $scope, $arrayExpr);
         if ($pathType === null || $hasOffset->no()) {
             return $pathType;
         }
@@ -373,36 +403,41 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
     /**
      * Looks up a whole key: a declared property first, then the elements of `ArrayAccess`, then a dotted path.
      */
-    private function resolveObjectKey(Type $objectType, string $key, Type $defaultType, Scope $scope): ?Type
-    {
+    private function resolveObjectKey(
+        Type $objectType,
+        string $key,
+        Type $defaultType,
+        Scope $scope,
+        ?Expr $objectExpr
+    ): ?Type {
         if ($this->isDeclaredProperty($objectType, $key)) {
-            return $this->resolveProperty($objectType, $key, $scope);
+            return $this->resolveProperty($objectType, $key, $scope, $objectExpr);
         }
 
         if (strpos($key, '.') === false) {
-            return $this->resolveObjectElement($objectType, $key, $scope);
+            return $this->resolveObjectElement($objectType, $key, $scope, $objectExpr);
         }
 
         if (!$this->hasPropertiesAsElements($objectType)) {
             return null;
         }
 
-        return $this->resolveDottedPath($objectType, $key, $defaultType, $scope);
+        return $this->resolveDottedPath($objectType, $key, $defaultType, $scope, $objectExpr);
     }
 
     /**
      * Looks up a key without a dot among the elements of `ArrayAccess`, then among the properties.
      */
-    private function resolveObjectElement(Type $objectType, string $name, Scope $scope): ?Type
+    private function resolveObjectElement(Type $objectType, string $name, Scope $scope, ?Expr $objectExpr): ?Type
     {
         if (!$this->hasPropertiesAsElements($objectType)) {
             return null;
         }
 
-        return $this->resolveProperty($objectType, $name, $scope);
+        return $this->resolveProperty($objectType, $name, $scope, $objectExpr);
     }
 
-    private function resolveProperty(Type $objectType, string $name, Scope $scope): ?Type
+    private function resolveProperty(Type $objectType, string $name, Scope $scope, ?Expr $objectExpr): ?Type
     {
         $configuredType = $this->resolveConfiguredApplicationProperty($objectType, $name, $scope);
         if ($configuredType !== null) {
@@ -423,7 +458,12 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
             return null;
         }
 
-        return $property->getReadableType();
+        // An identifier can't be empty, while a dynamic property's name can
+        $propertyFetch = $objectExpr !== null && $name !== ''
+            ? new PropertyFetch($objectExpr, new Identifier($name))
+            : null;
+
+        return $this->narrowToFetchedType($property->getReadableType(), $propertyFetch, $scope);
     }
 
     /**
@@ -519,19 +559,25 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
      * Looks up the part before the last dot as a whole key with the default value, and the last part in what it
      * resolves to.
      */
-    private function resolveDottedPath(Type $arrayType, string $key, Type $defaultType, Scope $scope): ?Type
-    {
+    private function resolveDottedPath(
+        Type $arrayType,
+        string $key,
+        Type $defaultType,
+        Scope $scope,
+        ?Expr $arrayExpr
+    ): ?Type {
         $position = strrpos($key, '.');
         if ($position === false) {
             return $defaultType;
         }
 
-        $parentType = $this->resolveConstantKey($arrayType, substr($key, 0, $position) . '', $defaultType, $scope, false);
+        $parentKey = substr($key, 0, $position) . '';
+        $parentType = $this->resolveConstantKey($arrayType, $parentKey, $defaultType, $scope, false, $arrayExpr);
         if ($parentType === null) {
             return null;
         }
 
-        return $this->resolveConstantKey($parentType, substr($key, $position + 1) . '', $defaultType, $scope, true);
+        return $this->resolveConstantKey($parentType, substr($key, $position + 1) . '', $defaultType, $scope, true, null);
     }
 
     /**
@@ -570,6 +616,34 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         }
 
         return $type->isScalar()->yes();
+    }
+
+    /**
+     * @param int|string $key
+     */
+    private function narrowToElement(Type $type, ?Expr $arrayExpr, $key, Scope $scope): Type
+    {
+        if ($arrayExpr === null) {
+            return $type;
+        }
+
+        $keyExpr = is_int($key) ? new Int_($key) : new String_($key);
+
+        return $this->narrowToFetchedType($type, new ArrayDimFetch($arrayExpr, $keyExpr), $scope);
+    }
+
+    /**
+     * Narrows a type to that of the same element or property read in the scope, e.g. after a `null` check of it.
+     */
+    private function narrowToFetchedType(Type $type, ?Expr $fetchExpr, Scope $scope): Type
+    {
+        if ($fetchExpr === null) {
+            return $type;
+        }
+
+        $narrowedType = TypeCombinator::intersect($type, $scope->getType($fetchExpr));
+
+        return $this->isNever($narrowedType) ? $type : $narrowedType;
     }
 
     /**

@@ -18,6 +18,7 @@ use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\MagicArray
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\Passthrough;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\Record;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\SettingsModel;
+use stdClass;
 use yii\base\Model;
 use yii\helpers\ArrayHelper;
 
@@ -125,6 +126,22 @@ function knownKeys(array $map, array $list): void
 }
 
 /**
+ * @param array{a: int|null} $shape
+ */
+function narrowedValues(Holder $holder, array $shape): void
+{
+    if ($holder->nullableItem !== null) {
+        assertType(Item::class, ArrayHelper::getValue($holder, 'nullableItem'));
+        assertType('int', ArrayHelper::getValue($holder, 'nullableItem.count'));
+        assertType('int', ArrayHelper::getValue($holder, ['nullableItem', 'count']));
+    }
+
+    if ($shape['a'] !== null) {
+        assertType('int', ArrayHelper::getValue($shape, 'a'));
+    }
+}
+
+/**
  * @param Item&Countable $countableItem
  * @param Model&Countable $countableModel
  */
@@ -185,6 +202,7 @@ function skipped(
     Record $record,
     Bag $bag,
     object $objectShape,
+    stdClass $std,
     $arrayOrObject,
     array $settingsShape,
     array $args,
@@ -240,4 +258,7 @@ function skipped(
     assertType('mixed', ArrayHelper::getValue($bag, 'size'));
     assertType('mixed', ArrayHelper::getValue($bag, 'label.length'));
     assertType('mixed', ArrayHelper::getValue($objectShape, 'foo'));
+    assertType('mixed', ArrayHelper::getValue($std, ''));
+    assertType('mixed', ArrayHelper::getValue($std, ['']));
+    assertType('mixed', ArrayHelper::getValue($std, '.x'));
 }
