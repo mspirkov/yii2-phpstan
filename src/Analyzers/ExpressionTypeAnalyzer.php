@@ -98,6 +98,14 @@ final class ExpressionTypeAnalyzer
     }
 
     /**
+     * @param class-string $className
+     */
+    public function isTypeOf(Type $type, string $className): bool
+    {
+        return (new ObjectType($className))->isSuperTypeOf($type)->yes();
+    }
+
+    /**
      * @param class-string $parentClass
      */
     public function getSingleClassReflectionOf(Expr $expr, Scope $scope, string $parentClass): ?ClassReflection

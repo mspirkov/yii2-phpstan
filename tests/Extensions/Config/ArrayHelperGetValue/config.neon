@@ -1,0 +1,10 @@
+parameters:
+	universalObjectCratesClasses:
+		- MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\Attributes
+	mspirkovYii2:
+		applicationConfigs:
+			-
+				paths:
+					- tests/Extensions/Data/ArrayHelperGetValue/application
+				files:
+					- tests/Extensions/Data/ArrayHelperGetValue/application/config/main.php
