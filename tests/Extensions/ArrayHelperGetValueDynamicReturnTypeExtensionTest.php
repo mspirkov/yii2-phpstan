@@ -9,6 +9,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtensionTest extends AbstractTe
     public static function dataFiles(): iterable
     {
         yield 'code' => [__DIR__ . '/Data/ArrayHelperGetValue/code.php'];
+        yield 'PHPDoc final helper' => [__DIR__ . '/Data/ArrayHelperGetValue/Helpers/DocFinalArrayHelper.php'];
         yield 'final helper' => [__DIR__ . '/Data/ArrayHelperGetValue/Helpers/FinalArrayHelper.php'];
         yield 'keyExists() overriding helper' => [
             __DIR__ . '/Data/ArrayHelperGetValue/Helpers/KeyExistsOverridingArrayHelper.php',

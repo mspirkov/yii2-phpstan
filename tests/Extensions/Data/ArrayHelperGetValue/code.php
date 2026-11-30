@@ -9,6 +9,7 @@ use Countable;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\Attributes;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\Bag;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\CustomArrayHelper;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\DocFinalArrayHelper;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\ExtendedArrayHelper;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\Holder;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\Item;
@@ -134,6 +135,7 @@ function objects(
  * @param class-string<ArrayHelper> $helper
  * @param class-string<ExtendedArrayHelper>|class-string<KeyExistsArrayHelper> $finalHelper
  * @param class-string<ExtendedArrayHelper>|class-string<MagicArrayHelper> $magicHelper
+ * @param class-string<DocFinalArrayHelper> $docFinalHelper
  * @param never $never
  */
 function skipped(
@@ -151,6 +153,7 @@ function skipped(
     string $helper,
     string $finalHelper,
     string $magicHelper,
+    string $docFinalHelper,
     string $key,
     int $index,
     bool $flag,
@@ -167,6 +170,7 @@ function skipped(
     assertType('mixed', $helper::getValue($shape, 'a'));
     assertType('mixed', $finalHelper::getValue($shape, 'a'));
     assertType('mixed', $magicHelper::getValue($shape, 'a'));
+    assertType('mixed', $docFinalHelper::getValue($shape, 'a'));
     assertType('bool', ArrayHelper::isIndexed($shape));
 
     assertType('mixed', ArrayHelper::getValue($shape, $never));

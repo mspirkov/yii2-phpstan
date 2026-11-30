@@ -167,7 +167,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         }
 
         $scopeClassReflection = $scope->getClassReflection();
-        if ($scopeClassReflection === null || !$scopeClassReflection->isFinal()) {
+        if ($scopeClassReflection === null || !$scopeClassReflection->isFinalByKeyword()) {
             return null;
         }
 
@@ -182,7 +182,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
     private function areFinal(array $classReflections): bool
     {
         foreach ($classReflections as $classReflection) {
-            if (!$classReflection->isFinal()) {
+            if (!$classReflection->isFinalByKeyword()) {
                 return false;
             }
         }
