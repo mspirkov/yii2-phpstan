@@ -285,16 +285,12 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         Scope $scope,
         bool $isLastPathPart
     ): ?Type {
-        $types = [];
-        foreach ($this->getArrayMemberTypes($arrayType) as $memberType) {
-            $type = $this->resolveArrayElement($memberType, $key, $defaultType, $scope);
-            if ($type === null) {
-                return null;
-            }
-
-            $types[] = $type;
+        $arrayElementType = $this->resolveArrayElements($arrayType, $key, $defaultType, $scope);
+        if ($arrayElementType === null) {
+            return null;
         }
 
+        $types = [$arrayElementType];
         foreach ($this->getNonArrayMemberTypes($arrayType) as $memberType) {
             $type = $this->resolveConstantKeyOfNonArray($memberType, (string) $key, $defaultType, $scope, $isLastPathPart);
             if ($type === null) {
@@ -328,11 +324,38 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
     }
 
     /**
+     * Resolves the key in the arrays of a union. When they all have the element, e.g. after `isset()`, they're asked as
+     * a whole, since the arrays of a union lose what's known about their keys.
+     *
+     * @param int|string $key
+     */
+    private function resolveArrayElements(Type $type, $key, Type $defaultType, Scope $scope): ?Type
+    {
+        $arrayType = TypeCombinator::intersect($type, $this->createArrayType());
+        $offsetType = $this->createOffsetType($key);
+        if ($arrayType->hasOffsetValueType($offsetType)->yes()) {
+            return $arrayType->getOffsetValueType($offsetType);
+        }
+
+        $types = [];
+        foreach ($arrayType->getArrays() as $memberType) {
+            $memberElementType = $this->resolveArrayElement($memberType, $key, $defaultType, $scope);
+            if ($memberElementType === null) {
+                return null;
+            }
+
+            $types[] = $memberElementType;
+        }
+
+        return TypeCombinator::union(...$types);
+    }
+
+    /**
      * @param int|string $key
      */
     private function resolveArrayElement(Type $arrayType, $key, Type $defaultType, Scope $scope): ?Type
     {
-        $offsetType = (is_int($key) ? new ConstantIntegerType($key) : new ConstantStringType($key))->toArrayKey();
+        $offsetType = $this->createOffsetType($key);
         $hasOffset = $arrayType->hasOffsetValueType($offsetType);
         if ($hasOffset->yes()) {
             return $arrayType->getOffsetValueType($offsetType);
@@ -547,6 +570,14 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         }
 
         return $type->isScalar()->yes();
+    }
+
+    /**
+     * @param int|string $key
+     */
+    private function createOffsetType($key): Type
+    {
+        return (is_int($key) ? new ConstantIntegerType($key) : new ConstantStringType($key))->toArrayKey();
     }
 
     private function createArrayType(): Type

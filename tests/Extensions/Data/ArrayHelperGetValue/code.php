@@ -28,11 +28,19 @@ use function PHPStan\Testing\assertType;
  * @param array{a?: int} $optional
  * @param array{a?: int, 'a.b'?: string} $optionalDotted
  * @param array{k1?: int, 'a.b'?: string, a?: array{b: float}, k2?: int, k3?: int, k4?: int, k5?: int, k6?: int, k7?: int, k8?: int, k9?: int} $manyOptional
+ * @param array{a: int}|array{b: string} $shapeUnion
  * @param 'a'|0 $unionKey
  * @param class-string<ExtendedArrayHelper> $helper
  */
-function shapes(array $shape, array $optional, array $optionalDotted, array $manyOptional, $unionKey, string $helper): void
-{
+function shapes(
+    array $shape,
+    array $optional,
+    array $optionalDotted,
+    array $manyOptional,
+    array $shapeUnion,
+    $unionKey,
+    string $helper
+): void {
     assertType('int', ArrayHelper::getValue($shape, 'a'));
     assertType('string', ArrayHelper::getValue($shape, 0));
     assertType('string', ArrayHelper::getValue($shape, '0'));
@@ -41,6 +49,7 @@ function shapes(array $shape, array $optional, array $optionalDotted, array $man
     assertType('null', ArrayHelper::getValue($shape, 'missing'));
     assertType("'def'", ArrayHelper::getValue($shape, 'missing', 'def'));
     assertType('int|null', ArrayHelper::getValue($optional, 'a'));
+    assertType('int|null', ArrayHelper::getValue($shapeUnion, 'a'));
     assertType('int', ArrayHelper::getValue($optional, 'a', 0));
 
     assertType('string', ArrayHelper::getValue($shape, 'b.c'));
@@ -93,6 +102,26 @@ function generalArrays(
     assertType("'def'", ArrayHelper::getValue('scalar', 'foo', 'def'));
     assertType('5', ArrayHelper::getValue($string, 'a.b', ['b' => 5]));
     assertType('5', ArrayHelper::getValue($nullableShape, 'x.b', ['b' => 5]));
+}
+
+/**
+ * @param array<string, int> $map
+ * @param non-empty-list<string> $list
+ */
+function knownKeys(array $map, array $list): void
+{
+    assertType('string', ArrayHelper::getValue($list, 0));
+
+    if (isset($map['foo'])) {
+        assertType('int', ArrayHelper::getValue($map, 'foo'));
+    }
+
+    if (array_key_exists('bar', $map)) {
+        assertType('int', ArrayHelper::getValue($map, 'bar'));
+    }
+
+    $map['baz'] = 5;
+    assertType('5', ArrayHelper::getValue($map, 'baz'));
 }
 
 /**
