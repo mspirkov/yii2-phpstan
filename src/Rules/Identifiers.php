@@ -11,6 +11,7 @@ final class Identifiers
     public const ACTIVE_RECORD_CONDITION_VALIDATION = self::PREFIX . 'activeRecordConditionValidation';
     public const ACTIVE_RECORD_RELATION_VALIDATION = self::PREFIX . 'activeRecordRelationValidation';
     public const ACTIVE_RECORD_UPDATE_VALUES_VALIDATION = self::PREFIX . 'activeRecordUpdateValuesValidation';
+    public const ASSET_FILE_EXISTENCE_VALIDATION = self::PREFIX . 'assetFileExistenceValidation';
     public const BASE_OBJECT_INSTANTIATION_VALIDATION = self::PREFIX . 'baseObjectInstantiationValidation';
     public const BEHAVIOR_ATTRIBUTES_VALIDATION = self::PREFIX . 'behaviorAttributesValidation';
     public const COMPONENT_BEHAVIORS_VALIDATION = self::PREFIX . 'componentBehaviorsValidation';
@@ -48,6 +49,7 @@ final class Identifiers
         self::ACTIVE_RECORD_CONDITION_VALIDATION,
         self::ACTIVE_RECORD_RELATION_VALIDATION,
         self::ACTIVE_RECORD_UPDATE_VALUES_VALIDATION,
+        self::ASSET_FILE_EXISTENCE_VALIDATION,
         self::BASE_OBJECT_INSTANTIATION_VALIDATION,
         self::BEHAVIOR_ATTRIBUTES_VALIDATION,
         self::COMPONENT_BEHAVIORS_VALIDATION,

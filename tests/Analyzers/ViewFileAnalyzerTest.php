@@ -18,7 +18,11 @@ final class ViewFileAnalyzerTest extends PHPStanTestCase
 
     public function testRelativeViewOutsideViewsDirectoryIsSkipped(): void
     {
-        self::assertNull($this->getAnalyzer()->findRenderedViewProblem('/tmp/no-such-directory/page.php', '_missing'));
+        self::assertNull($this->getAnalyzer()->findRenderedViewProblem(
+            '/tmp/no-such-directory/page.php',
+            '_missing',
+            '/tmp/no-such-directory/page.php'
+        ));
     }
 
     private function getAnalyzer(): ViewFileAnalyzer

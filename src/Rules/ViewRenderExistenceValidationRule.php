@@ -54,7 +54,11 @@ final class ViewRenderExistenceValidationRule implements Rule
         }
 
         $view = $this->viewFileAnalyzer->getViewName($node, $scope);
-        $problem = $view === null ? null : $this->viewFileAnalyzer->findRenderedViewProblem(null, $view);
+        if ($view === null) {
+            return [];
+        }
+
+        $problem = $this->viewFileAnalyzer->findRenderedViewProblem(null, $view, $scope->getFile());
         if ($problem === null) {
             return [];
         }

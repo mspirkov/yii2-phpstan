@@ -59,7 +59,7 @@ final class NestedViewExistenceValidationRule implements Rule
         }
 
         $viewFile = isset($node->getArgs()[2]) ? null : $scope->getFile();
-        $problem = $this->viewFileAnalyzer->findRenderedViewProblem($viewFile, $view);
+        $problem = $this->viewFileAnalyzer->findRenderedViewProblem($viewFile, $view, $scope->getFile());
         if ($problem === null) {
             return [];
         }

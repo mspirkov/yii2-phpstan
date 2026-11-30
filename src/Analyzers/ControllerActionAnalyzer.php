@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
+use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
 use MSpirkov\Yii2\PHPStan\Finders\MethodReturnExpressionFinder;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
-use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
@@ -17,10 +17,6 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Scalar\String_;
-use PhpParser\Node\Stmt\Class_;
-use PhpParser\Node\Stmt\ClassMethod;
-use PhpParser\NodeFinder;
-use PHPStan\Parser\Parser;
 use PHPStan\Reflection\ClassReflection;
 
 final class ControllerActionAnalyzer
@@ -31,18 +27,18 @@ final class ControllerActionAnalyzer
 
     private MethodReturnExpressionFinder $returnExpressionFinder;
 
-    private Parser $parser;
+    private ClassNodeFinder $classNodeFinder;
 
     public function __construct(
         BaseObjectConfigAnalyzer $baseObjectConfigAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
         MethodReturnExpressionFinder $returnExpressionFinder,
-        Parser $parser
+        ClassNodeFinder $classNodeFinder
     ) {
         $this->baseObjectConfigAnalyzer = $baseObjectConfigAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
         $this->returnExpressionFinder = $returnExpressionFinder;
-        $this->parser = $parser;
+        $this->classNodeFinder = $classNodeFinder;
     }
 
     /**
@@ -84,7 +80,7 @@ final class ControllerActionAnalyzer
     private function findMappedActionIds(ClassReflection $controller): ?array
     {
         $declaringClass = $controller->getNativeMethod('actions')->getDeclaringClass();
-        $method = $this->findClassMethod($declaringClass, 'actions');
+        $method = $this->classNodeFinder->findMethod($declaringClass, 'actions');
         if ($method === null) {
             return null;
         }
@@ -100,19 +96,6 @@ final class ControllerActionAnalyzer
         }
 
         return $actionIds;
-    }
-
-    private function findClassMethod(ClassReflection $classReflection, string $methodName): ?ClassMethod
-    {
-        $fileName = $classReflection->getFileName();
-        $classNode = (new NodeFinder())->findFirst(
-            $fileName === null ? [] : $this->parser->parseFile($fileName),
-            static fn(Node $node): bool => $node instanceof Class_
-                && $node->namespacedName !== null
-                && $node->namespacedName->toString() === $classReflection->getName()
-        );
-
-        return $classNode instanceof Class_ ? $classNode->getMethod($methodName) : null;
     }
 
     /**

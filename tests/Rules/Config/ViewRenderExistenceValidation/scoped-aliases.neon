@@ -1,0 +1,8 @@
+parameters:
+	mspirkovYii2:
+		aliases:
+			'@app':
+				-
+					paths:
+						- tests/Rules/Data/ViewRenderExistenceValidation/scoped-aliases/frontend
+					value: tests/Rules/Data/ViewRenderExistenceValidation/scoped-aliases/frontend
