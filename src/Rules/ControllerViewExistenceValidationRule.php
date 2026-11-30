@@ -54,7 +54,11 @@ final class ControllerViewExistenceValidationRule implements Rule
         }
 
         $view = $this->viewFileAnalyzer->getViewName($node, $scope);
-        $problem = $view === null ? null : $this->viewFileAnalyzer->findControllerViewProblem($controller, $view);
+        if ($view === null) {
+            return [];
+        }
+
+        $problem = $this->viewFileAnalyzer->findControllerViewProblem($controller, $view, $scope->getFile());
         if ($problem === null) {
             return [];
         }
