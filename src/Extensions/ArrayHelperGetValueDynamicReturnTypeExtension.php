@@ -296,9 +296,9 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
     /**
      * @param int|string $key
      * @param bool $isLastPathPart Whether the key is the part after the last dot of a dotted path. Such a part is
-     *     looked up among the elements of `ArrayAccess` before the properties.
+     * looked up among the elements of `ArrayAccess` before the properties.
      * @param Expr|null $arrayExpr The argument that `$arrayType` is the type of, when the key is looked up in it
-     *     directly, so the elements and properties narrowed in the scope can be used
+     * directly, so the elements and properties narrowed in the scope can be used
      */
     private function resolveConstantKey(
         Type $arrayType,
