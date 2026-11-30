@@ -381,11 +381,9 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
 
     private function resolveProperty(Type $objectType, string $name, Scope $scope): ?Type
     {
-        if ($this->expressionTypeAnalyzer->isTypeOf($objectType, Application::class)) {
-            $type = $this->applicationConfigAnalyzer->resolveApplicationPropertyType($name, $scope);
-            if ($type !== null) {
-                return $this->applicationConfigAnalyzer->narrowToDeclaredPropertyType($type, $objectType, $name, $scope);
-            }
+        $configuredType = $this->resolveConfiguredApplicationProperty($objectType, $name, $scope);
+        if ($configuredType !== null) {
+            return $configuredType;
         }
 
         if ($this->hasNonPublicDeclaredProperty($objectType, $name)) {
@@ -403,6 +401,28 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         }
 
         return $property->getReadableType();
+    }
+
+    /**
+     * Resolves `params` or a component of an application from the config. A property that the application class
+     * declares is read instead of a component, while `params` is set from the config.
+     */
+    private function resolveConfiguredApplicationProperty(Type $objectType, string $name, Scope $scope): ?Type
+    {
+        if (!$this->expressionTypeAnalyzer->isTypeOf($objectType, Application::class)) {
+            return null;
+        }
+
+        if ($name !== 'params' && $this->isDeclaredProperty($objectType, $name)) {
+            return null;
+        }
+
+        $type = $this->applicationConfigAnalyzer->resolveApplicationPropertyType($name, $scope);
+        if ($type === null) {
+            return null;
+        }
+
+        return $this->applicationConfigAnalyzer->narrowToDeclaredPropertyType($type, $objectType, $name, $scope);
     }
 
     /**
