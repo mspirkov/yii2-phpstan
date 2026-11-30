@@ -336,8 +336,10 @@ ArrayHelper::getValue($config, 'mail.port');            // int instead of mixed
 ArrayHelper::getValue($config, ['mail', 'host']);       // string instead of mixed
 ArrayHelper::getValue($config, 'mail.user', 'guest');   // 'guest' instead of mixed
 ArrayHelper::getValue(Yii::$app->params, 'adminEmail'); // string, from the params of the config
-ArrayHelper::getValue(Yii::$app, 'db');                 // the class of the db component in the config
 ArrayHelper::getValue($post, 'author.name');            // string|null for a nullable `author` relation
+
+/** @var yii\web\Application $app */
+ArrayHelper::getValue($app, 'db');                      // the class of the db component in the config
 ```
 
 ### Attached behaviors
