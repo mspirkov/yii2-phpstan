@@ -424,6 +424,10 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
             return null;
         }
 
+        if ($this->hasRuntimeAttributes($objectType, $key)) {
+            return null;
+        }
+
         if (!$this->hasPropertiesAsElements($objectType)) {
             return null;
         }
@@ -456,6 +460,10 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
             return null;
         }
 
+        if ($this->hasRuntimeAttributes($objectType, $name)) {
+            return null;
+        }
+
         // `getValue()` reads the property from outside the class
         $propertyType = $this->baseObjectPropertyAnalyzer->findPublicReadableType($objectType, $name, $scope);
         if ($propertyType === null) {
@@ -468,6 +476,25 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
             : null;
 
         return $this->narrowToFetchedType($propertyType, $propertyFetch, $scope);
+    }
+
+    /**
+     * Whether a model may have the property as an attribute defined at runtime, which `DynamicModel::__get()` reads
+     * before a getter, and its elements before a dotted path. A declared property is read without `__get()`.
+     */
+    private function hasRuntimeAttributes(Type $objectType, string $name): bool
+    {
+        if (!$this->expressionTypeAnalyzer->isTypeOf($objectType, Model::class)) {
+            return false;
+        }
+
+        if ($this->baseObjectPropertyAnalyzer->hasDeclaredProperty($objectType, $name)) {
+            return false;
+        }
+
+        $classReflection = $this->expressionTypeAnalyzer->getSingleClassReflectionOfType($objectType, Model::class);
+
+        return $this->modelAnalyzer->shouldSkipAttributeExistenceCheck($classReflection);
     }
 
     /**

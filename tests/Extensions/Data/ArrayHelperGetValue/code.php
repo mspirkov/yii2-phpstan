@@ -11,6 +11,7 @@ use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\Bag;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\CustomArrayHelper;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\DocFinalArrayHelper;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\ExtendedArrayHelper;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\FormModel;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\Holder;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\Item;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ArrayHelperGetValue\KeyExistsArrayHelper;
@@ -152,7 +153,8 @@ function objects(
     Model $countableModel,
     Record $record,
     Bag $bag,
-    SettingsModel $settings
+    SettingsModel $settings,
+    FormModel $form
 ): void {
     assertType('int', ArrayHelper::getValue($item, 'count'));
     assertType('string', ArrayHelper::getValue($item, 'label'));
@@ -171,6 +173,7 @@ function objects(
     assertType('int|null', ArrayHelper::getValue($holder, 'record.count'));
     assertType('int', ArrayHelper::getValue($settings, 'count'));
     assertType('string', ArrayHelper::getValue($countableModel, 'scenario'));
+    assertType('int', ArrayHelper::getValue($form, 'count'));
 }
 
 /**
@@ -201,6 +204,7 @@ function skipped(
     object $objectShape,
     stdClass $std,
     Attributes $attributes,
+    FormModel $form,
     $arrayOrObject,
     array $settingsShape,
     array $args,
@@ -261,4 +265,6 @@ function skipped(
     assertType('mixed', ArrayHelper::getValue($std, '.x'));
     assertType('mixed', ArrayHelper::getValue($std, 'a.b'));
     assertType('mixed', ArrayHelper::getValue($attributes, 'a.b', 42));
+    assertType('mixed', ArrayHelper::getValue($form, 'title'));
+    assertType('mixed', ArrayHelper::getValue($form, 'item.count'));
 }
