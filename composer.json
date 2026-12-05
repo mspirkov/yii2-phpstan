@@ -73,6 +73,9 @@
         }
     },
     "config": {
+        "platform": {
+            "php": "7.4.33"
+        },
         "allow-plugins": {
             "yiisoft/yii2-composer": true
         }

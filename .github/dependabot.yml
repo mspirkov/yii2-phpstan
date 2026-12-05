@@ -25,7 +25,7 @@ updates:
     ignore:
       # PHPUnit 10+ requires PHP 8, while the package supports PHP 7.4
       - dependency-name: "phpunit/phpunit"
-        update-types: ["version-update:semver-major"]
+        versions: [">=10"]
     groups:
       composer-dev-dependencies:
         patterns: ["*"]
