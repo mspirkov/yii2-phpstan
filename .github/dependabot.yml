@@ -20,7 +20,13 @@ updates:
       prefix: deps
     cooldown:
       default-days: 7
+    allow:
+      - dependency-type: "development"
+    ignore:
+      # PHPUnit 10+ requires PHP 8, while the package supports PHP 7.4
+      - dependency-name: "phpunit/phpunit"
+        update-types: ["version-update:semver-major"]
     groups:
       composer-dev-dependencies:
-        dependency-type: "development"
-    versioning-strategy: "widen"
+        patterns: ["*"]
+    versioning-strategy: "increase"
