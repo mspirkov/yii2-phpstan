@@ -16,4 +16,7 @@ updates:
       interval: "daily"
     cooldown:
       default-days: 7
-    versioning-strategy: increase-if-necessary
+    groups:
+      composer-dev-dependencies:
+        dependency-type: "development"
+    versioning-strategy: "widen"
