@@ -118,10 +118,23 @@ final class ActiveRecordRelationValidationRule implements Rule
     {
         $endFilePos = $methodCall->getAttribute('endFilePos');
         $tail = is_int($endFilePos)
-            ? (string) file_get_contents($scope->getFile(), false, null, $endFilePos + 1, 128)
+            ? (string) file_get_contents($this->getSourceFile($scope), false, null, $endFilePos + 1, 128)
             : '';
 
         return preg_match('/^\s*->\s*(?:viaTable|via)\s*\(/', $tail) === 1;
+    }
+
+    /**
+     * Inside a trait, `Scope::getFile()` is the file of the class using it, while node positions point into the
+     * trait's own file.
+     */
+    private function getSourceFile(Scope $scope): string
+    {
+        if (!$scope->isInTrait()) {
+            return $scope->getFile();
+        }
+
+        return $scope->getTraitReflection()->getFileName() ?? $scope->getFile();
     }
 
     /**

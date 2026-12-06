@@ -9,10 +9,13 @@ use MSpirkov\Yii2\PHPStan\Config\ApplicationConfigProvider;
 use MSpirkov\Yii2\PHPStan\Resolvers\ConfigValueTypeResolver;
 use PHPStan\Analyser\Scope;
 use PHPStan\Type\Generic\GenericObjectType;
+use PHPStan\Type\MixedType;
+use PHPStan\Type\NeverType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\ObjectWithoutClassType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
+use yii\base\Module;
 use yii\web\IdentityInterface;
 use yii\web\User;
 
@@ -54,6 +57,40 @@ final class ApplicationConfigAnalyzer
         }
 
         return $types === [] ? null : TypeCombinator::union(...$types);
+    }
+
+    /**
+     * @param string $id A module ID or an ID path of a nested module, e.g. `admin/content`
+     */
+    public function resolveModuleType(string $id, Scope $scope): ?Type
+    {
+        return $this->resolveInScope(
+            $scope,
+            fn(array $config): ?Type => $this->resolveConfigModuleType($id, $config)
+        );
+    }
+
+    /**
+     * Resolves `params` or a component of the application from the config.
+     */
+    public function resolveApplicationPropertyType(string $name, Scope $scope): ?Type
+    {
+        return $name === 'params' ? $this->resolveParamsType($scope) : $this->resolveComponentType($name, $scope);
+    }
+
+    /**
+     * Keeps what the declared property type knows beyond the configured class, e.g. the identity class of
+     * `yii\web\User<TIdentity>` from `yiiAppTypes`. A configured class unrelated to the declared type wins.
+     */
+    public function narrowToDeclaredPropertyType(Type $type, Type $applicationType, string $name, Scope $scope): Type
+    {
+        $property = $scope->getInstancePropertyReflection($applicationType, $name);
+        $intersection = TypeCombinator::intersect(
+            $type,
+            $property !== null ? $property->getReadableType() : new MixedType()
+        );
+
+        return (new NeverType())->isSuperTypeOf($intersection)->yes() ? $type : $intersection;
     }
 
     public function resolveParamsType(Scope $scope): ?Type
@@ -130,6 +167,35 @@ final class ApplicationConfigAnalyzer
         }
 
         return (new ObjectType(IdentityInterface::class))->isSuperTypeOf($identityType)->yes() ? $identityType : null;
+    }
+
+    /**
+     * @param array<mixed> $config
+     */
+    private function resolveConfigModuleType(string $id, array $config): ?Type
+    {
+        $definition = $config;
+        foreach (explode('/', $id) as $childId) {
+            $definition = $this->getModules($definition)[$childId] ?? null;
+        }
+
+        $type = $definition instanceof Module
+            ? $this->configValueTypeResolver->resolveClassType(get_class($definition))
+            : $this->containerDefinitionAnalyzer->resolveYiiCreateObjectType($definition, $config);
+
+        return $type !== null && (new ObjectType(Module::class))->isSuperTypeOf($type)->yes() ? $type : null;
+    }
+
+    /**
+     * @param mixed $config An application config or a module definition
+     *
+     * @return array<mixed>
+     */
+    private function getModules($config): array
+    {
+        $modules = is_array($config) ? $config['modules'] ?? null : null;
+
+        return is_array($modules) ? $modules : [];
     }
 
     /**

@@ -1,0 +1,5 @@
+parameters:
+	mspirkovYii2:
+		aliases:
+			'@app': tests/Rules/Data/AssetFileExistenceValidation
+			'@webroot': tests/Rules/Data/AssetFileExistenceValidation/web

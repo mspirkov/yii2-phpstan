@@ -8,7 +8,9 @@
 [![Coverage](https://img.shields.io/codecov/c/github/mspirkov/yii2-phpstan.svg?branch=main&style=for-the-badge&logo=codecov&logoColor=white&label=Coverage)](https://codecov.io/github/mspirkov/yii2-phpstan)
 [![PHPStan Level Max](https://img.shields.io/badge/Max-7A86B8.svg?style=for-the-badge&label=PHPStan%20Level)](https://github.com/mspirkov/yii2-phpstan/blob/main/phpstan.dist.neon)
 
-[PHPStan](https://phpstan.org) rules and type extensions for [Yii2](https://github.com/yiisoft/yii2). The rules check the config arrays and names that Yii2 only resolves at runtime, and keep business logic and database access out of controllers and views. The type extensions resolve types that Yii only knows at runtime, such as the class behind a DI container ID or the methods of an attached behavior. The rules are my own conventions, not a standard: use what's useful and disable the rest.
+[PHPStan](https://phpstan.org) rules and type extensions for [Yii2](https://github.com/yiisoft/yii2). Validation rules and type extensions provide more accurate static analysis by accounting for Yii2-specific features and dynamic behavior.
+
+Code quality rules are based on my personal experience with Yii2 and aim to improve code quality and maintainability rather than enforce a universal coding standard.
 
 ## Support
 
@@ -126,18 +128,36 @@ parameters:
                 nullable: false
 ```
 
-### Views
+### Aliases
 
-How the view existence rules resolve view names:
+Paths of `@alias/...` in view names and asset bundles, the longest matching alias wins as in `Yii::getAlias()`. An alias set as a list takes the `value` for the code in its `paths`, matched as in `applicationConfigs`. For [yii2-app-advanced](https://github.com/yiisoft/yii2-app-advanced):
 
 ```neon
 parameters:
     mspirkovYii2:
-        # Root aliases (`@app`, not `@app/modules`) for `@alias/...` names. `//...` names go through `@app/views`
         aliases:
-            '@app': .
-            '@shared': modules/shared
+            '@common': common
+            '@backend': backend
+            '@frontend': frontend
+            '@console': console
+            '@webroot':
+                -
+                    paths:
+                        - backend
+                    value: backend/web
+                -
+                    paths:
+                        - frontend
+                    value: frontend/web
+```
 
+### Views
+
+How the view existence rules resolve view names along with [aliases](#aliases). `//...` names go through `@app/views`:
+
+```neon
+parameters:
+    mspirkovYii2:
         # Tried in order for names without an extension, `php` by default
         viewExtensions:
             - php
@@ -273,6 +293,25 @@ Yii::$app->get('payments', false); // StripeGateway|null instead of object|null
 Yii::$app->user->identity;         // User|null instead of IdentityInterface|null
 ```
 
+### `Yii::$app` modules
+
+Resolves `Yii::$app->getModule()` to the class set in `modules`, and a nested module to the class set in the `modules` of its parent.
+
+```php
+'modules' => [
+    'admin' => [
+        'class' => AdminModule::class,
+        'modules' => [
+            'content' => ['class' => ContentModule::class],
+        ],
+    ],
+],
+
+Yii::$app->getModule('admin');         // AdminModule instead of Module|null
+Yii::$app->getModule('admin', false);  // AdminModule|null instead of Module|null
+Yii::$app->getModule('admin/content'); // ContentModule instead of Module|null
+```
+
 ### `Yii::$app->params`
 
 Resolves to an array shape of `params`, with the values generalized to types.
@@ -285,6 +324,22 @@ Resolves to an array shape of `params`, with the values generalized to types.
 
 Yii::$app->params;             // array{adminEmail: string, pageSize: int}
 Yii::$app->params['pageSzie']; // ✗ Offset 'pageSzie' does not exist
+```
+
+### `ArrayHelper::getValue()` return type
+
+Resolves the value at a key, a dotted path or a key path in arrays and object properties, with the default value for a key that may be missing.
+
+```php
+/** @var array{mail: array{host: string, port: int}} $config */
+ArrayHelper::getValue($config, 'mail.port');            // int instead of mixed
+ArrayHelper::getValue($config, ['mail', 'host']);       // string instead of mixed
+ArrayHelper::getValue($config, 'mail.user', 'guest');   // 'guest' instead of mixed
+ArrayHelper::getValue(Yii::$app->params, 'adminEmail'); // string, from the params of the config
+ArrayHelper::getValue($post, 'author.name');            // string|null for a nullable `author` relation
+
+/** @var yii\web\Application $app */
+ArrayHelper::getValue($app, 'db');                      // the class of the db component in the config
 ```
 
 ### Attached behaviors
@@ -314,7 +369,7 @@ YII_ENV_DEV; // bool instead of false, so `if (YII_ENV_DEV)` isn't always false
 
 ### Validation rules
 
-Check the config arrays and names (attributes, relations, actions, views) that Yii2 only resolves at runtime.
+Check the config arrays and names (attributes, relations, actions, views, asset files) that Yii2 only resolves at runtime.
 
 | Rule                                                                             | Catches                                                                                                                                |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -323,6 +378,7 @@ Check the config arrays and names (attributes, relations, actions, views) that Y
 | [`activeRecordConditionValidation`](#active-record-condition-validation)         | Unknown attributes and mistyped values in `findOne()` / `findAll()` / `deleteAll()` / `updateAll()` / `updateAllCounters()` conditions |
 | [`activeRecordRelationValidation`](#active-record-relations-validation)          | Unknown attributes in `hasOne()` / `hasMany()` links                                                                                   |
 | [`activeRecordUpdateValuesValidation`](#active-record-update-values-validation)  | Unknown attributes and mistyped values in `updateAll()` / `updateAllCounters()` values                                                 |
+| [`assetFileExistenceValidation`](#asset-file-existence-validation)               | Missing local files in `css` / `js` of asset bundles                                                                                   |
 | [`baseObjectInstantiationValidation`](#baseobject-instantiation-validation)      | Unknown and mistyped options in the `$config` of `new` on a `BaseObject`                                                               |
 | [`behaviorAttributesValidation`](#behavior-attributes-validation)                | Unknown attributes in the options of `TimestampBehavior`, `SluggableBehavior` and other attribute behaviors                            |
 | [`componentBehaviorsValidation`](#component-behaviors-validation)                | Non-behavior classes and unknown or mistyped options in `behaviors()`                                                                  |
@@ -541,6 +597,40 @@ Customer::updateAll(['statuss' => 1]);                          // ✗ typo — 
 Customer::updateAll(['status' => 'active']);                    // ✗ wrong type — int expected
 Customer::updateAllCounters(['age' => 1]);                      // ✓
 Customer::updateAllCounters(['agee' => 1]);                     // ✗ typo — unknown attribute
+```
+
+#### Asset file existence validation
+
+Checks that the local files in `css` and `js` of an asset bundle exist in its `sourcePath`, or in `basePath` without one, resolving [aliases](#aliases). URLs and paths from the web root are skipped.
+
+```php
+final class AppAsset extends AssetBundle
+{
+    public $basePath = '@webroot';
+    public $baseUrl = '@web';
+
+    public $css = [
+        'css/site.css',                              // ✓ web/css/site.css exists
+        'https://cdn.example.com/bootstrap.css',     // skipped — not a local file
+        'css/sit.css',                               // ✗ web/css/sit.css does not exist
+    ];
+
+    public $js = [
+        ['js/app.js', 'position' => View::POS_HEAD], // ✓ web/js/app.js exists
+    ];
+}
+
+final class ChartAsset extends AssetBundle
+{
+    public $sourcePath = __DIR__ . '/dist';          // ✓ resolved from the class directory
+    public $js = ['chart.js'];
+}
+
+final class ThemeAsset extends AssetBundle
+{
+    public $sourcePath = '@theme/dist';              // ✗ the "@theme" alias is not in `aliases`
+    public $css = ['theme.css'];
+}
 ```
 
 #### `BaseObject` instantiation validation
@@ -812,7 +902,7 @@ final class ContactModel extends Model
 
 #### Model validation rules validation
 
-Checks each entry of `rules()` against its validator: unknown validators, unknown or mistyped options, missing required options and invalid regexes. Add project validator aliases in [`customValidators`](#rule-options).
+Checks each entry of `rules()` against its validator: unknown validators, missing inline validator methods, unknown or mistyped options, missing required options and invalid regexes. Add project validator aliases in [`customValidators`](#rule-options).
 
 ```php
 public function rules(): array
@@ -823,6 +913,7 @@ public function rules(): array
         ['ip', 'ip', 'ipv4' => false, 'ipv6' => false],   // ✗ disables both protocols
         ['message', 'string', 'max' => 'invalid'],        // ✗ 'max' must be int|null
         ['status', 'someUnregisteredAlias'],              // ✗ unknown validator
+        ['password', 'validatePasswrod'],                 // ✗ typo — no such validator or model method
 
         ['name', 'string', 'max' => 255],                 // ✓
     ];

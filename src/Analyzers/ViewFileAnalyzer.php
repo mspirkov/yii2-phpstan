@@ -21,9 +21,6 @@ final class ViewFileAnalyzer
     /** @var list<string> */
     private const VIEWS_DIRECTORIES = ['views', 'Views'];
 
-    /** @var array<string, string> */
-    private array $aliases;
-
     /** @var list<string> */
     private array $extensions;
 
@@ -33,25 +30,26 @@ final class ViewFileAnalyzer
     /** @var array<string, string>|null */
     private ?array $viewDirectories = null;
 
+    private AliasAnalyzer $aliasAnalyzer;
+
     private ExpressionValueResolver $expressionValueResolver;
 
     private NamespaceAnalyzer $namespaceAnalyzer;
 
     /**
-     * @param array<string, string> $aliases
      * @param list<string> $extensions
      * @param array<string, string> $viewPaths
      */
     public function __construct(
-        array $aliases,
         array $extensions,
         array $viewPaths,
+        AliasAnalyzer $aliasAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
         NamespaceAnalyzer $namespaceAnalyzer
     ) {
-        $this->aliases = $aliases;
         $this->extensions = $extensions;
         $this->viewPaths = $viewPaths;
+        $this->aliasAnalyzer = $aliasAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
         $this->namespaceAnalyzer = $namespaceAnalyzer;
     }
@@ -74,19 +72,20 @@ final class ViewFileAnalyzer
     /**
      * @return array{message: string, tip: string|null}|null
      */
-    public function findControllerViewProblem(ClassReflection $controller, string $view): ?array
+    public function findControllerViewProblem(ClassReflection $controller, string $view, string $file): ?array
     {
-        return $this->findViewProblem($view, $this->locateControllerViews($controller));
+        return $this->findViewProblem($view, $this->locateControllerViews($controller), $file);
     }
 
     /**
      * @return array{message: string, tip: string|null}|null
      */
-    public function findRenderedViewProblem(?string $viewFile, string $view): ?array
+    public function findRenderedViewProblem(?string $viewFile, string $view, string $file): ?array
     {
         return $this->findViewProblem(
             $view,
-            $viewFile === null ? null : $this->locateViewFileViews($viewFile)
+            $viewFile === null ? null : $this->locateViewFileViews($viewFile),
+            $file
         );
     }
 
@@ -95,9 +94,9 @@ final class ViewFileAnalyzer
      *
      * @return array{message: string, tip: string|null}|null
      */
-    private function findViewProblem(string $view, ?array $location): ?array
+    private function findViewProblem(string $view, ?array $location, string $file): ?array
     {
-        $resolution = $this->resolveViewPath($view, $location);
+        $resolution = $this->resolveViewPath($view, $location, $file);
         if ($resolution['unresolvedAlias'] !== null) {
             return [
                 'message' => sprintf(
@@ -137,14 +136,14 @@ final class ViewFileAnalyzer
      *     unresolvedAlias: string|null,
      * }
      */
-    private function resolveViewPath(string $view, ?array $location): array
+    private function resolveViewPath(string $view, ?array $location, string $file): array
     {
         if (strncmp($view, '@', 1) === 0) {
-            return $this->resolveAliasedPath($view);
+            return $this->resolveAliasedPath($view, $file);
         }
 
         if (strncmp($view, '//', 2) === 0) {
-            $resolution = $this->resolveAliasedPath('@app');
+            $resolution = $this->resolveAliasedPath('@app', $file);
             if ($resolution['path'] !== null) {
                 $resolution['path'] = $this->findViewsDirectoryIn($resolution['path']) . '/' . ltrim($view, '/');
             }
@@ -170,41 +169,21 @@ final class ViewFileAnalyzer
     /**
      * @return array{path: string|null, alias: string|null, unresolvedAlias: string|null}
      */
-    private function resolveAliasedPath(string $alias): array
+    private function resolveAliasedPath(string $alias, string $file): array
     {
-        $resolved = $this->resolveAlias($alias);
-
-        return [
-            'path' => $resolved['path'],
-            'alias' => $this->getAliasRoot($alias),
-            'unresolvedAlias' => $resolved['unresolvedRoot'],
-        ];
-    }
-
-    private function getAliasRoot(string $alias): string
-    {
-        $separatorPosition = strpos($alias, '/');
-
-        return $separatorPosition === false ? $alias : substr($alias, 0, $separatorPosition) . '';
-    }
-
-    /**
-     * @return array{path: string|null, unresolvedRoot: string|null}
-     */
-    private function resolveAlias(string $alias): array
-    {
-        $root = $this->getAliasRoot($alias);
-        $path = $this->aliases[$root] ?? null;
-        if ($path === null) {
+        $resolution = $this->aliasAnalyzer->resolve($alias, $file);
+        if ($resolution === null) {
             return [
                 'path' => null,
-                'unresolvedRoot' => $root,
+                'alias' => null,
+                'unresolvedAlias' => $this->aliasAnalyzer->getRoot($alias),
             ];
         }
 
         return [
-            'path' => rtrim($path, '/\\') . substr($alias, strlen($root)),
-            'unresolvedRoot' => null,
+            'path' => $resolution['path'],
+            'alias' => $resolution['alias'],
+            'unresolvedAlias' => null,
         ];
     }
 

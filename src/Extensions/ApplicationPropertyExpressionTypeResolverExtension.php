@@ -11,8 +11,6 @@ use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Identifier;
 use PHPStan\Analyser\Scope;
 use PHPStan\Type\ExpressionTypeResolverExtension;
-use PHPStan\Type\MixedType;
-use PHPStan\Type\NeverType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 
@@ -39,28 +37,16 @@ final class ApplicationPropertyExpressionTypeResolverExtension implements Expres
         }
 
         $name = $expr->name->toString();
-        $type = $name === 'params'
-            ? $this->applicationConfigAnalyzer->resolveParamsType($scope)
-            : $this->applicationConfigAnalyzer->resolveComponentType($name, $scope);
+        $type = $this->applicationConfigAnalyzer->resolveApplicationPropertyType($name, $scope);
         if ($type === null || !$this->yiiAppAnalyzer->isPropertyFetch($expr->var, $scope)) {
             return null;
         }
 
-        return $this->narrowDeclaredType($type, $expr->var, $name, $scope);
-    }
-
-    /**
-     * Keeps what the declared property type knows beyond the configured class, e.g. the identity class of
-     * `yii\web\User<TIdentity>` from `yiiAppTypes`. A configured class unrelated to the declared type wins.
-     */
-    private function narrowDeclaredType(Type $type, Expr $var, string $name, Scope $scope): Type
-    {
-        $property = $scope->getInstancePropertyReflection(TypeCombinator::removeNull($scope->getType($var)), $name);
-        $intersection = TypeCombinator::intersect(
+        return $this->applicationConfigAnalyzer->narrowToDeclaredPropertyType(
             $type,
-            $property !== null ? $property->getReadableType() : new MixedType()
+            TypeCombinator::removeNull($scope->getType($expr->var)),
+            $name,
+            $scope
         );
-
-        return $intersection instanceof NeverType ? $type : $intersection;
     }
 }

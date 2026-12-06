@@ -5,15 +5,26 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
 use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\BinaryOp\Concat;
 use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\MagicConst\Dir;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\Scope;
+use PHPStan\Reflection\InitializerExprContext;
+use PHPStan\Reflection\InitializerExprTypeResolver;
 use PHPStan\Type\Constant\ConstantStringType;
 
 final class ExpressionValueResolver
 {
+    private InitializerExprTypeResolver $initializerExprTypeResolver;
+
+    public function __construct(InitializerExprTypeResolver $initializerExprTypeResolver)
+    {
+        $this->initializerExprTypeResolver = $initializerExprTypeResolver;
+    }
+
     public function getConstantBoolean(Expr $expr, Scope $scope): ?bool
     {
         $type = $scope->getType($expr);
@@ -46,6 +57,29 @@ final class ExpressionValueResolver
         }
 
         $constantStrings = $scope->getType($expr)->getConstantStrings();
+        if (count($constantStrings) !== 1) {
+            return null;
+        }
+
+        return $constantStrings[0]->getValue();
+    }
+
+    public function getSingleInitializerStringValue(Expr $expr, InitializerExprContext $context): ?string
+    {
+        if ($expr instanceof Dir) {
+            $file = $context->getFile();
+
+            return $file === null ? null : dirname($file);
+        }
+
+        if ($expr instanceof Concat) {
+            $left = $this->getSingleInitializerStringValue($expr->left, $context);
+            $right = $this->getSingleInitializerStringValue($expr->right, $context);
+
+            return $left === null || $right === null ? null : $left . $right;
+        }
+
+        $constantStrings = $this->initializerExprTypeResolver->getType($expr, $context)->getConstantStrings();
         if (count($constantStrings) !== 1) {
             return null;
         }

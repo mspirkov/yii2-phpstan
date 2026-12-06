@@ -1,0 +1,13 @@
+parameters:
+	mspirkovYii2:
+		aliases:
+			'@common': tests/Rules/Data/AssetFileExistenceValidation/scoped-aliases/common
+			'@webroot':
+				-
+					paths:
+						- tests/Rules/Data/AssetFileExistenceValidation/scoped-aliases/backend
+					value: tests/Rules/Data/AssetFileExistenceValidation/scoped-aliases/backend/web
+				-
+					paths:
+						- tests/Rules/Data/AssetFileExistenceValidation/scoped-aliases/frontend
+					value: tests/Rules/Data/AssetFileExistenceValidation/scoped-aliases/frontend/web
