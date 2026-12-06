@@ -7,6 +7,7 @@ use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ActiveRecordRelationValidation\Mong
 use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ActiveRecordRelationValidation\Order;
 use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ActiveRecordRelationValidation\RedisOrder;
 use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ActiveRecordRelationValidation\RelationFactory;
+use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ActiveRecordRelationValidation\RelationsTrait;
 use stdClass;
 use yii\db\ActiveRecord;
 use yii\mongodb\ActiveRecord as MongoActiveRecord;
@@ -127,4 +128,12 @@ final class RedisCustomer extends RedisActiveRecord
     {
         $this->hasMany(RedisOrder::class, ['missing_customer_id' => 'id']);
     }
+}
+
+/**
+ * @property int $id
+ */
+final class TraitCustomer extends ActiveRecord
+{
+    use RelationsTrait;
 }
