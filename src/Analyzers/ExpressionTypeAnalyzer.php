@@ -9,10 +9,12 @@ use PhpParser\Node\Expr\Array_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
+use PHPStan\Type\Constant\ConstantArrayTypeBuilder;
 use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\MixedType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
+use PHPStan\Type\TypeCombinator;
 
 final class ExpressionTypeAnalyzer
 {
@@ -184,8 +186,14 @@ final class ExpressionTypeAnalyzer
         return false;
     }
 
+    /**
+     * `__class` takes precedence over `class`, as in `Yii::createObject()`. An unsealed array shape, e.g.
+     * `array{class: class-string<Foo>, ...}`, is taken to have only the keys it lists, so that `__class` among its other
+     * keys doesn't hide `class`.
+     */
     private function getConfigClassType(Type $configType): Type
     {
+        $configType = $this->limitToListedKeys($configType);
         foreach (['__class', 'class'] as $key) {
             $keyType = new ConstantStringType($key);
             $hasKey = $configType->hasOffsetValueType($keyType);
@@ -195,5 +203,25 @@ final class ExpressionTypeAnalyzer
         }
 
         return new MixedType();
+    }
+
+    private function limitToListedKeys(Type $type): Type
+    {
+        if (!$type->isConstantArray()->yes()) {
+            return $type;
+        }
+
+        $types = [];
+        foreach ($type->getConstantArrays() as $constantArray) {
+            $builder = ConstantArrayTypeBuilder::createEmpty();
+            $valueTypes = $constantArray->getValueTypes();
+            foreach ($constantArray->getKeyTypes() as $i => $keyType) {
+                $builder->setOffsetValueType($keyType, $valueTypes[$i], $constantArray->isOptionalKey($i));
+            }
+
+            $types[] = $builder->getArray();
+        }
+
+        return TypeCombinator::union(...$types);
     }
 }
