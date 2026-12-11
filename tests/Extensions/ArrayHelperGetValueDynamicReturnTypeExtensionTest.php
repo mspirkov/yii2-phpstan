@@ -14,6 +14,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtensionTest extends AbstractTe
         yield 'keyExists() overriding helper' => [
             __DIR__ . '/Data/ArrayHelperGetValue/Helpers/KeyExistsOverridingArrayHelper.php',
         ];
+
         yield 'open helper' => [__DIR__ . '/Data/ArrayHelperGetValue/Helpers/OpenArrayHelper.php'];
         yield 'application' => [__DIR__ . '/Data/ArrayHelperGetValue/application/application.php'];
     }

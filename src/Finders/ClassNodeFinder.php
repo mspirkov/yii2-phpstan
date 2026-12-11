@@ -49,6 +49,7 @@ final class ClassNodeFinder
         $classNode = (new NodeFinder())->findFirst(
             $fileName === null ? [] : $this->parser->parseFile($fileName),
             static fn(Node $node): bool => $node instanceof Class_
+                && !$node->isAnonymous()
                 && $node->namespacedName !== null
                 && $node->namespacedName->toString() === $classReflection->getName()
         );

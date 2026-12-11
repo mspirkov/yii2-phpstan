@@ -9,15 +9,18 @@ use PHPStan\Reflection\Type\UnresolvedMethodPrototypeReflection;
 use PHPStan\Reflection\Type\UnresolvedPropertyPrototypeReflection;
 use PHPStan\TrinaryLogic;
 use PHPStan\Type\CompoundType;
+use PHPStan\Type\IntersectionType;
 use PHPStan\Type\IsSuperTypeOfResult;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
+use PHPStan\Type\TypeTraverser;
+use PHPStan\Type\UnionType;
 use PHPStan\Type\VerbosityLevel;
 
 /**
  * A component with behaviors attached by `attachBehavior()` / `attachBehaviors()`. Like `Component::__call()` and
  * `Component::__get()`, it falls back to the behaviors, in attachment order, for the methods and properties the
- * component lacks.
+ * component lacks. A behavior that `behaviors()` declares is `null` here once detached.
  */
 final class ComponentWithBehaviorsType extends ObjectType
 {
@@ -34,6 +37,41 @@ final class ComponentWithBehaviorsType extends ObjectType
         parent::__construct($className);
 
         $this->behaviors = $behaviors;
+    }
+
+    /**
+     * The component with behaviors that the type is or that an intersection has among its members, e.g. after
+     * `instanceof` or on `$this`.
+     */
+    public static function findIn(Type $type): ?self
+    {
+        $found = null;
+        TypeTraverser::map($type, static function (Type $type, callable $traverse) use (&$found): Type {
+            if ($type instanceof self) {
+                $found = $type;
+
+                return $type;
+            }
+
+            return $type instanceof IntersectionType ? $traverse($type) : $type;
+        });
+
+        return $found;
+    }
+
+    /**
+     * The type with each component with behaviors in it, as a member of a union or an intersection, replaced by its
+     * class, e.g. for a clone, which `Component::__clone()` leaves with the behaviors `behaviors()` declares only.
+     */
+    public static function removeFrom(Type $type): Type
+    {
+        return TypeTraverser::map($type, static function (Type $type, callable $traverse): Type {
+            if ($type instanceof self) {
+                return new ObjectType($type->getClassName());
+            }
+
+            return $type instanceof UnionType || $type instanceof IntersectionType ? $traverse($type) : $type;
+        });
     }
 
     /**

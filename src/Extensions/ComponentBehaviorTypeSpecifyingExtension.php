@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Extensions;
 
+use MSpirkov\Yii2\PHPStan\Analyzers\ComponentBehaviorAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
 use MSpirkov\Yii2\PHPStan\Type\ComponentWithBehaviorsType;
@@ -15,6 +16,7 @@ use PHPStan\Analyser\TypeSpecifierAwareExtension;
 use PHPStan\Analyser\TypeSpecifierContext;
 use PHPStan\Reflection\MethodReflection;
 use PHPStan\Type\MethodTypeSpecifyingExtension;
+use PHPStan\Type\NullType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
@@ -36,6 +38,8 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
         self::METHOD_DETACH_BEHAVIORS,
     ];
 
+    private ComponentBehaviorAnalyzer $componentBehaviorAnalyzer;
+
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
     private ExpressionValueResolver $expressionValueResolver;
@@ -43,9 +47,11 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
     private TypeSpecifier $typeSpecifier;
 
     public function __construct(
+        ComponentBehaviorAnalyzer $componentBehaviorAnalyzer,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver
     ) {
+        $this->componentBehaviorAnalyzer = $componentBehaviorAnalyzer;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
     }
@@ -77,16 +83,24 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
         $type = $scope->getType($node->var);
         $newTypes = [];
         foreach (TypeUtils::flattenTypes($type) as $componentType) {
-            $behaviors = $this->getAttachedBehaviors($componentType);
-            if ($behaviors === null) {
+            $className = $this->findTrackedClassName($componentType);
+            if ($className === null) {
                 return new SpecifiedTypes();
             }
 
-            $className = $componentType->getObjectClassNames()[0];
-            $behaviors = $this->resolveBehaviorsAfterCall($methodReflection->getName(), $node, $scope, $behaviors);
+            $componentWithBehaviors = ComponentWithBehaviorsType::findIn($componentType);
+            $behaviors = $this->resolveBehaviorsAfterCall(
+                $methodReflection->getName(),
+                $node,
+                $scope,
+                $componentWithBehaviors === null ? [] : $componentWithBehaviors->getBehaviors(),
+                $this->getDeclaredBehaviorNames($componentType)
+            );
+
+            $typeWithoutBehaviors = ComponentWithBehaviorsType::removeFrom($componentType);
             $newTypes[] = $behaviors === []
-                ? new ObjectType($className)
-                : new ComponentWithBehaviorsType($className, $behaviors);
+                ? $typeWithoutBehaviors
+                : TypeCombinator::intersect($typeWithoutBehaviors, new ComponentWithBehaviorsType($className, $behaviors));
         }
 
         $newType = TypeCombinator::union(...$newTypes);
@@ -100,23 +114,41 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
     }
 
     /**
-     * Only a plain component class is narrowed: `$this`, generic and intersection types would lose their meaning.
-     *
-     * @return array<array-key, Type>|null
+     * The class of a component whose behaviors are tracked: a plain class or `$this`, which stays `$this` in an
+     * intersection with the behaviors. Other types, like generic ones, aren't tracked.
      */
-    private function getAttachedBehaviors(Type $type): ?array
+    private function findTrackedClassName(Type $type): ?string
     {
-        if ($type instanceof ComponentWithBehaviorsType) {
-            return $type->getBehaviors();
+        $componentWithBehaviors = ComponentWithBehaviorsType::findIn($type);
+        if ($componentWithBehaviors !== null) {
+            return $componentWithBehaviors->getClassName();
+        }
+
+        $thisType = TypeUtils::findThisType($type);
+        if ($thisType !== null) {
+            return $thisType->getClassName();
         }
 
         $classNames = $type->getObjectClassNames();
 
-        return count($classNames) === 1 && (new ObjectType($classNames[0]))->equals($type) ? [] : null;
+        return count($classNames) === 1 && (new ObjectType($classNames[0]))->equals($type) ? $classNames[0] : null;
     }
 
     /**
+     * @return list<string>
+     */
+    private function getDeclaredBehaviorNames(Type $componentType): array
+    {
+        $component = $this->expressionTypeAnalyzer->getSingleClassReflectionOfType($componentType, Component::class);
+
+        return $component === null ? [] : $this->componentBehaviorAnalyzer->getDeclaredBehaviorNames($component);
+    }
+
+    /**
+     * A behavior `behaviors()` declares is kept as `null` once detached, so that `getBehavior()` doesn't return it.
+     *
      * @param array<array-key, Type> $behaviors
+     * @param list<string> $declaredNames
      *
      * @return array<array-key, Type>
      */
@@ -124,16 +156,17 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
         string $methodName,
         MethodCall $node,
         Scope $scope,
-        array $behaviors
+        array $behaviors,
+        array $declaredNames
     ): array {
         $args = $node->getArgs();
         if ($methodName === self::METHOD_DETACH_BEHAVIORS) {
-            return [];
+            return array_fill_keys($declaredNames, new NullType());
         }
 
         if ($methodName === self::METHOD_ATTACH_BEHAVIORS) {
             return isset($args[0])
-                ? $this->resolveBehaviorsAfterAttachingAll($behaviors, $scope->getType($args[0]->value))
+                ? $this->resolveBehaviorsAfterAttachingAll($behaviors, $scope->getType($args[0]->value), $declaredNames)
                 : $behaviors;
         }
 
@@ -146,23 +179,33 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
         }
 
         if ($methodName === self::METHOD_DETACH_BEHAVIOR) {
+            if (in_array($name, $declaredNames, true)) {
+                $behaviors[$name] = new NullType();
+
+                return $behaviors;
+            }
+
             unset($behaviors[$name]);
 
             return $behaviors;
         }
 
         return isset($args[1])
-            ? $this->resolveBehaviorsAfterAttaching($behaviors, $name, $scope->getType($args[1]->value))
+            ? $this->resolveBehaviorsAfterAttaching($behaviors, $name, $scope->getType($args[1]->value), $declaredNames)
             : $behaviors;
     }
 
     /**
      * @param array<array-key, Type> $behaviors
+     * @param list<string> $declaredNames
      *
      * @return array<array-key, Type>
      */
-    private function resolveBehaviorsAfterAttachingAll(array $behaviors, Type $definitionsType): array
-    {
+    private function resolveBehaviorsAfterAttachingAll(
+        array $behaviors,
+        Type $definitionsType,
+        array $declaredNames
+    ): array {
         $constantArrays = $definitionsType->getConstantArrays();
         if (count($constantArrays) !== 1) {
             return $behaviors;
@@ -178,7 +221,8 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
             $behaviors = $this->resolveBehaviorsAfterAttaching(
                 $behaviors,
                 is_string($name) ? $name : null,
-                $definitionTypes[$i]
+                $definitionTypes[$i],
+                $declaredNames
             );
         }
 
@@ -186,12 +230,20 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
     }
 
     /**
+     * A behavior `behaviors()` declares is kept as `Behavior` once replaced by one whose class can't be resolved, so that
+     * `getBehavior()` doesn't return the declared one.
+     *
      * @param array<array-key, Type> $behaviors
+     * @param list<string> $declaredNames
      *
      * @return array<array-key, Type>
      */
-    private function resolveBehaviorsAfterAttaching(array $behaviors, ?string $name, Type $definitionType): array
-    {
+    private function resolveBehaviorsAfterAttaching(
+        array $behaviors,
+        ?string $name,
+        Type $definitionType,
+        array $declaredNames
+    ): array {
         $behaviorType = $this->expressionTypeAnalyzer->resolveYiiCreateObjectType($definitionType, Behavior::class);
         if ($name === null) {
             if ($behaviorType !== null) {
@@ -199,6 +251,10 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
             }
 
             return $behaviors;
+        }
+
+        if ($behaviorType === null && in_array($name, $declaredNames, true)) {
+            $behaviorType = new ObjectType(Behavior::class);
         }
 
         if ($behaviorType === null) {
