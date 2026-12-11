@@ -17,7 +17,7 @@ use PHPStan\Type\VerbosityLevel;
 /**
  * A component with behaviors attached by `attachBehavior()` / `attachBehaviors()`. Like `Component::__call()` and
  * `Component::__get()`, it falls back to the behaviors, in attachment order, for the methods and properties the
- * component lacks.
+ * component lacks. A behavior that `behaviors()` declares is `null` here once detached.
  */
 final class ComponentWithBehaviorsType extends ObjectType
 {

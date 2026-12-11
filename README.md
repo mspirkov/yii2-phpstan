@@ -344,15 +344,45 @@ ArrayHelper::getValue($app, 'db');                      // the class of the db c
 
 ### Attached behaviors
 
-Makes the methods and properties of the behaviors attached by `attachBehavior()` / `attachBehaviors()` available on the component until `detachBehavior()` / `detachBehaviors()`.
+Makes the behaviors attached by `attachBehavior()` / `attachBehaviors()` available on the component, through their methods and properties and through `getBehavior()`, until `detachBehavior()` / `detachBehaviors()`.
 
 ```php
 $post->attachBehavior('timestamp', TimestampBehavior::class);
-$post->touch('updated_at'); // TimestampBehavior::touch() instead of an undefined method
-$post->createdAtAttribute;  // string instead of an undefined property
+$post->touch('updated_at');      // TimestampBehavior::touch() instead of an undefined method
+$post->createdAtAttribute;       // string instead of an undefined property
+$post->getBehavior('timestamp'); // TimestampBehavior instead of Behavior|null
 
 $post->detachBehavior('timestamp');
-$post->touch('updated_at'); // ✗ Call to an undefined method
+$post->touch('updated_at');      // ✗ Call to an undefined method
+```
+
+### `Component::getBehavior()` return type
+
+Resolves a behavior name to the class that `behaviors()` declares for it, including the behaviors it takes from `parent::behaviors()`.
+
+```php
+class Post extends ActiveRecord
+{
+    public function behaviors(): array
+    {
+        return ArrayHelper::merge(parent::behaviors(), [
+            'timestamp' => TimestampBehavior::class,
+            'sluggable' => [
+                'class' => SluggableBehavior::class,
+                'attribute' => 'title',
+                'ensureUnique' => true,
+            ],
+        ]);
+    }
+
+    public function publish(): void
+    {
+        $this->getBehavior('timestamp')->touch('published_at'); // TimestampBehavior instead of Behavior|null
+    }
+}
+
+$post->getBehavior('sluggable');  // SluggableBehavior instead of Behavior|null
+$post->getBehavior('softDelete'); // Behavior|null, as Yii declares it, since behaviors() doesn't declare it
 ```
 
 ### Environment constants

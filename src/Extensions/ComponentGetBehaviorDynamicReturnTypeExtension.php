@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MSpirkov\Yii2\PHPStan\Extensions;
+
+use MSpirkov\Yii2\PHPStan\Analyzers\ComponentBehaviorAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
+use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
+use MSpirkov\Yii2\PHPStan\Type\ComponentWithBehaviorsType;
+use PhpParser\Node\Expr\MethodCall;
+use PHPStan\Analyser\Scope;
+use PHPStan\Reflection\MethodReflection;
+use PHPStan\Type\DynamicMethodReturnTypeExtension;
+use PHPStan\Type\Type;
+use PHPStan\Type\TypeCombinator;
+use PHPStan\Type\TypeUtils;
+use yii\base\Component;
+
+final class ComponentGetBehaviorDynamicReturnTypeExtension implements DynamicMethodReturnTypeExtension
+{
+    private ComponentBehaviorAnalyzer $componentBehaviorAnalyzer;
+
+    private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
+
+    private ExpressionValueResolver $expressionValueResolver;
+
+    public function __construct(
+        ComponentBehaviorAnalyzer $componentBehaviorAnalyzer,
+        ExpressionTypeAnalyzer $expressionTypeAnalyzer,
+        ExpressionValueResolver $expressionValueResolver
+    ) {
+        $this->componentBehaviorAnalyzer = $componentBehaviorAnalyzer;
+        $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
+        $this->expressionValueResolver = $expressionValueResolver;
+    }
+
+    public function getClass(): string
+    {
+        return Component::class;
+    }
+
+    public function isMethodSupported(MethodReflection $methodReflection): bool
+    {
+        return $methodReflection->getName() === 'getBehavior';
+    }
+
+    public function getTypeFromMethodCall(
+        MethodReflection $methodReflection,
+        MethodCall $methodCall,
+        Scope $scope
+    ): ?Type {
+        $nameArg = $methodCall->getArgs()[0] ?? null;
+        if ($nameArg === null) {
+            return null;
+        }
+
+        $name = $this->expressionValueResolver->getSingleStringValue($nameArg->value, $scope);
+        if ($name === null) {
+            return null;
+        }
+
+        $types = [];
+        foreach (TypeUtils::flattenTypes(TypeCombinator::removeNull($scope->getType($methodCall->var))) as $componentType) {
+            $type = $this->findBehaviorType($componentType, $name);
+            if ($type === null) {
+                return null;
+            }
+
+            $types[] = $type;
+        }
+
+        return TypeCombinator::union(...$types);
+    }
+
+    private function findBehaviorType(Type $componentType, string $name): ?Type
+    {
+        // A behavior attached or detached under the name replaces the one `behaviors()` declares
+        $attachedBehaviors = $componentType instanceof ComponentWithBehaviorsType ? $componentType->getBehaviors() : [];
+        if (array_key_exists($name, $attachedBehaviors)) {
+            return $attachedBehaviors[$name];
+        }
+
+        $component = $this->expressionTypeAnalyzer->getSingleClassReflectionOfType($componentType, Component::class);
+
+        return $component === null ? null : $this->componentBehaviorAnalyzer->findDeclaredBehaviorType($component, $name);
+    }
+}

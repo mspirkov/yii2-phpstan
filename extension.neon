@@ -440,6 +440,10 @@ services:
 		tags:
 			- phpstan.typeSpecifier.methodTypeSpecifyingExtension
 	-
+		class: MSpirkov\Yii2\PHPStan\Extensions\ComponentGetBehaviorDynamicReturnTypeExtension
+		tags:
+			- phpstan.broker.dynamicMethodReturnTypeExtension
+	-
 		class: MSpirkov\Yii2\PHPStan\Extensions\ContainerGetDynamicReturnTypeExtension
 		tags:
 			- phpstan.broker.dynamicMethodReturnTypeExtension
@@ -479,6 +483,8 @@ services:
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer
 	-
+		class: MSpirkov\Yii2\PHPStan\Analyzers\ComponentBehaviorAnalyzer
+	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ComponentConfigMethodAnalyzer
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ComponentObjectConfigAnalyzer
@@ -512,11 +518,14 @@ services:
 	-
 		class: MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder
 		arguments:
-			parser: @defaultAnalysisParser
+			# defaultAnalysisParser drops the method bodies of the files outside the analysed paths, e.g. of Yii itself
+			parser: @cachedRichParser
 	-
 		class: MSpirkov\Yii2\PHPStan\Finders\MethodReturnExpressionFinder
 	-
 		class: MSpirkov\Yii2\PHPStan\Visitors\MethodReturnExpressionVisitor
+	-
+		class: MSpirkov\Yii2\PHPStan\Resolvers\ConfigMethodArrayResolver
 	-
 		class: MSpirkov\Yii2\PHPStan\Resolvers\ConfigValueTypeResolver
 		arguments:
