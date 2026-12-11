@@ -6,8 +6,11 @@ namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
 use MSpirkov\Yii2\PHPStan\Resolvers\ConfigMethodArrayResolver;
 use PHPStan\Reflection\ClassReflection;
+use PHPStan\Type\Generic\GenericObjectType;
+use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
+use PHPStan\Type\TypeUtils;
 use yii\base\Behavior;
 
 final class ComponentBehaviorAnalyzer
@@ -25,9 +28,9 @@ final class ComponentBehaviorAnalyzer
     }
 
     /**
-     * The behavior `behaviors()` declares under the name, with `null` when some of the arrays it can return lack it.
-     * `null` when it isn't declared, since it can still be attached in other ways, e.g. by an `as <name>` config key,
-     * or when `behaviors()` can't be resolved statically.
+     * The behavior `behaviors()` declares under the name, or `null`, since it may be detached where the type of the
+     * component doesn't show it, e.g. in `init()`. `null` when it isn't declared, since it can still be attached in
+     * other ways, e.g. by an `as <name>` config key, or when `behaviors()` can't be resolved statically.
      */
     public function findDeclaredBehaviorType(ClassReflection $component, string $name): ?Type
     {
@@ -37,11 +40,8 @@ final class ComponentBehaviorAnalyzer
         }
 
         $types = [];
-        $canBeMissing = false;
         foreach ($behaviorArrays as $behaviors) {
             if (!array_key_exists($name, $behaviors)) {
-                $canBeMissing = true;
-
                 continue;
             }
 
@@ -53,13 +53,7 @@ final class ComponentBehaviorAnalyzer
             $types[] = $type;
         }
 
-        if ($types === []) {
-            return null;
-        }
-
-        $type = TypeCombinator::union(...$types);
-
-        return $canBeMissing ? TypeCombinator::addNull($type) : $type;
+        return $types === [] ? null : TypeCombinator::addNull(TypeCombinator::union(...$types));
     }
 
     /**
@@ -77,5 +71,48 @@ final class ComponentBehaviorAnalyzer
         }
 
         return array_keys($names);
+    }
+
+    /**
+     * Gives each generic behavior class in the type the owner, the way `Behavior<static>`, the return type of
+     * `getBehavior()`, does, e.g. `TimestampBehavior<Post>` for `TimestampBehavior`. A class that can't have the owner
+     * keeps the owner it declares.
+     */
+    public function withOwner(Type $behaviorType, Type $ownerType): Type
+    {
+        $types = [];
+        foreach (TypeUtils::flattenTypes($behaviorType) as $type) {
+            $types[] = $this->findTypeWithOwner($type, $ownerType) ?? $type;
+        }
+
+        return TypeCombinator::union(...$types);
+    }
+
+    private function findTypeWithOwner(Type $behaviorType, Type $ownerType): ?Type
+    {
+        $classReflections = $behaviorType->getObjectClassReflections();
+        if (count($classReflections) !== 1 || !$classReflections[0]->isGeneric()) {
+            return null;
+        }
+
+        // Type arguments given explicitly are kept
+        $className = $classReflections[0]->getName();
+        if (!(new ObjectType($className))->equals($behaviorType)) {
+            return null;
+        }
+
+        $templateTypes = array_values($classReflections[0]->getTemplateTypeMap()->getTypes());
+        $ownerTemplateType = (new GenericObjectType($className, $templateTypes))->getTemplateType(Behavior::class, 'T');
+        $inferredTypes = $ownerTemplateType->inferTemplateTypes($ownerType);
+        if ($inferredTypes->isEmpty()) {
+            return null;
+        }
+
+        $types = [];
+        foreach ($classReflections[0]->getTemplateTags() as $name => $templateTag) {
+            $types[] = $inferredTypes->getType($name) ?? $templateTag->getDefault() ?? $templateTag->getBound();
+        }
+
+        return new GenericObjectType($className, $types);
     }
 }

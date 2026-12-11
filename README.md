@@ -358,7 +358,7 @@ $post->touch('updated_at');      // ✗ Call to an undefined method
 
 ### `Component::getBehavior()` return type
 
-Resolves a behavior name to the class that `behaviors()` declares for it, including the behaviors it takes from `parent::behaviors()`.
+Resolves a behavior name to the class that `behaviors()` declares for it, including the behaviors it takes from `parent::behaviors()`, or `null`, since the behavior can be detached.
 
 ```php
 class Post extends ActiveRecord
@@ -377,12 +377,12 @@ class Post extends ActiveRecord
 
     public function publish(): void
     {
-        $this->getBehavior('timestamp')->touch('published_at'); // TimestampBehavior instead of Behavior|null
+        $this->getBehavior('timestamp'); // TimestampBehavior<static(Post)>|null instead of Behavior<static(Post)>|null
     }
 }
 
-$post->getBehavior('sluggable');  // SluggableBehavior instead of Behavior|null
-$post->getBehavior('softDelete'); // Behavior|null, as Yii declares it, since behaviors() doesn't declare it
+$post->getBehavior('sluggable');  // SluggableBehavior<Post>|null instead of Behavior<Post>|null
+$post->getBehavior('softDelete'); // Behavior<Post>|null, as Yii declares it, since behaviors() doesn't declare it
 ```
 
 ### Environment constants

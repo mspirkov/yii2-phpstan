@@ -83,22 +83,24 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
         $type = $scope->getType($node->var);
         $newTypes = [];
         foreach (TypeUtils::flattenTypes($type) as $componentType) {
-            $behaviors = $this->getAttachedBehaviors($componentType);
-            if ($behaviors === null) {
+            $className = $this->findTrackedClassName($componentType);
+            if ($className === null) {
                 return new SpecifiedTypes();
             }
 
-            $className = $componentType->getObjectClassNames()[0];
+            $componentWithBehaviors = ComponentWithBehaviorsType::findIn($componentType);
             $behaviors = $this->resolveBehaviorsAfterCall(
                 $methodReflection->getName(),
                 $node,
                 $scope,
-                $behaviors,
+                $componentWithBehaviors === null ? [] : $componentWithBehaviors->getBehaviors(),
                 $this->getDeclaredBehaviorNames($componentType)
             );
+
+            $typeWithoutBehaviors = ComponentWithBehaviorsType::removeFrom($componentType);
             $newTypes[] = $behaviors === []
-                ? new ObjectType($className)
-                : new ComponentWithBehaviorsType($className, $behaviors);
+                ? $typeWithoutBehaviors
+                : TypeCombinator::intersect($typeWithoutBehaviors, new ComponentWithBehaviorsType($className, $behaviors));
         }
 
         $newType = TypeCombinator::union(...$newTypes);
@@ -112,19 +114,24 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
     }
 
     /**
-     * Only a plain component class is narrowed: `$this`, generic and intersection types would lose their meaning.
-     *
-     * @return array<array-key, Type>|null
+     * The class of a component whose behaviors are tracked: a plain class or `$this`, which stays `$this` in an
+     * intersection with the behaviors. Other types, like generic ones, aren't tracked.
      */
-    private function getAttachedBehaviors(Type $type): ?array
+    private function findTrackedClassName(Type $type): ?string
     {
-        if ($type instanceof ComponentWithBehaviorsType) {
-            return $type->getBehaviors();
+        $componentWithBehaviors = ComponentWithBehaviorsType::findIn($type);
+        if ($componentWithBehaviors !== null) {
+            return $componentWithBehaviors->getClassName();
+        }
+
+        $thisType = TypeUtils::findThisType($type);
+        if ($thisType !== null) {
+            return $thisType->getClassName();
         }
 
         $classNames = $type->getObjectClassNames();
 
-        return count($classNames) === 1 && (new ObjectType($classNames[0]))->equals($type) ? [] : null;
+        return count($classNames) === 1 && (new ObjectType($classNames[0]))->equals($type) ? $classNames[0] : null;
     }
 
     /**

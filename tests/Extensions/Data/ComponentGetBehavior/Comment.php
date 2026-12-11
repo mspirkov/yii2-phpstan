@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Tests\Extensions\Data\ComponentGetBehavior;
 
+use yii\behaviors\BlameableBehavior;
 use yii\behaviors\SluggableBehavior;
 use yii\behaviors\TimestampBehavior;
 use yii\db\ActiveRecord;
@@ -27,7 +28,20 @@ final class Comment extends ActiveRecord
 
     public function publish(): void
     {
-        assertType(TimestampBehavior::class, $this->getBehavior('timestamp'));
-        assertType(SluggableBehavior::class, $this->getBehavior('sluggable'));
+        assertType(TimestampBehavior::class . '<' . self::class . '>|null', $this->getBehavior('timestamp'));
+        assertType(SluggableBehavior::class . '<' . self::class . '>|null', $this->getBehavior('sluggable'));
+    }
+
+    public function archive(): void
+    {
+        $this->detachBehavior('timestamp');
+        $this->attachBehavior('sluggable', BlameableBehavior::class);
+
+        assertType('null', $this->getBehavior('timestamp'));
+        assertType(
+            BlameableBehavior::class . '<$this(' . self::class . ')&' . self::class . '&behaviors(timestamp: null,'
+            . ' sluggable: ' . BlameableBehavior::class . ')>',
+            $this->getBehavior('sluggable')
+        );
     }
 }

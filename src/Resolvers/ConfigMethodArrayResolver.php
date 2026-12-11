@@ -51,6 +51,9 @@ final class ConfigMethodArrayResolver
 
     private MethodReturnExpressionFinder $returnExpressionFinder;
 
+    /** @var array<string, list<ConfigArray>|null> by declaring class and method */
+    private array $resolvedArrays = [];
+
     public function __construct(
         ClassNodeFinder $classNodeFinder,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
@@ -74,6 +77,19 @@ final class ConfigMethodArrayResolver
     public function resolve(ClassReflection $classReflection, string $methodName): ?array
     {
         $declaringClass = $classReflection->getNativeMethod($methodName)->getDeclaringClass();
+        $key = $declaringClass->getName() . '::' . strtolower($methodName);
+        if (!array_key_exists($key, $this->resolvedArrays)) {
+            $this->resolvedArrays[$key] = $this->resolveDeclaration($declaringClass, $methodName);
+        }
+
+        return $this->resolvedArrays[$key];
+    }
+
+    /**
+     * @return list<ConfigArray>|null
+     */
+    private function resolveDeclaration(ClassReflection $declaringClass, string $methodName): ?array
+    {
         $method = $this->classNodeFinder->findMethod($declaringClass, $methodName);
         if ($method === null) {
             return null;
@@ -263,13 +279,13 @@ final class ConfigMethodArrayResolver
         }
 
         $className = $expr->class instanceof Name ? $expr->class->toString() : null;
-        if ($className === null || !$this->expressionTypeAnalyzer->isClassNameOf($className, BaseArrayHelper::class)) {
+        if ($className === null || !$this->expressionTypeAnalyzer->hasClass($className)) {
             return false;
         }
 
-        $declaringClass = $this->reflectionProvider->getClass($className)->getNativeMethod('merge')->getDeclaringClass();
+        $classReflection = $this->reflectionProvider->getClass($className);
 
-        return $declaringClass->getName() === BaseArrayHelper::class;
+        return $this->expressionTypeAnalyzer->keepsMethodsOf($classReflection, BaseArrayHelper::class, ['merge']);
     }
 
     /**

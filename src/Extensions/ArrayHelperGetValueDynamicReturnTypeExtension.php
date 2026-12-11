@@ -147,15 +147,14 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
 
         foreach ($classReflections as $classReflection) {
             // A class in a union of class-strings may have `getValue()` only through `@method` or `__callStatic()`
-            if (!$this->expressionTypeAnalyzer->isClassReflectionOf($classReflection, BaseArrayHelper::class)) {
-                return false;
-            }
+            $keepsLookupMethods = $this->expressionTypeAnalyzer->keepsMethodsOf(
+                $classReflection,
+                BaseArrayHelper::class,
+                self::LOOKUP_METHODS
+            );
 
-            foreach (self::LOOKUP_METHODS as $methodName) {
-                $declaringClass = $classReflection->getNativeMethod($methodName)->getDeclaringClass();
-                if ($declaringClass->getName() !== BaseArrayHelper::class) {
-                    return false;
-                }
+            if (!$keepsLookupMethods) {
+                return false;
             }
         }
 
@@ -323,6 +322,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
                 $isLastPathPart,
                 $arrayExpr
             );
+
             if ($type === null) {
                 return null;
             }

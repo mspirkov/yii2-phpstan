@@ -15,6 +15,7 @@ use PHPStan\Type\DynamicMethodReturnTypeExtension;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\TypeUtils;
+use yii\base\Behavior;
 use yii\base\Component;
 
 final class ComponentGetBehaviorDynamicReturnTypeExtension implements DynamicMethodReturnTypeExtension
@@ -67,7 +68,10 @@ final class ComponentGetBehaviorDynamicReturnTypeExtension implements DynamicMet
                 return null;
             }
 
-            $types[] = $type;
+            $types[] = $this->componentBehaviorAnalyzer->withOwner(
+                $type,
+                $this->getOwnerType($componentType, $methodReflection->getName(), $scope)
+            );
         }
 
         return TypeCombinator::union(...$types);
@@ -76,7 +80,8 @@ final class ComponentGetBehaviorDynamicReturnTypeExtension implements DynamicMet
     private function findBehaviorType(Type $componentType, string $name): ?Type
     {
         // A behavior attached or detached under the name replaces the one `behaviors()` declares
-        $attachedBehaviors = $componentType instanceof ComponentWithBehaviorsType ? $componentType->getBehaviors() : [];
+        $componentWithBehaviors = ComponentWithBehaviorsType::findIn($componentType);
+        $attachedBehaviors = $componentWithBehaviors === null ? [] : $componentWithBehaviors->getBehaviors();
         if (array_key_exists($name, $attachedBehaviors)) {
             return $attachedBehaviors[$name];
         }
@@ -84,5 +89,15 @@ final class ComponentGetBehaviorDynamicReturnTypeExtension implements DynamicMet
         $component = $this->expressionTypeAnalyzer->getSingleClassReflectionOfType($componentType, Component::class);
 
         return $component === null ? null : $this->componentBehaviorAnalyzer->findDeclaredBehaviorType($component, $name);
+    }
+
+    /**
+     * The owner that the declared return type `Behavior<static>` gives the behavior, e.g. `static(Post)` on `$this`.
+     */
+    private function getOwnerType(Type $componentType, string $methodName, Scope $scope): Type
+    {
+        $returnType = $componentType->getMethod($methodName, $scope)->getOnlyVariant()->getReturnType();
+
+        return TypeCombinator::removeNull($returnType)->getTemplateType(Behavior::class, 'T');
     }
 }

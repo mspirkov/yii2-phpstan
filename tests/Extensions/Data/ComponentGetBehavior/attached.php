@@ -19,20 +19,38 @@ function attached(Post $post): void
     $post->attachBehavior('optimisticLock', OptimisticLockBehavior::class);
     $post->attachBehaviors(['typecastAttributes' => AttributeTypecastBehavior::class]);
 
-    assertType(OptimisticLockBehavior::class, $post->getBehavior('optimisticLock'));
-    assertType(AttributeTypecastBehavior::class, $post->getBehavior('typecastAttributes'));
-    assertType(TimestampBehavior::class, $post->getBehavior('timestamp'));
+    assertType(
+        OptimisticLockBehavior::class . '<' . Post::class . '&behaviors(optimisticLock: '
+        . OptimisticLockBehavior::class . ', typecastAttributes: ' . AttributeTypecastBehavior::class . ')>',
+        $post->getBehavior('optimisticLock')
+    );
+    assertType(
+        AttributeTypecastBehavior::class . '<' . Post::class . '&behaviors(optimisticLock: '
+        . OptimisticLockBehavior::class . ', typecastAttributes: ' . AttributeTypecastBehavior::class . ')>',
+        $post->getBehavior('typecastAttributes')
+    );
+    assertType(
+        TimestampBehavior::class . '<' . Post::class . '&behaviors(optimisticLock: '
+        . OptimisticLockBehavior::class . ', typecastAttributes: ' . AttributeTypecastBehavior::class . ')>|null',
+        $post->getBehavior('timestamp')
+    );
 }
 
 function replaced(Post $post, string $definition): void
 {
     $post->attachBehavior('timestamp', BlameableBehavior::class);
 
-    assertType(BlameableBehavior::class, $post->getBehavior('timestamp'));
+    assertType(
+        BlameableBehavior::class . '<' . Post::class . '&behaviors(timestamp: ' . BlameableBehavior::class . ')>',
+        $post->getBehavior('timestamp')
+    );
 
     $post->attachBehavior('timestamp', $definition);
 
-    assertType(Behavior::class, $post->getBehavior('timestamp'));
+    assertType(
+        Behavior::class . '<' . Post::class . '&behaviors(timestamp: ' . Behavior::class . ')>',
+        $post->getBehavior('timestamp')
+    );
 }
 
 function detached(Post $post): void
@@ -43,7 +61,10 @@ function detached(Post $post): void
 
     assertType(Post::class . '&behaviors(timestamp: null)', $post);
     assertType('null', $post->getBehavior('timestamp'));
-    assertType(BlameableBehavior::class, $post->getBehavior('blameable'));
+    assertType(
+        BlameableBehavior::class . '<' . Post::class . '&behaviors(timestamp: null)>|null',
+        $post->getBehavior('blameable')
+    );
     assertType(
         Behavior::class . '<' . Post::class . '&behaviors(timestamp: null)>|null',
         $post->getBehavior('optimisticLock')
@@ -59,7 +80,12 @@ function detachedAll(Post $post): void
 
     $post->attachBehavior('timestamp', BlameableBehavior::class);
 
-    assertType(BlameableBehavior::class, $post->getBehavior('timestamp'));
+    assertType(
+        BlameableBehavior::class . '<' . Post::class . '&behaviors(timestamp: ' . BlameableBehavior::class
+        . ', blameable: null, typecast: null, slug: null, object: null, notBehavior: null, dynamic: null,'
+        . ' attribute: null)>',
+        $post->getBehavior('timestamp')
+    );
 }
 
 function differentBranches(Post $post, bool $flag): void
@@ -71,7 +97,9 @@ function differentBranches(Post $post, bool $flag): void
     }
 
     assertType(
-        AttributeTypecastBehavior::class . '|' . OptimisticLockBehavior::class,
+        AttributeTypecastBehavior::class . '<' . Post::class . '&behaviors(lock: ' . AttributeTypecastBehavior::class
+        . ')>|' . OptimisticLockBehavior::class . '<' . Post::class . '&behaviors(lock: '
+        . OptimisticLockBehavior::class . ')>',
         $post->getBehavior('lock')
     );
 }

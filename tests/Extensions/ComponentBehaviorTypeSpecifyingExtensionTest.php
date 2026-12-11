@@ -9,6 +9,7 @@ final class ComponentBehaviorTypeSpecifyingExtensionTest extends AbstractTestCas
     public static function dataFiles(): iterable
     {
         yield 'code' => [__DIR__ . '/Data/ComponentBehavior/code.php'];
+        yield 'this' => [__DIR__ . '/Data/ComponentBehavior/Page.php'];
     }
 
     protected static function getAdditionalConfigFile(): ?string
