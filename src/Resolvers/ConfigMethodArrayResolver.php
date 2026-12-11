@@ -21,6 +21,7 @@ use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\InitializerExprContext;
 use PHPStan\Reflection\InitializerExprTypeResolver;
 use PHPStan\Reflection\ReflectionProvider;
+use PHPStan\Type\Constant\ConstantArrayType;
 use PHPStan\Type\Constant\ConstantArrayTypeBuilder;
 use PHPStan\Type\Constant\ConstantIntegerType;
 use PHPStan\Type\Constant\ConstantStringType;
@@ -31,8 +32,9 @@ use yii\helpers\ReplaceArrayValue;
 use yii\helpers\UnsetArrayValue;
 
 /**
- * Resolves the arrays a config method like `actions()` or `behaviors()` returns from its declaration: array literals
- * with constant keys, spreads, `parent::<method>()`, `+`, `array_merge()` and `ArrayHelper::merge()`. The values are
+ * Resolves the arrays a config method like `actions()` or `behaviors()` returns: those its return type declares when
+ * it's made of array shapes, otherwise those read from its declaration: array literals with constant keys, spreads,
+ * `parent::<method>()`, `+`, `array_merge()` and `ArrayHelper::merge()`. The values read from the declaration are
  * typed as constant expressions, so a value that isn't one, e.g. a closure, is `mixed`.
  *
  * @phpstan-type ConfigArray array<array-key, Type>
@@ -90,6 +92,11 @@ final class ConfigMethodArrayResolver
      */
     private function resolveDeclaration(ClassReflection $declaringClass, string $methodName): ?array
     {
+        $returnType = $declaringClass->getNativeMethod($methodName)->getOnlyVariant()->getReturnType();
+        if ($returnType->isConstantArray()->yes()) {
+            return $this->resolveArrayShapes($returnType);
+        }
+
         $method = $this->classNodeFinder->findMethod($declaringClass, $methodName);
         if ($method === null) {
             return null;
@@ -103,6 +110,25 @@ final class ConfigMethodArrayResolver
             }
 
             $arrays = array_merge($arrays, $exprArrays);
+        }
+
+        return $arrays;
+    }
+
+    /**
+     * An optional key is kept, since the method may return it.
+     *
+     * @return list<ConfigArray>|null `null` when a shape may have keys other than those it lists
+     */
+    private function resolveArrayShapes(Type $type): ?array
+    {
+        $arrays = [];
+        foreach ($type->getConstantArrays() as $constantArray) {
+            if ($constantArray->isUnsealed()->yes()) {
+                return null;
+            }
+
+            $arrays[] = $this->toArray($constantArray);
         }
 
         return $arrays;
@@ -371,6 +397,14 @@ final class ConfigMethodArrayResolver
             return null;
         }
 
+        return $this->toArray($constantArray);
+    }
+
+    /**
+     * @return ConfigArray
+     */
+    private function toArray(ConstantArrayType $constantArray): array
+    {
         $valueTypes = $constantArray->getValueTypes();
         $array = [];
         foreach ($constantArray->getKeyTypes() as $i => $keyType) {

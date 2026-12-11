@@ -358,7 +358,7 @@ $post->touch('updated_at');      // ✗ Call to an undefined method
 
 ### `Component::getBehavior()` return type
 
-Resolves a behavior name to the class that `behaviors()` declares for it, including the behaviors it takes from `parent::behaviors()`, or `null`, since the behavior can be detached.
+Resolves a behavior name to the class that `behaviors()` declares for it, including the behaviors it takes from `parent::behaviors()`, or `null`, since the behavior can be detached. An array shape in the `@return` tag of `behaviors()` is used instead of its body.
 
 ```php
 class Post extends ActiveRecord
@@ -810,7 +810,7 @@ public function actions(): array
 
 #### Controller behavior actions validation
 
-Checks that the actions named in controller filters exist, as `actionXxx()` methods or in `actions()`: `only`, `except` and `optional` of `ActionFilter` subclasses, `actions` in `AccessControl` rules, and the keys of `VerbFilter::$actions`. Wildcards are skipped.
+Checks that the actions named in controller filters exist, as `actionXxx()` methods or in `actions()`: `only`, `except` and `optional` of `ActionFilter` subclasses, `actions` in `AccessControl` rules, and the keys of `VerbFilter::$actions`. Wildcards are skipped. An array shape in the `@return` tag of `actions()` is used instead of its body.
 
 ```php
 public function behaviors(): array
