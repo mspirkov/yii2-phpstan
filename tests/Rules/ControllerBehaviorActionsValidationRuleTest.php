@@ -6,6 +6,9 @@ namespace MSpirkov\Yii2\PHPStan\Tests\Rules;
 
 use MSpirkov\Yii2\PHPStan\Rules\ControllerBehaviorActionsValidationRule;
 use MSpirkov\Yii2\PHPStan\Tests\Rules\Data\ControllerBehaviorActionsValidation\InvalidController;
+use MSpirkov\Yii2\PHPStan\Tests\Rules\Data\ControllerBehaviorActionsValidation\PostController;
+use MSpirkov\Yii2\PHPStan\Tests\Rules\Data\ControllerBehaviorActionsValidation\ShapeController;
+use MSpirkov\Yii2\PHPStan\Tests\Rules\Data\ControllerBehaviorActionsValidation\UnsealedConfigController;
 
 /**
  * @extends AbstractTestCase<ControllerBehaviorActionsValidationRule>
@@ -39,18 +42,51 @@ final class ControllerBehaviorActionsValidationRuleTest extends AbstractTestCase
         );
     }
 
+    public function testRuleFindsActionsMappedByVendorController(): void
+    {
+        $this->analyse(
+            [self::getDataFilePath('vendor-actions')],
+            [
+                [$this->actionError('missing', 'the "actions" option of yii\filters\VerbFilter', PostController::class), 20],
+            ],
+        );
+    }
+
+    public function testRuleFindsActionsDeclaredByArrayShape(): void
+    {
+        $this->analyse(
+            [self::getDataFilePath('shape-actions')],
+            [
+                [$this->actionError('missing', 'the "actions" option of yii\filters\VerbFilter', ShapeController::class), 22],
+            ],
+        );
+    }
+
+    public function testRuleFindsActionsWithUnsealedConfigShape(): void
+    {
+        $this->analyse(
+            [self::getDataFilePath('unsealed-config-actions')],
+            [
+                [$this->actionError('missing', 'the "actions" option of yii\filters\VerbFilter', UnsealedConfigController::class), 20],
+            ],
+        );
+    }
+
     protected static function getRuleClass(): string
     {
         return ControllerBehaviorActionsValidationRule::class;
     }
 
-    private function actionError(string $actionId, string $reference): string
-    {
+    private function actionError(
+        string $actionId,
+        string $reference,
+        string $controllerClass = InvalidController::class
+    ): string {
         return sprintf(
             'Action "%s" referenced in %s does not exist in controller %s.',
             $actionId,
             $reference,
-            InvalidController::class
+            $controllerClass
         );
     }
 }
