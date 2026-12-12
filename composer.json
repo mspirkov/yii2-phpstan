@@ -26,7 +26,7 @@
     },
     "require": {
         "php": ">=7.4",
-        "phpstan/phpstan": "^2.2",
+        "phpstan/phpstan": "^2.4",
         "yiisoft/yii2": "^2.0.53"
     },
     "replace": {
