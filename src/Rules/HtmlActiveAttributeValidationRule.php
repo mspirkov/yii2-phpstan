@@ -111,15 +111,16 @@ final class HtmlActiveAttributeValidationRule implements Rule
             return [];
         }
 
-        $attributeName = $this->expressionValueResolver->getSingleStringValue(
+        $attributeExpression = $this->expressionValueResolver->getSingleStringValue(
             $node->args[$attributeArgIndex]->value,
             $scope
         );
 
-        if ($attributeName === null) {
+        if ($attributeExpression === null) {
             return [];
         }
 
+        $attributeName = $this->modelAnalyzer->getAttributeName($attributeExpression);
         if (!$this->baseObjectPropertyAnalyzer->isUnknownAttribute($modelClassReflection, $attributeName)) {
             return [];
         }

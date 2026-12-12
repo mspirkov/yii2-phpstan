@@ -72,10 +72,12 @@ final class ActiveFormFieldValidationRule implements Rule
             return [];
         }
 
-        $attributeName = $this->expressionValueResolver->getSingleStringValue($node->args[1]->value, $scope);
-        if ($attributeName === null) {
+        $attributeExpression = $this->expressionValueResolver->getSingleStringValue($node->args[1]->value, $scope);
+        if ($attributeExpression === null) {
             return [];
         }
+
+        $attributeName = $this->modelAnalyzer->getAttributeName($attributeExpression);
 
         // The field renders the attribute's value, and `Model::load()` assigns the submitted one back to it
         if ($this->baseObjectPropertyAnalyzer->hasReadableAndWritableProperty($modelClassReflection, $attributeName, $scope)) {

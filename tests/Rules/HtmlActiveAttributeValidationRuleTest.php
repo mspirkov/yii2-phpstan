@@ -27,6 +27,18 @@ final class HtmlActiveAttributeValidationRuleTest extends AbstractTestCase
         );
     }
 
+    public function testRuleChecksTabularAttributes(): void
+    {
+        $this->analyse(
+            [self::getDataFilePath('tabular')],
+            [
+                [sprintf('Unknown attribute "nmae" for model %s in activeLabel() call.', ContactModel::class), 17],
+                [sprintf('Unknown attribute "nickname" for model %s in activeTextInput() call.', ContactModel::class), 18],
+                [sprintf('Unknown attribute "nmae" for model %s in activeInput() call.', ContactModel::class), 19],
+            ],
+        );
+    }
+
     protected static function getRuleClass(): string
     {
         return HtmlActiveAttributeValidationRule::class;

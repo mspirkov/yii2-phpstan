@@ -11,6 +11,7 @@ use PHPStan\Type\Type;
 use yii\base\DynamicModel;
 use yii\base\Model;
 use yii\db\BaseActiveRecord;
+use yii\helpers\BaseHtml;
 
 /**
  * Checks how the attributes of models resolve: against their declared properties and as their `ArrayAccess` elements.
@@ -45,6 +46,20 @@ final class ModelAnalyzer
         );
 
         return $this->shouldSkipAttributeExistenceCheck($classReflection) ? null : $classReflection;
+    }
+
+    /**
+     * Returns the attribute of an attribute expression, like `name` of the tabular input `[0]name` or of the array
+     * element `name[0]`, the way `Html::getAttributeName()` reads it. A string that isn't an attribute expression is
+     * returned as is.
+     */
+    public function getAttributeName(string $attributeExpression): string
+    {
+        if (preg_match(BaseHtml::$attributeRegex, $attributeExpression, $matches) !== 1) {
+            return $attributeExpression;
+        }
+
+        return $matches[2];
     }
 
     /**
