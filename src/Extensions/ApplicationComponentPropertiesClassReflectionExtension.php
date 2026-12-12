@@ -12,6 +12,11 @@ use PHPStan\Reflection\PropertyReflection;
 use PHPStan\Type\ObjectWithoutClassType;
 use yii\base\Application;
 
+/**
+ * Declares the components set in the application configs as properties of an application, typed with their classes
+ * across all the configs. `ApplicationPropertyExpressionTypeResolverExtension` narrows such a property to the configs
+ * of the file.
+ */
 final class ApplicationComponentPropertiesClassReflectionExtension implements PropertiesClassReflectionExtension
 {
     private ApplicationConfigAnalyzer $applicationConfigAnalyzer;
@@ -23,6 +28,8 @@ final class ApplicationComponentPropertiesClassReflectionExtension implements Pr
 
     public function hasProperty(ClassReflection $classReflection, string $propertyName): bool
     {
+        // PHPStan asks this extension before it reads the `@property` tags, so a component that a tag declares, e.g.
+        // `mailer`, is left to the tag
         return $classReflection->is(Application::class)
             && !$this->hasPropertyTag($classReflection, $propertyName)
             && $this->applicationConfigAnalyzer->resolveComponentTypeAcrossConfigs($propertyName) !== null;

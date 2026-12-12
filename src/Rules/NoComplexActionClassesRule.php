@@ -14,6 +14,9 @@ use PHPStan\Rules\Rule;
 use yii\base\Action;
 
 /**
+ * Reports `run()` of an `Action` class with more `if` statements, loops, `switch`, `match`, ternaries or `try/catch`
+ * than the `actionComplexity` limits allow.
+ *
  * @implements Rule<ClassMethod>
  */
 final class NoComplexActionClassesRule implements Rule

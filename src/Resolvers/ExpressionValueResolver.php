@@ -16,6 +16,10 @@ use PHPStan\Reflection\InitializerExprContext;
 use PHPStan\Reflection\InitializerExprTypeResolver;
 use PHPStan\Type\Constant\ConstantStringType;
 
+/**
+ * Resolves expressions to the constant values they have, in a scope or as initializer expressions like property
+ * defaults.
+ */
 final class ExpressionValueResolver
 {
     private InitializerExprTypeResolver $initializerExprTypeResolver;
@@ -64,8 +68,14 @@ final class ExpressionValueResolver
         return $constantStrings[0]->getValue();
     }
 
+    /**
+     * Returns the string that an initializer expression, e.g. a property default, has in the context, or `null` when
+     * it may be another value.
+     */
     public function getSingleInitializerStringValue(Expr $expr, InitializerExprContext $context): ?string
     {
+        // PHPStan types `__DIR__` as a constant string only with `usePathConstantsAsConstantString`, so it's resolved
+        // here, also in a concatenation
         if ($expr instanceof Dir) {
             $file = $context->getFile();
 
@@ -88,6 +98,8 @@ final class ExpressionValueResolver
     }
 
     /**
+     * Returns each constant string the expression may be, or none when it may also be another value.
+     *
      * @return list<string>
      */
     public function getStringValues(Expr $expr, Scope $scope): array
@@ -98,11 +110,17 @@ final class ExpressionValueResolver
         );
     }
 
+    /**
+     * Returns whether the function called has the name, which is given in lowercase.
+     */
     public function isFunctionCallNamed(FuncCall $funcCall, string $name): bool
     {
         return $funcCall->name instanceof Name && strtolower($funcCall->name->toString()) === $name;
     }
 
+    /**
+     * Returns whether the expression is the `null` constant itself, not just an expression of the type `null`.
+     */
     public function isNullExpression(Expr $expr): bool
     {
         return $expr instanceof ConstFetch && strtolower($expr->name->toString()) === 'null';

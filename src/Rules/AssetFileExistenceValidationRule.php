@@ -20,6 +20,9 @@ use yii\helpers\Url;
 use yii\web\AssetBundle;
 
 /**
+ * Reports the local `css` and `js` files of an asset bundle that are missing from the directory the bundle takes them
+ * from, and an alias of that directory that can't be resolved.
+ *
  * @implements Rule<InClassNode>
  */
 final class AssetFileExistenceValidationRule implements Rule
@@ -70,11 +73,13 @@ final class AssetFileExistenceValidationRule implements Rule
 
         $path = $directory['path'];
         if (strncmp($path, '@', 1) === 0) {
+            // An inherited directory has no line in this file, so the error goes on the first file this class lists
             $line = $directory['line'] ?? $files[0]['line'];
 
             return $this->checkAliasedFiles($files, $path, $line, $scope->getFile());
         }
 
+        // A relative directory is resolved against the working directory at runtime, which isn't known here
         if (!$this->isAbsolutePath($path)) {
             return [];
         }
@@ -83,6 +88,9 @@ final class AssetFileExistenceValidationRule implements Rule
     }
 
     /**
+     * Checks the files in a directory given by an alias, resolved with the `aliases` parameter for the code in the
+     * file. An alias it can't resolve is reported on the line instead.
+     *
      * @param non-empty-list<array{file: string, line: int}> $files
      *
      * @return list<IdentifierRuleError>
@@ -144,6 +152,8 @@ final class AssetFileExistenceValidationRule implements Rule
     }
 
     /**
+     * Returns the directory the files are taken from, or `null` when it isn't set or isn't known statically.
+     *
      * @return array{path: string, line: int|null}|null `line` when this class declares the directory
      */
     private function findDirectory(ClassReflection $bundle): ?array
@@ -155,6 +165,8 @@ final class AssetFileExistenceValidationRule implements Rule
             return null;
         }
 
+        // `AssetBundle::publish()` publishes `sourcePath` only when `basePath` or `baseUrl` isn't set, otherwise
+        // the files are served from `basePath`
         $directory = $sourcePath;
         if ($sourcePath['path'] === null || $this->isPublished($basePath['path'], $baseUrl['path'])) {
             $directory = $basePath;
@@ -171,6 +183,9 @@ final class AssetFileExistenceValidationRule implements Rule
     }
 
     /**
+     * Reads the default value of a path property. The path is `null` when the property isn't set, and the line is known
+     * only when this class declares it.
+     *
      * @return array{path: string|null, line: int|null}|null `null` when the value isn't known statically
      */
     private function findPath(ClassReflection $bundle, string $propertyName): ?array
@@ -205,6 +220,8 @@ final class AssetFileExistenceValidationRule implements Rule
                 continue;
             }
 
+            // Inherited files are left to the class declaring them unless this class declares their directory.
+            // Their own lines are in another file, so they're reported on the line of the directory.
             $inheritedLine = $declaration['declared'] ? null : $directoryLine;
             if (!$declaration['declared'] && $inheritedLine === null) {
                 continue;
@@ -221,8 +238,13 @@ final class AssetFileExistenceValidationRule implements Rule
         return $files;
     }
 
+    /**
+     * Returns the file an entry lists, without a query string or a fragment, or `null` for a URL, a path from the web
+     * root or a value that isn't known statically.
+     */
     private function findLocalFile(Expr $entry, InitializerExprContext $context): ?string
     {
+        // An array entry is the file followed by its HTML options
         if ($entry instanceof Array_) {
             $firstItem = $entry->items[0] ?? null;
             if ($firstItem === null) {
@@ -237,6 +259,7 @@ final class AssetFileExistenceValidationRule implements Rule
             return null;
         }
 
+        // `AssetManager::getActualAssetUrl()` uses a URL or a path from the web root as it is, not as a bundle file
         if (!Url::isRelative($file) || strncmp($file, '/', 1) === 0) {
             return null;
         }
@@ -245,6 +268,10 @@ final class AssetFileExistenceValidationRule implements Rule
     }
 
     /**
+     * Reads a property in the class that declares it: its default value, the context to resolve that in, and whether
+     * the bundle itself declares it. Returns `null` when the property isn't found in the body of a class, e.g. it comes
+     * from a trait.
+     *
      * @return array{default: Expr|null, context: InitializerExprContext, declared: bool}|null
      */
     private function findDeclaration(ClassReflection $bundle, string $propertyName): ?array

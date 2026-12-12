@@ -27,6 +27,10 @@ use yii\mongodb\Connection as MongoConnection;
 use yii\mongodb\Transaction as MongoTransaction;
 use yii\redis\Connection as RedisConnection;
 
+/**
+ * Detects DB access: the `Yii::$app` components of `yiiAppDbProperties`, queries, commands, connections and
+ * transactions, and the ActiveRecord methods that use the DB.
+ */
 final class DbQueriesUsageAnalyzer
 {
     /** @var list<string> */
@@ -118,6 +122,7 @@ final class DbQueriesUsageAnalyzer
             return true;
         }
 
+        // A chain is reported once where its DB access starts, e.g. at `find()` in `Post::find()->where([...])->all()`
         if ($this->containsDirectDatabaseProducer($methodCall->var, $scope)) {
             return false;
         }
@@ -197,6 +202,9 @@ final class DbQueriesUsageAnalyzer
         return $this->isTypeAnyOf($scope->getType($new), self::DATABASE_OBJECT_CLASSES);
     }
 
+    /**
+     * Checks whether the expression, or one before it in its chain, accesses the DB.
+     */
     private function containsDirectDatabaseProducer(Node $node, Scope $scope): bool
     {
         if ($node instanceof PropertyFetch) {

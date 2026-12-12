@@ -20,6 +20,9 @@ use yii\base\Behavior;
 use yii\base\Component;
 
 /**
+ * Reports entries of `behaviors()` that aren't behaviors, config keys that aren't strings, and unknown or mistyped
+ * behavior options.
+ *
  * @implements Rule<ClassMethod>
  */
 final class ComponentBehaviorsValidationRule implements Rule
@@ -81,6 +84,7 @@ final class ComponentBehaviorsValidationRule implements Rule
                 continue;
             }
 
+            // A `Behavior` object is attached as it is, any other value goes through `Yii::createObject()`
             if ($this->expressionTypeAnalyzer->isObjectOf($item->value, $scope, Behavior::class)) {
                 continue;
             }
@@ -104,6 +108,7 @@ final class ComponentBehaviorsValidationRule implements Rule
             $errors[] = $this->buildError('Component behavior configuration option keys must be strings.', $invalidKey);
         }
 
+        // `Yii::createObject()` takes the class from `__class` before `class`
         $classItem = $items['__class'] ?? $items['class'] ?? null;
         if (!$classItem instanceof ArrayItem) {
             return $errors;
@@ -134,6 +139,9 @@ final class ComponentBehaviorsValidationRule implements Rule
     }
 
     /**
+     * Returns the class a behavior class name resolves to, or `null` with an error when it isn't a `Behavior`. A value
+     * that isn't the name of a known class gives `null` without an error.
+     *
      * @return array{class: class-string<Behavior>|null, errors: list<IdentifierRuleError>}
      */
     private function checkBehaviorClass(Expr $expr, Scope $scope): array

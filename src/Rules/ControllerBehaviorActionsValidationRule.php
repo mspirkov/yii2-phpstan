@@ -25,6 +25,9 @@ use yii\filters\auth\AuthMethod;
 use yii\filters\VerbFilter;
 
 /**
+ * Reports action IDs in the filters of a controller's `behaviors()` that match neither an `actionXxx()` method nor an
+ * entry of `actions()`.
+ *
  * @implements Rule<ClassMethod>
  */
 final class ControllerBehaviorActionsValidationRule implements Rule
@@ -77,6 +80,7 @@ final class ControllerBehaviorActionsValidationRule implements Rule
      */
     private function validateBehaviorsList(Array_ $behaviors, Scope $scope): array
     {
+        // An abstract controller may name actions that only its subclasses define
         $controller = $scope->getClassReflection();
         if ($controller === null || $controller->isAbstract()) {
             return [];
@@ -148,6 +152,7 @@ final class ControllerBehaviorActionsValidationRule implements Rule
      */
     private function resolveConfigClass(array $items, Scope $scope): ?string
     {
+        // `Yii::createObject()` takes the class from `__class` before `class`
         $classItem = $items['__class'] ?? $items['class'] ?? null;
         if (!$classItem instanceof ArrayItem) {
             return null;
@@ -178,6 +183,8 @@ final class ControllerBehaviorActionsValidationRule implements Rule
                 continue;
             }
 
+            // `ActionFilter` matches its lists as `StringHelper::matchWildcard()` patterns, while `AccessRule`
+            // compares action IDs exactly
             $actionId = $this->expressionValueResolver->getSingleStringValue($actionItem->value, $scope);
             if ($actionId === null || ($allowWildcards && strpbrk($actionId, '*?[') !== false)) {
                 continue;
@@ -235,6 +242,7 @@ final class ControllerBehaviorActionsValidationRule implements Rule
      */
     private function isAccessRuleConfig(array $ruleItems, Scope $scope): bool
     {
+        // A rule without a class gets it from `ruleConfig`, `AccessRule` by default
         if (!isset($ruleItems['__class']) && !isset($ruleItems['class'])) {
             return true;
         }
@@ -275,6 +283,10 @@ final class ControllerBehaviorActionsValidationRule implements Rule
         return $errors;
     }
 
+    /**
+     * Returns `null` when the controller has the action, and also when that isn't known because `actions()` can't be
+     * resolved.
+     */
     private function checkActionExists(
         string $actionId,
         string $reference,

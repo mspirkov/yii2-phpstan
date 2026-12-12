@@ -29,13 +29,20 @@ use yii\validators\InlineValidator;
 use yii\validators\Validator;
 
 /**
+ * Reports invalid entries of `Model::rules()`: malformed rules, unknown validators, attributes and options, missing
+ * required options and wrong option values, like a mistyped one or a regex that doesn't compile.
+ *
  * @implements Rule<ClassMethod>
  */
 final class ModelRulesValidationRule implements Rule
 {
     private const VALIDATOR_TYPE_INDEX = 1;
 
-    /** @var array<string, list<string>> */
+    /**
+     * The options without which, or with a `null` value, these validators throw `InvalidConfigException`.
+     *
+     * @var array<string, list<string>>
+     */
     private const REQUIRED_OPTIONS = [
         'each' => ['rule'],
         'filter' => ['filter'],
@@ -49,7 +56,11 @@ final class ModelRulesValidationRule implements Rule
     /** @var list<string> */
     private const DATE_TYPES = ['date', 'datetime', 'time'];
 
-    /** @var list<string> */
+    /**
+     * The options `validateKnownOptionValues()` checks with messages of its own.
+     *
+     * @var list<string>
+     */
     private const TYPE_CHECK_SKIPPED_OPTIONS = [
         'except',
         'on',
@@ -150,12 +161,16 @@ final class ModelRulesValidationRule implements Rule
     }
 
     /**
+     * Checks a rule of `rules()` or, when `$embedded`, the `rule` option of an `each` rule.
+     *
      * @return list<IdentifierRuleError>
      */
     private function validateRuleArray(Array_ $rule, Scope $scope, bool $embedded): array
     {
         $errors = [];
         $items = $this->baseObjectConfigAnalyzer->collectStaticItems($rule);
+
+        // The embedded rule of `each` validates the attributes of the `each` rule, so the validator type comes first
         $attributeIndex = $embedded ? null : 0;
         $validatorTypeIndex = $embedded ? 0 : self::VALIDATOR_TYPE_INDEX;
         $firstOptionIndex = $validatorTypeIndex + 1;
@@ -208,6 +223,7 @@ final class ModelRulesValidationRule implements Rule
         $validatorName = $this->expressionValueResolver->getSingleStringValue($validatorTypeExpr, $scope);
         $validatorClass = $this->resolveKnownValidatorClass($validatorTypeExpr, $validatorName, $scope);
         if ($validatorClass === null) {
+            // Only a constant name is reported: a dynamic type, e.g. a `Closure` in a variable, is left alone
             if ($validatorName !== null) {
                 $errors[] = $this->buildError(
                     sprintf('Unknown validator "%s".', $validatorName),
@@ -377,6 +393,9 @@ final class ModelRulesValidationRule implements Rule
     }
 
     /**
+     * Checks the values of options specific to the built-in validators given by their aliases, like the `compare`
+     * operator or the `match` pattern, and of `on` and `except` for any validator given by name.
+     *
      * @param array<string, ArrayItem> $options
      *
      * @return list<IdentifierRuleError>
@@ -399,6 +418,8 @@ final class ModelRulesValidationRule implements Rule
             }
         }
 
+        // `date`, `datetime` and `time` are all aliases of `DateValidator`, whose `type` option takes the same
+        // three values
         if (in_array($validatorName, ['date', 'datetime', 'time'], true) && isset($options['type'])) {
             $dateType = $this->expressionValueResolver->getSingleStringValue($options['type']->value, $scope);
             if ($dateType !== null && !in_array($dateType, self::DATE_TYPES, true)) {
@@ -457,6 +478,7 @@ final class ModelRulesValidationRule implements Rule
             return [];
         }
 
+        // `preg_match()` returns `false` with a warning when the pattern doesn't compile
         if (@preg_match($pattern, '') === false) {
             return [
                 $this->buildError(
@@ -543,6 +565,9 @@ final class ModelRulesValidationRule implements Rule
     }
 
     /**
+     * Returns the class of the validator the type creates, or `null` when the type is neither a closure nor a name that
+     * resolves to a validator.
+     *
      * @return class-string<Validator>|null
      */
     private function resolveKnownValidatorClass(Expr $validatorTypeExpr, ?string $validatorName, Scope $scope): ?string
@@ -555,8 +580,10 @@ final class ModelRulesValidationRule implements Rule
             return null;
         }
 
+        // `Validator::createValidator()` takes a built-in alias over a model method of the same name
         $builtInValidator = Validator::$builtInValidators[$validatorName] ?? null;
         if ($builtInValidator !== null) {
+            // An alias like `integer` maps to a config array that presets options of its class
             $builtInValidatorClass = is_array($builtInValidator) && array_key_exists('class', $builtInValidator)
                 ? $builtInValidator['class']
                 : $builtInValidator;
@@ -582,6 +609,7 @@ final class ModelRulesValidationRule implements Rule
             return $validatorName;
         }
 
+        // `Validator::createValidator()` turns the name of a model method into an `InlineValidator` calling it
         $classReflection = $scope->getClassReflection();
         if ($classReflection !== null && $classReflection->hasMethod($validatorName)) {
             return InlineValidator::class;
@@ -590,6 +618,9 @@ final class ModelRulesValidationRule implements Rule
         return null;
     }
 
+    /**
+     * Returns whether the expression is certainly a string or a `Closure`.
+     */
     private function isValidValidatorTypeExpression(Expr $expr, Scope $scope): bool
     {
         if ($expr instanceof ClosureExpr) {

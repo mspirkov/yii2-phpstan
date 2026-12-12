@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
 /**
+ * Matches classes and their attributes against the `skippedClasses` option of a rule.
+ *
  * @phpstan-type SkippedClasses list<array{class: string, attributes?: list<string>}>
  */
 final class SkippedClassesAnalyzer
 {
     /**
+     * Checks whether an entry for the class lists the attribute or, without `attributes`, skips the whole class.
+     *
      * @param SkippedClasses $skippedClasses
      */
     public function isSkippedAttribute(string $className, string $attributeName, array $skippedClasses): bool

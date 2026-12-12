@@ -13,6 +13,9 @@ use PHPStan\Rules\Rule;
 use yii\base\Action;
 
 /**
+ * Reports database access, like ActiveRecord queries and saves, `Yii::$app->db` or building a `Query`, in `Action`
+ * classes.
+ *
  * @implements Rule<Node>
  */
 final class NoDbQueriesInActionsRule implements Rule

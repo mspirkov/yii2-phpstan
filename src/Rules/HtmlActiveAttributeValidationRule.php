@@ -19,11 +19,18 @@ use PHPStan\Rules\Rule;
 use yii\helpers\BaseHtml;
 
 /**
+ * Reports attributes in the `active*()` methods of `Html` that the model doesn't have.
+ *
  * @implements Rule<StaticCall>
  */
 final class HtmlActiveAttributeValidationRule implements Rule
 {
-    /** @var array<string, int> */
+    /**
+     * The index of the model argument of each method, which only `activeInput()` takes after the input type. The
+     * attribute argument follows it.
+     *
+     * @var array<string, int>
+     */
     private const MODEL_ARG_INDEXES = [
         'activecheckbox' => 0,
         'activecheckboxlist' => 0,

@@ -20,6 +20,9 @@ use yii\base\Application;
 use yii\base\InvalidConfigException;
 use yii\BaseYii;
 
+/**
+ * Resolves `Yii::$app` to the type that `yiiAppTypes` sets for the code of the file.
+ */
 final class YiiAppExpressionTypeResolverExtension implements ExpressionTypeResolverExtension
 {
     private const PARAMETER = 'mspirkovYii2.yiiAppTypes';
@@ -66,6 +69,8 @@ final class YiiAppExpressionTypeResolverExtension implements ExpressionTypeResol
 
     public function getType(Expr $expr, Scope $scope): ?Type
     {
+        // The extensions run before the types the scope keeps, e.g. after an assignment or `instanceof`,
+        // which are left to it
         if (
             !$expr instanceof StaticPropertyFetch
             || !$expr->class instanceof Name
@@ -86,6 +91,7 @@ final class YiiAppExpressionTypeResolverExtension implements ExpressionTypeResol
             return null;
         }
 
+        // An entry without a `type` keeps the one Yii declares, with `null` left to the `nullable` option
         $declaredType = TypeCombinator::removeNull(
             (new ObjectType($className))->getStaticProperty('app', $scope)->getReadableType()
         );
@@ -120,6 +126,8 @@ final class YiiAppExpressionTypeResolverExtension implements ExpressionTypeResol
     private function resolveType(string $typeString): Type
     {
         $type = $this->typeStringResolver->resolve($typeString);
+
+        // A nullable type passes this check to get the message about the `nullable` option below
         if (!(new ObjectType(Application::class))->isSuperTypeOf(TypeCombinator::removeNull($type))->yes()) {
             throw new InvalidConfigException(sprintf(
                 'Type "%s" of the "%s" parameter is not a type of %s.',

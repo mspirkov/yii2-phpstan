@@ -15,6 +15,9 @@ use PHPStan\Rules\Rule;
 use yii\base\Controller;
 
 /**
+ * Reports views in `render()`, `renderPartial()` and `renderAjax()` of a controller that don't exist or whose alias
+ * can't be resolved.
+ *
  * @implements Rule<MethodCall>
  */
 final class ControllerViewExistenceValidationRule implements Rule

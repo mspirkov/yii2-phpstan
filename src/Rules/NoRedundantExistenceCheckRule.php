@@ -22,6 +22,9 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 
 /**
+ * Reports `one()` of a query compared with `null` and `count()` compared with `0` or `1`, where `exists()` gives the
+ * same answer.
+ *
  * @implements Rule<BinaryOp>
  */
 final class NoRedundantExistenceCheckRule implements Rule
@@ -89,6 +92,7 @@ final class NoRedundantExistenceCheckRule implements Rule
      */
     private function processRelationalComparison(BinaryOp $node, Scope $scope): array
     {
+        // `<` and `<=` are read with their operands swapped, e.g. `0 < count()` as `count() > 0`
         if ($node instanceof Greater || $node instanceof GreaterOrEqual) {
             $greaterSide = $node->left;
             $lesserSide = $node->right;
@@ -98,6 +102,8 @@ final class NoRedundantExistenceCheckRule implements Rule
         }
 
         $orEqual = $node instanceof GreaterOrEqual || $node instanceof SmallerOrEqual;
+
+        // `count() > 0` and `count() >= 1` check that a row exists, `1 > count()` and `0 >= count()` that none does
         $existsThreshold = $orEqual ? 1 : 0;
         $notExistsThreshold = $orEqual ? 0 : 1;
 
@@ -118,6 +124,9 @@ final class NoRedundantExistenceCheckRule implements Rule
         return [];
     }
 
+    /**
+     * Returns the other operand when one of the two calls `$methodName` on a query, or `null` when neither does.
+     */
     private function matchQueryMethodCall(Expr $left, Expr $right, string $methodName, Scope $scope): ?Expr
     {
         if ($this->isQueryMethodCall($left, $methodName, $scope)) {

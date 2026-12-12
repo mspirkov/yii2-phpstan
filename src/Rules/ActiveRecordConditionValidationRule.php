@@ -19,6 +19,9 @@ use PHPStan\Rules\Rule;
 use yii\db\BaseActiveRecord;
 
 /**
+ * Reports unknown attributes and mistyped values in the hash conditions of `findOne()`, `findAll()`, `deleteAll()`,
+ * `updateAll()` and `updateAllCounters()`.
+ *
  * @implements Rule<StaticCall>
  */
 final class ActiveRecordConditionValidationRule implements Rule
@@ -68,6 +71,7 @@ final class ActiveRecordConditionValidationRule implements Rule
             return [];
         }
 
+        // Only an array literal is read as attribute-value pairs. A scalar is a primary key value or raw SQL.
         $condition = $node->args[$argIndex]->value;
         if (!$condition instanceof Array_) {
             return [];
@@ -78,6 +82,7 @@ final class ActiveRecordConditionValidationRule implements Rule
             return [];
         }
 
+        // An array value in a hash condition is an `IN` list, so its items are checked against the attribute
         return $this->activeRecordAttributeArrayAnalyzer->validateAttributeValues(
             $condition,
             $this->reflectionProvider->getClass($className),

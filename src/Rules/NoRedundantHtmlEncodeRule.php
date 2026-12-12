@@ -16,6 +16,8 @@ use PHPStan\Rules\Rule;
 use yii\helpers\BaseHtml;
 
 /**
+ * Reports `Html::encode()` of a `numeric-string`, which has no characters to escape.
+ *
  * @implements Rule<StaticCall>
  */
 final class NoRedundantHtmlEncodeRule implements Rule

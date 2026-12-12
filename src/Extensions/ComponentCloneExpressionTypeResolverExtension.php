@@ -25,6 +25,8 @@ final class ComponentCloneExpressionTypeResolverExtension implements ExpressionT
 
         $type = $scope->getType($expr->expr);
         $typeWithoutBehaviors = ComponentWithBehaviorsType::removeFrom($type);
+
+        // A type without behaviors is left to PHPStan. This also ends the recursion of the `getType()` call below.
         if ($typeWithoutBehaviors->equals($type)) {
             return null;
         }

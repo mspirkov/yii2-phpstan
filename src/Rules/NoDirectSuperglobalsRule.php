@@ -11,6 +11,9 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 
 /**
+ * Reports `$_GET`, `$_POST`, `$_SESSION` and the other superglobals that a Yii API replaces, naming that API in the
+ * message.
+ *
  * @implements Rule<Variable>
  */
 final class NoDirectSuperglobalsRule implements Rule

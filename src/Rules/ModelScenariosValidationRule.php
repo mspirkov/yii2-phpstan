@@ -21,6 +21,9 @@ use PHPStan\Rules\Rule;
 use yii\base\Model;
 
 /**
+ * Reports empty scenario names, attribute lists that aren't arrays of strings, and empty or unknown attribute names in
+ * `Model::scenarios()`.
+ *
  * @implements Rule<ClassMethod>
  */
 final class ModelScenariosValidationRule implements Rule
@@ -153,6 +156,7 @@ final class ModelScenariosValidationRule implements Rule
 
     private function stripUnsafePrefix(string $attributeName): string
     {
+        // A `!` prefix marks an attribute that is validated in the scenario but isn't safe for massive assignment
         return strncmp($attributeName, '!', 1) === 0 ? substr($attributeName, 1) . '' : $attributeName;
     }
 

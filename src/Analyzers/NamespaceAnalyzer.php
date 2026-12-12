@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
+/**
+ * Matches namespaces against configured ones, like the namespaces of the `viewPaths` parameter.
+ */
 final class NamespaceAnalyzer
 {
     /**
+     * Returns the longest of the namespaces that is the namespace or one of its parents, or `null` when none is.
+     *
      * @param list<string> $namespaces
      */
     public function findClosestNamespace(string $namespace, array $namespaces): ?string

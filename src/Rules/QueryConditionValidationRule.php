@@ -16,6 +16,9 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 
 /**
+ * Reports operator conditions in `where()`, `andWhere()` and `orWhere()` with a wrong number of operands, including
+ * those nested in `and`, `or` and `not`. Operators it doesn't know, like custom ones, are left alone.
+ *
  * @implements Rule<MethodCall>
  */
 final class QueryConditionValidationRule implements Rule
@@ -41,6 +44,8 @@ final class QueryConditionValidationRule implements Rule
         'OR NOT LIKE' => ['atLeast' => 2],
         'EXISTS' => ['atLeast' => 1],
         'NOT EXISTS' => ['atLeast' => 1],
+
+        // An operator without a condition class of its own makes a `SimpleCondition`, which takes exactly two operands
         '=' => ['exact' => 2],
         '!=' => ['exact' => 2],
         '<>' => ['exact' => 2],
@@ -96,6 +101,7 @@ final class QueryConditionValidationRule implements Rule
      */
     private function validateConditionArray(Array_ $array, string $methodName, Scope $scope): array
     {
+        // A condition that doesn't start with an operator is in the hash format, `['column' => 'value']`
         if (!isset($array->items[0]) || $array->items[0]->unpack || $array->items[0]->key !== null) {
             return [];
         }
@@ -126,6 +132,7 @@ final class QueryConditionValidationRule implements Rule
             $array
         );
 
+        // Only the operands of `AND`, `OR` and `NOT` are conditions themselves
         if (!in_array($operator, self::CONJUNCTION_OPERATORS, true)) {
             return $errors;
         }

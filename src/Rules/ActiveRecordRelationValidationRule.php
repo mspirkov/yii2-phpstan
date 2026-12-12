@@ -21,6 +21,9 @@ use PHPStan\Rules\Rule;
 use yii\db\BaseActiveRecord;
 
 /**
+ * Reports attributes in the links of `hasOne()` and `hasMany()` that don't exist: the keys on the related model, the
+ * values on the current one.
+ *
  * @implements Rule<MethodCall>
  */
 final class ActiveRecordRelationValidationRule implements Rule
@@ -70,6 +73,7 @@ final class ActiveRecordRelationValidationRule implements Rule
             return [];
         }
 
+        // With `via()` or `viaTable()`, the link values are attributes of the junction, not of this model
         if ($this->isFollowedByVia($node, $scope)) {
             return [];
         }
@@ -116,6 +120,7 @@ final class ActiveRecordRelationValidationRule implements Rule
 
     private function isFollowedByVia(MethodCall $methodCall, Scope $scope): bool
     {
+        // PHPStan doesn't link a node to its parent, so the call chained after it is looked for in the source
         $endFilePos = $methodCall->getAttribute('endFilePos');
         $tail = is_int($endFilePos)
             ? (string) file_get_contents($this->getSourceFile($scope), false, null, $endFilePos + 1, 128)

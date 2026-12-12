@@ -18,6 +18,10 @@ use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\VerbosityLevel;
 use yii\db\ExpressionInterface;
 
+/**
+ * Checks an array of attribute values passed to an ActiveRecord class, e.g. a condition of `findAll()` or the
+ * attributes of `updateAll()`: that its keys are attributes of the class and its values fit their types.
+ */
 final class ActiveRecordAttributeArrayAnalyzer
 {
     private BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer;
@@ -33,6 +37,9 @@ final class ActiveRecordAttributeArrayAnalyzer
     }
 
     /**
+     * Checks the items with a constant string key. With `$allowArrayValue`, as in a condition, a value may also be an
+     * array of values for the attribute. `$argDescription` names the array in the messages.
+     *
      * @param value-of<Identifiers::LIST> $identifier
      *
      * @return list<IdentifierRuleError>
@@ -116,6 +123,7 @@ final class ActiveRecordAttributeArrayAnalyzer
         $expectedType = $instanceProperty->getWritableType();
         $actualType = $scope->getType($item->value);
 
+        // In a condition, an array value makes an `IN` condition over its elements
         if ($allowArrayValue && $actualType->isArray()->yes()) {
             $actualType = $actualType->getIterableValueType();
         }
@@ -124,6 +132,7 @@ final class ActiveRecordAttributeArrayAnalyzer
             return [];
         }
 
+        // The query builder writes a DB expression, e.g. `new Expression('NOW()')`, into the SQL instead of binding it
         $acceptedType = TypeCombinator::union($expectedType, new ObjectType(ExpressionInterface::class));
 
         if (!$acceptedType->accepts($actualType, true)->no()) {

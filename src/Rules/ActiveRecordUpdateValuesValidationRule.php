@@ -19,11 +19,17 @@ use PHPStan\Rules\Rule;
 use yii\db\BaseActiveRecord;
 
 /**
+ * Reports unknown attributes and mistyped values in the values of `updateAll()` and `updateAllCounters()`.
+ *
  * @implements Rule<StaticCall>
  */
 final class ActiveRecordUpdateValuesValidationRule implements Rule
 {
-    /** @var array<string, string> */
+    /**
+     * The name of the values parameter of each method, which the messages refer to them by.
+     *
+     * @var array<string, string>
+     */
     private const VALUE_ARG_LABELS = [
         'updateall' => 'attributes',
         'updateallcounters' => 'counters',
@@ -79,6 +85,7 @@ final class ActiveRecordUpdateValuesValidationRule implements Rule
             return [];
         }
 
+        // Unlike in a condition, an array value isn't a list of alternatives but the value itself
         return $this->activeRecordAttributeArrayAnalyzer->validateAttributeValues(
             $values,
             $this->reflectionProvider->getClass($className),

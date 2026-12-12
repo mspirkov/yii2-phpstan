@@ -12,6 +12,9 @@ use PhpParser\NodeTraverser;
 final class MethodReturnExpressionFinder
 {
     /**
+     * Returns the expressions that the statements of a method return, leaving out the returns of the closures and
+     * classes declared among them.
+     *
      * @param array<Node> $nodes
      *
      * @return list<Expr>

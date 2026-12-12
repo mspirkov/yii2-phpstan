@@ -13,6 +13,9 @@ use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\TypeUtils;
 use yii\base\Behavior;
 
+/**
+ * Resolves the behaviors that `behaviors()` of a component declares, and gives behavior types their owner.
+ */
 final class ComponentBehaviorAnalyzer
 {
     private ConfigMethodArrayResolver $configMethodArrayResolver;
@@ -101,6 +104,7 @@ final class ComponentBehaviorAnalyzer
             return null;
         }
 
+        // `T` of `Behavior` in terms of the class's own template types, so that they're inferred from the owner
         $templateTypes = array_values($classReflections[0]->getTemplateTypeMap()->getTypes());
         $ownerTemplateType = (new GenericObjectType($className, $templateTypes))->getTemplateType(Behavior::class, 'T');
         $inferredTypes = $ownerTemplateType->inferTemplateTypes($ownerType);

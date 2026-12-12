@@ -18,6 +18,10 @@ use PHPStan\Type\TypeUtils;
 use yii\base\Behavior;
 use yii\base\Component;
 
+/**
+ * Resolves `getBehavior()` of a component to the class of the behavior attached under the name, or else of the one
+ * that `behaviors()` declares, with the component as its owner.
+ */
 final class ComponentGetBehaviorDynamicReturnTypeExtension implements DynamicMethodReturnTypeExtension
 {
     private ComponentBehaviorAnalyzer $componentBehaviorAnalyzer;

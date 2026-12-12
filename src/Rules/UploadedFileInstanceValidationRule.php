@@ -19,6 +19,8 @@ use PHPStan\Rules\Rule;
 use yii\web\UploadedFile;
 
 /**
+ * Reports attributes in `UploadedFile::getInstance()` and `getInstances()` that the model doesn't have.
+ *
  * @implements Rule<StaticCall>
  */
 final class UploadedFileInstanceValidationRule implements Rule

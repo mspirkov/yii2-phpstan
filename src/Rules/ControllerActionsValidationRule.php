@@ -21,6 +21,9 @@ use yii\base\Action;
 use yii\base\Controller;
 
 /**
+ * Reports entries of `actions()` that aren't actions, empty action IDs, config keys that aren't strings, and unknown or
+ * mistyped action options.
+ *
  * @implements Rule<ClassMethod>
  */
 final class ControllerActionsValidationRule implements Rule
@@ -76,6 +79,7 @@ final class ControllerActionsValidationRule implements Rule
         $errors = [];
 
         foreach ($this->baseObjectConfigAnalyzer->collectStaticItems($actions) as $actionId => $item) {
+            // `Controller::createAction()` replaces an empty ID with `defaultAction`, so the action is never created
             if ($actionId === '') {
                 $errors[] = $this->buildError('Controller action ID cannot be empty.', $item);
 
@@ -113,6 +117,7 @@ final class ControllerActionsValidationRule implements Rule
             $errors[] = $this->buildError('Controller action configuration option keys must be strings.', $invalidKey);
         }
 
+        // `Yii::createObject()` takes the class from `__class` before `class`
         $classItem = $items['__class'] ?? $items['class'] ?? null;
         if (!$classItem instanceof ArrayItem) {
             return $errors;
@@ -143,6 +148,9 @@ final class ControllerActionsValidationRule implements Rule
     }
 
     /**
+     * Returns the class an action class name resolves to, or `null` with an error when it isn't an `Action`. A value
+     * that isn't the name of a known class gives `null` without an error.
+     *
      * @return array{class: class-string<Action>|null, errors: list<IdentifierRuleError>}
      */
     private function checkActionClass(Expr $expr, Scope $scope): array

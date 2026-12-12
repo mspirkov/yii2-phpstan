@@ -14,6 +14,10 @@ use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use yii\di\Container;
 
+/**
+ * Resolves `get()` of the DI container to the class that the definition of the ID in the application configs of the
+ * file names.
+ */
 final class ContainerGetDynamicReturnTypeExtension implements DynamicMethodReturnTypeExtension
 {
     private ContainerDefinitionAnalyzer $containerDefinitionAnalyzer;

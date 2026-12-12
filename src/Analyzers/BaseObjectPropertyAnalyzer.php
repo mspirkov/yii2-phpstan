@@ -10,6 +10,10 @@ use PHPStan\Reflection\ExtendedPropertyReflection;
 use PHPStan\Reflection\ParametersAcceptorSelector;
 use PHPStan\Type\Type;
 
+/**
+ * Looks up the properties of objects, including those that `BaseObject::__get()` and `BaseObject::__set()` provide
+ * through getters and setters.
+ */
 final class BaseObjectPropertyAnalyzer
 {
     public function findInstanceProperty(
@@ -24,6 +28,9 @@ final class BaseObjectPropertyAnalyzer
         return null;
     }
 
+    /**
+     * Checks whether a config can set the property: whether it's public and writable or has a setter.
+     */
     public function hasWritableProperty(
         ClassReflection $classReflection,
         string $propertyName,
@@ -36,6 +43,10 @@ final class BaseObjectPropertyAnalyzer
         return $this->hasPropertySetter($classReflection, $propertyName);
     }
 
+    /**
+     * Returns the type a config can set the property to, the property's own or that of its setter's parameter, or
+     * `null` when there's none.
+     */
     public function findWritableType(
         ClassReflection $classReflection,
         string $propertyName,
@@ -71,6 +82,9 @@ final class BaseObjectPropertyAnalyzer
             && $this->hasPropertySetter($classReflection, $propertyName);
     }
 
+    /**
+     * Checks whether the class has the property or a getter or a setter for it.
+     */
     public function hasProperty(ClassReflection $classReflection, string $propertyName): bool
     {
         if ($classReflection->hasInstanceProperty($propertyName)) {
@@ -150,6 +164,7 @@ final class BaseObjectPropertyAnalyzer
         string $propertyName,
         Scope $scope
     ): ?ExtendedPropertyReflection {
+        // `Yii::configure()` assigns from outside the object, where a property that isn't public goes to `__set()`
         $instanceProperty = $this->findInstanceProperty($classReflection, $propertyName, $scope);
         if ($instanceProperty === null || !$instanceProperty->isPublic() || !$instanceProperty->isWritable()) {
             return null;
