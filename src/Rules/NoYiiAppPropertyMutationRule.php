@@ -23,6 +23,9 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 
 /**
+ * Reports changes to the properties of a `yii\base\Application` expression, their array elements included, and calls of
+ * `setComponents()` on it.
+ *
  * @implements Rule<Node>
  */
 final class NoYiiAppPropertyMutationRule implements Rule
@@ -54,6 +57,7 @@ final class NoYiiAppPropertyMutationRule implements Rule
         }
 
         if ($node instanceof AssignRef) {
+            // A property taken by reference, on the right, can be modified through the reference
             return array_merge(
                 $this->processMutationTarget($node->var, $scope),
                 $this->processMutationTarget($node->expr, $scope)
@@ -114,6 +118,9 @@ final class NoYiiAppPropertyMutationRule implements Rule
         ];
     }
 
+    /**
+     * Returns the application property the target is or is an array element of, or `null` when there's none.
+     */
     private function findYiiAppPropertyFetch(Node $target, Scope $scope): ?PropertyFetch
     {
         while ($target instanceof ArrayDimFetch) {

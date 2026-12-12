@@ -304,6 +304,7 @@ final class ConfigMethodArrayResolver
             return false;
         }
 
+        // The parser has resolved the name, so it's fully qualified
         $className = $expr->class instanceof Name ? $expr->class->toString() : null;
         if ($className === null || !$this->expressionTypeAnalyzer->hasClass($className)) {
             return false;
@@ -350,6 +351,10 @@ final class ConfigMethodArrayResolver
         return $array;
     }
 
+    /**
+     * Merges two values under the same key the way `BaseArrayHelper::merge()` does, or gives `mixed` when the result
+     * can't be told.
+     */
     private function mergeValues(Type $value, Type $override): Type
     {
         if ($value->isArray()->no() || $override->isArray()->no()) {

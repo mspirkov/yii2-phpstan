@@ -24,6 +24,10 @@ use PHPStan\Type\TypeUtils;
 use yii\base\Behavior;
 use yii\base\Component;
 
+/**
+ * Tracks the behaviors that `attachBehavior()`, `attachBehaviors()`, `detachBehavior()` and `detachBehaviors()` attach
+ * to a component and detach from it, as a `ComponentWithBehaviorsType` in the type of the component.
+ */
 final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecifyingExtension, TypeSpecifierAwareExtension
 {
     private const METHOD_ATTACH_BEHAVIOR = 'attachBehavior';
@@ -71,6 +75,7 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
         MethodCall $node,
         TypeSpecifierContext $context
     ): bool {
+        // PHPStan specifies the types after a call made as a statement in the null context
         return $context->null() && in_array($methodReflection->getName(), self::METHODS, true);
     }
 
@@ -108,6 +113,7 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
             return new SpecifiedTypes();
         }
 
+        // Overwritten rather than intersected with the type before the call, which would keep a detached behavior
         return $this->typeSpecifier
             ->create($node->var, $newType, TypeSpecifierContext::createTruthy(), $scope)
             ->setAlwaysOverwriteTypes();
@@ -213,10 +219,12 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
 
         $definitionTypes = $constantArrays[0]->getValueTypes();
         foreach ($constantArrays[0]->getKeyTypes() as $i => $keyType) {
+            // A behavior under an optional key may not be attached
             if ($constantArrays[0]->isOptionalKey($i)) {
                 continue;
             }
 
+            // Like `attachBehaviorInternal()`, an integer key attaches the behavior anonymously
             $name = $keyType->getValue();
             $behaviors = $this->resolveBehaviorsAfterAttaching(
                 $behaviors,

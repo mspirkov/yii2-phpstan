@@ -9,6 +9,10 @@ use PHPStan\Analyser\ResultCache\ResultCacheMetaExtension;
 use yii\base\InvalidConfigException;
 use yii\helpers\ArrayHelper;
 
+/**
+ * Loads the application configs of the `applicationConfigs` parameter and finds those that apply to a file. The files
+ * they're made of, with the files those include, go into the hash of the result cache.
+ */
 final class ApplicationConfigProvider implements ResultCacheMetaExtension
 {
     /** @var list<array{paths: list<string>, files: list<string>}> */
@@ -49,6 +53,8 @@ final class ApplicationConfigProvider implements ResultCacheMetaExtension
     }
 
     /**
+     * Returns the merged configs of the entries whose paths are the most specific for the file, none outside them.
+     *
      * @return list<array<mixed>>
      */
     public function findConfigs(string $file): array
@@ -64,6 +70,8 @@ final class ApplicationConfigProvider implements ResultCacheMetaExtension
     }
 
     /**
+     * Returns the merged configs of all the entries.
+     *
      * @return list<array<mixed>>
      */
     public function getConfigs(): array
@@ -78,6 +86,7 @@ final class ApplicationConfigProvider implements ResultCacheMetaExtension
 
     public function getHash(): string
     {
+        // Loads every config, so that all the files they include are known
         $this->getConfigs();
 
         $files = array_keys($this->includedFiles);
@@ -96,6 +105,8 @@ final class ApplicationConfigProvider implements ResultCacheMetaExtension
     {
         if (!isset($this->mergedConfigs[$index])) {
             $config = [];
+
+            // Later files override earlier ones, the way the entry scripts of yii2-app-advanced merge their configs
             foreach ($this->applicationConfigs[$index]['files'] as $file) {
                 $config = ArrayHelper::merge($config, $this->loadFile($file));
             }
@@ -125,6 +136,7 @@ final class ApplicationConfigProvider implements ResultCacheMetaExtension
                 throw new InvalidConfigException(sprintf('Application config file "%s" must return an array.', $file));
             }
 
+            // The config depends on the files it includes, e.g. its params, so they go into the hash as well
             foreach (array_merge([$path], array_diff(get_included_files(), $includedFiles)) as $includedFile) {
                 $this->includedFiles[$includedFile] = true;
             }

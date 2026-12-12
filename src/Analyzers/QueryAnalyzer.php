@@ -9,6 +9,9 @@ use PHPStan\Analyser\Scope;
 use yii\db\ActiveQueryInterface;
 use yii\db\QueryInterface;
 
+/**
+ * Detects expressions that can hold a DB query, an instance of `yii\db\QueryInterface`.
+ */
 final class QueryAnalyzer
 {
     /** @var list<class-string> */

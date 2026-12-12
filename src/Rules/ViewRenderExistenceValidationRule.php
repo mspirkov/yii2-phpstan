@@ -15,6 +15,8 @@ use PHPStan\Rules\Rule;
 use yii\base\View;
 
 /**
+ * Reports a view that doesn't exist, or whose alias can't be resolved, in `View::render()` calls outside view files.
+ *
  * @implements Rule<MethodCall>
  */
 final class ViewRenderExistenceValidationRule implements Rule
@@ -45,6 +47,7 @@ final class ViewRenderExistenceValidationRule implements Rule
             return [];
         }
 
+        // `NestedViewExistenceValidationRule` checks the calls in view files
         if ($this->viewFileAnalyzer->isViewFile($scope->getFile())) {
             return [];
         }
@@ -58,6 +61,7 @@ final class ViewRenderExistenceValidationRule implements Rule
             return [];
         }
 
+        // With no current view file to resolve a relative view against, only `@alias/...` and `//...` are checked
         $problem = $this->viewFileAnalyzer->findRenderedViewProblem(null, $view, $scope->getFile());
         if ($problem === null) {
             return [];

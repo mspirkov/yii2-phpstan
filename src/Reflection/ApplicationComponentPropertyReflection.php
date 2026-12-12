@@ -9,6 +9,9 @@ use PHPStan\Reflection\PropertyReflection;
 use PHPStan\TrinaryLogic;
 use PHPStan\Type\Type;
 
+/**
+ * A component set in the application configs, read as a property of an application.
+ */
 final class ApplicationComponentPropertyReflection implements PropertyReflection
 {
     private ClassReflection $declaringClass;
@@ -68,6 +71,7 @@ final class ApplicationComponentPropertyReflection implements PropertyReflection
 
     public function isWritable(): bool
     {
+        // `ServiceLocator` reads a component through `__get()` but doesn't set one through `__set()`
         return false;
     }
 

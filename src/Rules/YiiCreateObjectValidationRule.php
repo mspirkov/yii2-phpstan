@@ -22,6 +22,9 @@ use PHPStan\Rules\Rule;
 use yii\BaseYii;
 
 /**
+ * Reports a config array in `Yii::createObject()` without `class` or `__class`, with keys that aren't strings, or with
+ * unknown or mistyped options of the class.
+ *
  * @implements Rule<StaticCall>
  */
 final class YiiCreateObjectValidationRule implements Rule
@@ -86,6 +89,7 @@ final class YiiCreateObjectValidationRule implements Rule
      */
     private function validateConfigArray(Array_ $config, Scope $scope): array
     {
+        // `Yii::createObject()` calls a callable array, e.g. `[Factory::class, 'create']`, rather than reading a config
         if ($this->expressionTypeAnalyzer->isCallableArray($config, $scope)) {
             return [];
         }
@@ -98,6 +102,7 @@ final class YiiCreateObjectValidationRule implements Rule
             $errors[] = $this->buildError('Yii::createObject() configuration option keys must be strings.', $invalidKey);
         }
 
+        // `Yii::createObject()` takes `__class` over `class` when both are given
         $classItem = $items['__class'] ?? $items['class'] ?? null;
         if (!$classItem instanceof ArrayItem) {
             $errors[] = $this->buildError('Yii::createObject() configuration array must specify "class" or "__class".', $config);

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
+/**
+ * Resolves `@alias/...` paths with the `aliases` parameter, taking the value of an alias set as a list for the file.
+ */
 final class AliasAnalyzer
 {
     private const PARAMETER = 'mspirkovYii2.aliases';
@@ -35,6 +38,8 @@ final class AliasAnalyzer
     }
 
     /**
+     * Returns the resolved path along with the alias it was resolved through, or `null` when no alias matches.
+     *
      * @return array{path: string, alias: string}|null
      */
     public function resolve(string $path, string $file): ?array
@@ -48,6 +53,9 @@ final class AliasAnalyzer
         return null;
     }
 
+    /**
+     * Returns the root alias of the path, the part before its first `/`.
+     */
     public function getRoot(string $path): string
     {
         $separatorPosition = strpos($path, '/');
@@ -69,6 +77,7 @@ final class AliasAnalyzer
                 }
             }
 
+            // The longest first, so that the most specific alias wins, as in `Yii::getAlias()`
             uksort($aliases, static fn(string $a, string $b): int => strlen($b) <=> strlen($a));
             $this->fileAliases[$file] = $aliases;
         }
@@ -77,6 +86,9 @@ final class AliasAnalyzer
     }
 
     /**
+     * Returns the value of the entry with the closest path to the file, the last one of several equally close, or
+     * `null` when no entry covers the file.
+     *
      * @param list<array{paths: list<string>, value: string}> $entries
      */
     private function findPathValue(array $entries, string $file): ?string

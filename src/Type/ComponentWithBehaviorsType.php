@@ -127,6 +127,8 @@ final class ComponentWithBehaviorsType extends ObjectType
     public function isSuperTypeOf(Type $type): IsSuperTypeOfResult
     {
         $result = parent::isSuperTypeOf($type);
+
+        // The parent leaves a compound type to its `isSubTypeOf()`, which compares each member with this type
         if (!$result->yes() || $type instanceof CompoundType) {
             return $result;
         }
@@ -138,6 +140,7 @@ final class ComponentWithBehaviorsType extends ObjectType
 
     public function equals(Type $type): bool
     {
+        // The names are compared in order, since the first behavior with a member is the one used
         if (
             !parent::equals($type)
             || !$type instanceof self

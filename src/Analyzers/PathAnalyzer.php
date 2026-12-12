@@ -6,9 +6,14 @@ namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
 use yii\base\InvalidConfigException;
 
+/**
+ * Checks and matches the paths of path-scoped parameters like `applicationConfigs`, `yiiAppTypes` and `aliases`.
+ */
 final class PathAnalyzer
 {
     /**
+     * Returns the real paths of the parameter's paths, and throws when one of them doesn't exist.
+     *
      * @param list<string> $paths
      *
      * @return list<string>

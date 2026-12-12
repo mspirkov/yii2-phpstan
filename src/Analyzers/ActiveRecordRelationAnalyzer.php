@@ -14,6 +14,9 @@ use yii\db\ActiveQueryInterface;
 use yii\db\ActiveRecord;
 use yii\db\BaseActiveRecord;
 
+/**
+ * Resolves the model an `ActiveQuery` is for and the relations a model declares through its `get<Relation>()` getters.
+ */
 final class ActiveRecordRelationAnalyzer
 {
     /** @var list<class-string> */
@@ -32,6 +35,9 @@ final class ActiveRecordRelationAnalyzer
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
     }
 
+    /**
+     * Returns the model class from the `T` of `ActiveQuery<T>`, or `null` when it isn't a single known model.
+     */
     public function resolveQueryModelClass(Type $queryType): ?ClassReflection
     {
         $templateType = $queryType->getTemplateType(
@@ -49,6 +55,7 @@ final class ActiveRecordRelationAnalyzer
             BaseActiveRecord::class
         );
 
+        // A base class names no particular model, e.g. `ActiveRecord` from the template default of a bare `ActiveQuery`
         if (
             $classReflection === null
             || in_array($classReflection->getName(), self::GENERIC_DEFAULT_CLASSES, true)
@@ -59,6 +66,9 @@ final class ActiveRecordRelationAnalyzer
         return $classReflection;
     }
 
+    /**
+     * Checks whether the model has a `get<Relation>()` getter that may return a query.
+     */
     public function hasRelation(
         ClassReflection $classReflection,
         string $relationName,
@@ -71,9 +81,13 @@ final class ActiveRecordRelationAnalyzer
 
         $methodReturnType = $this->getMethodReturnType($classReflection, $methodName, $scope);
 
+        // A getter without a declared return type may still return a query
         return !(new ObjectType(ActiveQueryInterface::class))->isSuperTypeOf($methodReturnType)->no();
     }
 
+    /**
+     * Returns the model class of a relation that `hasRelation()` found, or `null` when it isn't a single known model.
+     */
     public function resolveRelatedClass(
         ClassReflection $classReflection,
         string $relationName,
@@ -85,6 +99,7 @@ final class ActiveRecordRelationAnalyzer
             return $relatedClass;
         }
 
+        // Without a generic query type, the model is read from the property, e.g. `@property-read Tag[] $tags`
         $property = $this->baseObjectPropertyAnalyzer->findInstanceProperty(
             $classReflection,
             $relationName,

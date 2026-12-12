@@ -14,6 +14,10 @@ use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use yii\base\Application;
 
+/**
+ * Resolves `getModule()` of an application to the class that the application configs of the file set for the module,
+ * also for the ID path of a nested module, nullable when `$load` is given and may be falsy.
+ */
 final class ApplicationGetModuleDynamicReturnTypeExtension implements DynamicMethodReturnTypeExtension
 {
     private ApplicationConfigAnalyzer $applicationConfigAnalyzer;
@@ -72,6 +76,7 @@ final class ApplicationGetModuleDynamicReturnTypeExtension implements DynamicMet
     {
         $loadArg = $methodCall->getArgs()[1] ?? null;
 
+        // Without a truthy `$load`, `getModule()` returns `null` for a module that isn't loaded yet
         return $loadArg !== null && !$scope->getType($loadArg->value)->toBoolean()->isTrue()->yes();
     }
 }

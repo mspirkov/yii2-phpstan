@@ -14,6 +14,9 @@ use PhpParser\Node\Stmt\ClassMethod;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\IdentifierRuleError;
 
+/**
+ * Finds the array literals that a config method like `rules()` returns in its declaration, for a rule to check them.
+ */
 final class ComponentConfigMethodAnalyzer
 {
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
@@ -33,6 +36,8 @@ final class ComponentConfigMethodAnalyzer
     }
 
     /**
+     * Runs `$validateArray` on each array the method returns when it's `$methodName` of `$ownerClass` or a subclass.
+     *
      * @param class-string $ownerClass
      * @param callable(Array_, Scope): list<IdentifierRuleError> $validateArray
      *
@@ -80,6 +85,7 @@ final class ComponentConfigMethodAnalyzer
             return $validateArray($expr, $scope);
         }
 
+        // The literal arrays of a merge are checked, e.g. in `array_merge(parent::rules(), [...])`
         if (!$expr instanceof FuncCall || !$this->expressionValueResolver->isFunctionCallNamed($expr, 'array_merge')) {
             return [];
         }

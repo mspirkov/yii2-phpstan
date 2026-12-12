@@ -18,13 +18,20 @@ use PHPStan\Type\MixedType;
 use PHPStan\Type\VerbosityLevel;
 
 /**
+ * Checks a config array against the class it configures: that each option names a property the config can set and
+ * that its value fits the property's type. The `skippedClasses` of `baseObjectConfigValidation` aren't checked.
+ *
  * @phpstan-import-type SkippedClasses from SkippedClassesAnalyzer
  */
 final class BaseObjectConfigAnalyzer
 {
     private const CONSTRUCT_OPTION_KEY = '__construct()';
 
-    /** @var list<string> */
+    /**
+     * The keys that `Yii::createObject()` and `Container::build()` take for themselves rather than set as properties.
+     *
+     * @var list<string>
+     */
     private const SPECIAL_CONFIG_KEYS = [
         '__class',
         self::CONSTRUCT_OPTION_KEY,
@@ -56,6 +63,9 @@ final class BaseObjectConfigAnalyzer
     }
 
     /**
+     * Splits the items into the options by name and the items with an integer key from `$firstOptionIndex` on, which
+     * can't be options. The integer keys before it hold positional values, like the attributes of a `rules()` entry.
+     *
      * @param array<array-key, ArrayItem> $items
      *
      * @return array{items: array<string, ArrayItem>, invalidKeys: list<ArrayItem>}
@@ -84,6 +94,9 @@ final class BaseObjectConfigAnalyzer
     }
 
     /**
+     * Returns the items of the array literal by the keys PHP gives them, without the unpacked items and those whose
+     * key isn't a literal.
+     *
      * @return array<array-key, ArrayItem>
      */
     public function collectStaticItems(Array_ $array): array
@@ -96,6 +109,7 @@ final class BaseObjectConfigAnalyzer
                 continue;
             }
 
+            // As in PHP, an item without a key takes the next integer index, and a repeated key keeps the last item
             $key = $this->getArrayItemKey($item, $nextIndex);
             if (!$key['found']) {
                 continue;
@@ -111,6 +125,9 @@ final class BaseObjectConfigAnalyzer
     }
 
     /**
+     * Reports the options that the config can't set on the class. With `$allowSpecialKeys`, `class`, `__class` and
+     * `__construct()` are accepted too.
+     *
      * @param class-string $className
      * @param array<string, ArrayItem> $options
      * @param value-of<Identifiers::LIST> $identifier
@@ -144,6 +161,8 @@ final class BaseObjectConfigAnalyzer
     }
 
     /**
+     * Reports the options whose values don't fit the types of the properties they set.
+     *
      * @param class-string $className
      * @param array<string, ArrayItem> $options
      * @param list<string> $typeCheckSkippedOptions
@@ -164,6 +183,7 @@ final class BaseObjectConfigAnalyzer
         $classReflection = $this->reflectionProvider->getClass($className);
 
         foreach ($this->filterSkippedOptions($className, $options) as $optionName => $item) {
+            // `Container::build()` takes the constructor arguments from `__construct()`, so its value must be an array
             if ($allowSpecialKeys && $optionName === self::CONSTRUCT_OPTION_KEY) {
                 $errors = array_merge(
                     $errors,
@@ -270,6 +290,7 @@ final class BaseObjectConfigAnalyzer
         }
 
         if ($item->key instanceof String_) {
+            // PHP casts a decimal integer string key to an integer
             if (preg_match('/^(0|-?[1-9]\d*)$/', $item->key->value) === 1) {
                 return [
                     'found' => true,

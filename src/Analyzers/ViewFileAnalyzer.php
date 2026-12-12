@@ -11,6 +11,9 @@ use PHPStan\Reflection\ClassReflection;
 use yii\base\Controller;
 use yii\helpers\Inflector;
 
+/**
+ * Resolves view names to view files the way `View::findViewFile()` does, to find the views that don't exist.
+ */
 final class ViewFileAnalyzer
 {
     private const CONTROLLER_SUFFIX = 'Controller';
@@ -54,6 +57,9 @@ final class ViewFileAnalyzer
         $this->namespaceAnalyzer = $namespaceAnalyzer;
     }
 
+    /**
+     * Checks whether the file is in a configured views directory or in a directory named `views` or `Views`.
+     */
     public function isViewFile(string $file): bool
     {
         return $this->findViewsDirectory($file) !== null;
@@ -70,6 +76,9 @@ final class ViewFileAnalyzer
     }
 
     /**
+     * Returns the problem with a view the controller renders, or `null` when the view exists or can't be resolved. The
+     * aliases are those for the code in `$file`.
+     *
      * @return array{message: string, tip: string|null}|null
      */
     public function findControllerViewProblem(ClassReflection $controller, string $view, string $file): ?array
@@ -78,6 +87,9 @@ final class ViewFileAnalyzer
     }
 
     /**
+     * Returns the problem with a view rendered from the view file, as `findControllerViewProblem()` does. Without a
+     * view file, only `@alias/...` and `//...` names are resolved.
+     *
      * @return array{message: string, tip: string|null}|null
      */
     public function findRenderedViewProblem(?string $viewFile, string $view, string $file): ?array
@@ -128,6 +140,10 @@ final class ViewFileAnalyzer
     }
 
     /**
+     * Resolves the view as `View::findViewFile()` does: `@...` is an alias and `//...` is in the application's views,
+     * while `/...` is in the location's `viewsDirectory` and other names are relative to its `directory`. The path is
+     * `null` when the view can't be resolved.
+     *
      * @param array{viewsDirectory: string, directory: string}|null $location
      *
      * @return array{
@@ -188,10 +204,14 @@ final class ViewFileAnalyzer
     }
 
     /**
+     * Returns the views directory of the controller's module and the view directory of the controller, or `null` when
+     * they can't be located.
+     *
      * @return array{viewsDirectory: string, directory: string}|null
      */
     private function locateControllerViews(ClassReflection $controller): ?array
     {
+        // An abstract controller renders from the view path of each subclass
         if ($controller->isAbstract()) {
             return null;
         }
@@ -207,6 +227,7 @@ final class ViewFileAnalyzer
             return null;
         }
 
+        // A controller that overrides `getViewPath()` keeps its views elsewhere
         if ($controller->getNativeMethod('getViewPath')->getDeclaringClass()->getName() !== Controller::class) {
             return null;
         }
@@ -233,10 +254,13 @@ final class ViewFileAnalyzer
         $controllerFilename = $controller->getFileName();
         $prefixSegments = array_slice($segments, end($controllersIndexes) + 1);
         $controllersDirectory = dirname($controllerFilename, count($prefixSegments) + 1);
+
+        // The directory of the file has to follow its namespace up to `controllers`
         if (!in_array(basename($controllersDirectory), self::CONTROLLERS_DIRECTORIES, true)) {
             return null;
         }
 
+        // A module keeps `views` next to `controllers`, both in its base path
         return $this->createControllerLocation(
             $this->findViewsDirectoryIn(dirname($controllersDirectory)),
             $prefixSegments,
@@ -262,6 +286,7 @@ final class ViewFileAnalyzer
      */
     private function createControllerLocation(string $viewsDirectory, array $prefixSegments, string $name): array
     {
+        // The ID that `Controller::getViewPath()` appends, e.g. `admin/user-profile` for `admin\UserProfileController`
         $controllerId = implode('/', array_merge($prefixSegments, [Inflector::camel2id($name)]));
 
         return ['viewsDirectory' => $viewsDirectory, 'directory' => $viewsDirectory . '/' . $controllerId];
@@ -333,6 +358,7 @@ final class ViewFileAnalyzer
             }
         }
 
+        // Without either directory, the expected path is in `views`, the default of `Module::getViewPath()`
         return $parent . '/' . self::VIEWS_DIRECTORIES[0];
     }
 

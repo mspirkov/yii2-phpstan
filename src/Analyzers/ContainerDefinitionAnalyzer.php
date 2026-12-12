@@ -12,6 +12,10 @@ use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use yii\di\Instance;
 
+/**
+ * Resolves the types of the objects that the DI container creates, from the `container` definitions and singletons
+ * of the application configs.
+ */
 final class ContainerDefinitionAnalyzer
 {
     private ApplicationConfigProvider $applicationConfigProvider;
@@ -26,12 +30,17 @@ final class ContainerDefinitionAnalyzer
         $this->configValueTypeResolver = $configValueTypeResolver;
     }
 
+    /**
+     * Returns the type `Container::get()` returns for the ID under the configs for the code in the scope's file.
+     */
     public function resolveType(string $id, Scope $scope): ?Type
     {
+        // A class or an interface ID keeps the type `Container::get()` declares for it
         if ($this->configValueTypeResolver->resolveClassType($id) !== null) {
             return null;
         }
 
+        // The code may run under any of the configs, so each of them has to resolve the type
         $types = [];
         foreach ($this->applicationConfigProvider->findConfigs($scope->getFile()) as $config) {
             $type = $this->resolveNamedType($id, $this->getDefinitions($config), []);
@@ -46,6 +55,8 @@ final class ContainerDefinitionAnalyzer
     }
 
     /**
+     * Returns the type of the object `Yii::createObject()` creates from the definition, using the config's container.
+     *
      * @param mixed $type
      * @param array<mixed> $config
      */
@@ -59,12 +70,16 @@ final class ContainerDefinitionAnalyzer
             return $this->resolveCallableType($type);
         }
 
+        // `__class` takes precedence over `class`, as in `Yii::createObject()`
         $class = is_array($type) ? $type['__class'] ?? $type['class'] ?? null : null;
 
         return is_string($class) ? $this->resolveNamedType($class, $this->getDefinitions($config), []) : null;
     }
 
     /**
+     * Returns the definitions and singletons of the config's `container` by ID, without the constructor parameters
+     * that `Container::setDefinitions()` takes in a list of a definition and its parameters.
+     *
      * @param array<mixed> $config
      *
      * @return array<mixed>
@@ -128,6 +143,7 @@ final class ContainerDefinitionAnalyzer
             return $this->resolveCallableType($definition);
         }
 
+        // An `Instance` refers to another definition, while any other object is the instance itself
         if (is_object($definition) && !$definition instanceof Instance) {
             return $this->configValueTypeResolver->resolveClassType(get_class($definition));
         }
@@ -161,6 +177,7 @@ final class ContainerDefinitionAnalyzer
             return null;
         }
 
+        // `Container::normalizeDefinition()` takes `class` over `__class`, and an ID with a namespace as the class
         $class = $definition['class'] ?? $definition['__class'] ?? (strpos($id, '\\') === false ? null : $id);
 
         return is_string($class) ? $class : null;

@@ -14,6 +14,10 @@ use PHPStan\Type\ExpressionTypeResolverExtension;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 
+/**
+ * Resolves a component or `params` read as a property of an application to the type that the application configs of
+ * the file give it.
+ */
 final class ApplicationPropertyExpressionTypeResolverExtension implements ExpressionTypeResolverExtension
 {
     private ApplicationConfigAnalyzer $applicationConfigAnalyzer;
@@ -28,6 +32,7 @@ final class ApplicationPropertyExpressionTypeResolverExtension implements Expres
 
     public function getType(Expr $expr, Scope $scope): ?Type
     {
+        // The extensions run before the types the scope keeps, e.g. after an assignment, which are left to it
         if (
             !$expr instanceof PropertyFetch
             || !$expr->name instanceof Identifier

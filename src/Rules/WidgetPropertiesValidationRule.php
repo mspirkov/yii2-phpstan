@@ -19,6 +19,9 @@ use PHPStan\Rules\Rule;
 use yii\base\Widget;
 
 /**
+ * Reports keys that aren't strings and unknown or mistyped options in the config of `Widget::begin()` and
+ * `Widget::widget()`.
+ *
  * @implements Rule<StaticCall>
  */
 final class WidgetPropertiesValidationRule implements Rule

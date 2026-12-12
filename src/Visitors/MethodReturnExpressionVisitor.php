@@ -35,6 +35,7 @@ final class MethodReturnExpressionVisitor extends NodeVisitorAbstract
             return NodeVisitor::DONT_TRAVERSE_CHILDREN;
         }
 
+        // The returns of a closure or class declared among the statements are its own
         if ($node instanceof FunctionLike || $node instanceof ClassLike) {
             return NodeVisitor::DONT_TRAVERSE_CHILDREN;
         }

@@ -7,6 +7,9 @@ namespace MSpirkov\Yii2\PHPStan\Analyzers;
 use MSpirkov\Yii2\PHPStan\Resolvers\ConfigMethodArrayResolver;
 use PHPStan\Reflection\ClassReflection;
 
+/**
+ * Finds the actions of a controller: its `action<Name>()` methods and the entries of its `actions()`.
+ */
 final class ControllerActionAnalyzer
 {
     private ConfigMethodArrayResolver $configMethodArrayResolver;
@@ -52,6 +55,7 @@ final class ControllerActionAnalyzer
 
         $method = $controller->getNativeMethod($methodName);
 
+        // As in `Controller::createAction()`, the method must be public and declared in the exact case of the name
         return $method->isPublic() && $method->getName() === $methodName;
     }
 }

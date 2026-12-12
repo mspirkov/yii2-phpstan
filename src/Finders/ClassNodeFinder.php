@@ -12,6 +12,9 @@ use PhpParser\NodeFinder;
 use PHPStan\Parser\Parser;
 use PHPStan\Reflection\ClassReflection;
 
+/**
+ * Finds the declarations of the methods and properties of a class in the file that declares the class.
+ */
 final class ClassNodeFinder
 {
     private Parser $parser;
@@ -21,6 +24,10 @@ final class ClassNodeFinder
         $this->parser = $parser;
     }
 
+    /**
+     * Returns the declaration of the method in the body of the class, or `null` when it isn't there, e.g. when the
+     * method is inherited or comes from a trait.
+     */
     public function findMethod(ClassReflection $classReflection, string $methodName): ?ClassMethod
     {
         $classNode = $this->findClass($classReflection);
@@ -28,6 +35,10 @@ final class ClassNodeFinder
         return $classNode === null ? null : $classNode->getMethod($methodName);
     }
 
+    /**
+     * Returns the declaration of the property in the body of the class, or `null` when it isn't there, e.g. when the
+     * property is inherited, promoted or comes from a trait.
+     */
     public function findProperty(ClassReflection $classReflection, string $propertyName): ?PropertyItem
     {
         $classNode = $this->findClass($classReflection);

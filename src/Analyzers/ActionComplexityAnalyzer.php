@@ -17,6 +17,10 @@ use PhpParser\Node\Stmt\Switch_;
 use PhpParser\Node\Stmt\TryCatch;
 use PhpParser\Node\Stmt\While_;
 
+/**
+ * Counts the branching and looping statements of a method, e.g. a controller action or `Action::run()`, against the
+ * limits of the `actionComplexity` parameter.
+ */
 final class ActionComplexityAnalyzer
 {
     /** @var list<string> */
@@ -70,6 +74,8 @@ final class ActionComplexityAnalyzer
     }
 
     /**
+     * Returns the counters over their limits by name, each with the line where its count first goes over the limit.
+     *
      * @return array<string, array{actual: int, allowed: int, line: int}>
      */
     public function getExceededLimits(ClassMethod $classMethod): array

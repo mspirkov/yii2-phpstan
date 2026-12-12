@@ -100,6 +100,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
             return null;
         }
 
+        // `getValue()` returns what a closure key returns when called with the array and the default value
         if ($this->expressionTypeAnalyzer->isTypeOf($keyType, Closure::class)) {
             return ParametersAcceptorSelector::selectFromTypes(
                 [$arrayType, $defaultType],

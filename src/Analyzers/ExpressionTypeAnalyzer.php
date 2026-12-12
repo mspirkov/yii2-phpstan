@@ -16,6 +16,10 @@ use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 
+/**
+ * Checks whether expressions, types and classes are of a class, and resolves the class of an object definition like
+ * the ones `Yii::createObject()` takes.
+ */
 final class ExpressionTypeAnalyzer
 {
     private ReflectionProvider $reflectionProvider;
@@ -55,6 +59,8 @@ final class ExpressionTypeAnalyzer
     }
 
     /**
+     * Checks whether the class is `$parentClass` or a subclass of it.
+     *
      * @param class-string $parentClass
      */
     public function isClassReflectionOf(?ClassReflection $classReflection, string $parentClass): bool
@@ -115,6 +121,8 @@ final class ExpressionTypeAnalyzer
     }
 
     /**
+     * Checks whether the expression is always an instance of the class.
+     *
      * @param class-string $className
      */
     public function isObjectOf(Expr $expr, Scope $scope, string $className): bool
@@ -123,6 +131,8 @@ final class ExpressionTypeAnalyzer
     }
 
     /**
+     * Checks whether the type is always an instance of the class.
+     *
      * @param class-string $className
      */
     public function isTypeOf(Type $type, string $className): bool
@@ -131,6 +141,9 @@ final class ExpressionTypeAnalyzer
     }
 
     /**
+     * Returns the class of the expression's type that is `$parentClass` or a subclass of it, or `null` when the type
+     * has none or several such classes.
+     *
      * @param class-string $parentClass
      */
     public function getSingleClassReflectionOf(Expr $expr, Scope $scope, string $parentClass): ?ClassReflection
@@ -139,6 +152,8 @@ final class ExpressionTypeAnalyzer
     }
 
     /**
+     * Returns the same as `getSingleClassReflectionOf()` for a type.
+     *
      * @param class-string $parentClass
      */
     public function getSingleClassReflectionOfType(Type $type, string $parentClass): ?ClassReflection
@@ -159,6 +174,9 @@ final class ExpressionTypeAnalyzer
     }
 
     /**
+     * Returns the type of the object that `Yii::createObject()` creates from a definition of the type: a class name, an
+     * object or a config array. Returns `null` when it isn't always an instance of `$parentClass`.
+     *
      * @param class-string $parentClass
      */
     public function resolveYiiCreateObjectType(Type $definitionType, string $parentClass): ?Type
@@ -171,6 +189,8 @@ final class ExpressionTypeAnalyzer
     }
 
     /**
+     * Checks whether a class of the type is one of the classes or a subclass of one.
+     *
      * @param list<class-string> $classNames
      */
     public function isTypeAnyOf(Type $type, array $classNames): bool
@@ -197,6 +217,8 @@ final class ExpressionTypeAnalyzer
         foreach (['__class', 'class'] as $key) {
             $keyType = new ConstantStringType($key);
             $hasKey = $configType->hasOffsetValueType($keyType);
+
+            // A key that may be missing, e.g. an optional `__class` over `class`, leaves the class unknown
             if (!$hasKey->no()) {
                 return $hasKey->yes() ? $configType->getOffsetValueType($keyType) : new MixedType();
             }

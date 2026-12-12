@@ -21,6 +21,8 @@ use PHPStan\Rules\Rule;
 use yii\base\BaseObject;
 
 /**
+ * Reports unknown and mistyped options in the config array passed to `new` on a `BaseObject` subclass.
+ *
  * @implements Rule<New_>
  */
 final class BaseObjectInstantiationValidationRule implements Rule
@@ -81,6 +83,10 @@ final class BaseObjectInstantiationValidationRule implements Rule
         return $this->validateConfigArray($configExpr, $className, $scope);
     }
 
+    /**
+     * Returns the index of the constructor parameter that takes the property values, which by Yii's convention is the
+     * last one, `$config`. Returns `null` when the constructor doesn't follow the convention.
+     */
     private function findConfigParameterIndex(ClassReflection $classReflection, New_ $node, Scope $scope): ?int
     {
         $constructor = $classReflection->getConstructor();
@@ -119,6 +125,8 @@ final class BaseObjectInstantiationValidationRule implements Rule
             );
         }
 
+        // The config reaches `Yii::configure()`, which assigns every key, so `class` and `__construct()` aren't
+        // special here
         $errors = array_merge($errors, $this->componentObjectConfigAnalyzer->validateObjectOptionNames(
             $objectClass,
             $options['items'],

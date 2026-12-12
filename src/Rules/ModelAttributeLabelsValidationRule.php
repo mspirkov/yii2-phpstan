@@ -18,6 +18,8 @@ use PHPStan\Rules\Rule;
 use yii\base\Model;
 
 /**
+ * Reports keys of `attributeLabels()` that are empty or aren't attributes of the model.
+ *
  * @implements Rule<ClassMethod>
  *
  * @phpstan-import-type SkippedClasses from SkippedClassesAnalyzer

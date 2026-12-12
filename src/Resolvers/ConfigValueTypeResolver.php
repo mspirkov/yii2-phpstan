@@ -30,6 +30,10 @@ use PHPStan\Type\TypeCombinator;
 use ReflectionFunction;
 use ReflectionNamedType;
 
+/**
+ * Resolves types from the values of the application configs, which are loaded by running them: classes, the objects
+ * that closures and methods create, and the values of `params`.
+ */
 final class ConfigValueTypeResolver
 {
     private ReflectionProvider $reflectionProvider;
@@ -59,6 +63,9 @@ final class ConfigValueTypeResolver
     }
 
     /**
+     * Returns the type of the object the closure returns, nullable when it may return `null`, from its native return
+     * type or, without one, from its body. Returns `null` when that isn't an object of a class or can't be told.
+     *
      * @param Closure(mixed ...): mixed $closure
      */
     public function resolveClosureReturnType(Closure $closure): ?Type
@@ -78,6 +85,10 @@ final class ConfigValueTypeResolver
         return $type !== null && $returnType->allowsNull() ? TypeCombinator::addNull($type) : $type;
     }
 
+    /**
+     * Returns the return type of a native method of the class, e.g. a factory method of a definition, when it's an
+     * object of a class, maybe nullable, otherwise `null`.
+     */
     public function resolveMethodReturnType(string $class, string $method): ?Type
     {
         if (!$this->reflectionProvider->hasClass($class)) {
@@ -95,6 +106,9 @@ final class ConfigValueTypeResolver
     }
 
     /**
+     * Returns the type of a config value with the scalars generalized, e.g. `string`, a list as a non-empty list of its
+     * value types and another non-empty array as an array shape.
+     *
      * @param mixed $value
      */
     public function resolveValueType($value): Type
@@ -129,6 +143,8 @@ final class ConfigValueTypeResolver
     {
         $file = $reflection->getFileName();
         $id = spl_object_id($closure);
+
+        // Inferring the body may come back here, e.g. for a closure that gets its own definition from the container
         if ($file === false || isset($this->inferringClosures[$id])) {
             return null;
         }
@@ -140,6 +156,7 @@ final class ConfigValueTypeResolver
                 && $node->getEndLine() === $reflection->getEndLine()
         ));
 
+        // Closures that start and end on the same lines, e.g. one returning another, can't be told apart
         if (count($nodes) !== 1) {
             return null;
         }
@@ -158,6 +175,9 @@ final class ConfigValueTypeResolver
         return $this->filterObjectType($type);
     }
 
+    /**
+     * Returns the type when it's an object of a class, maybe nullable, otherwise `null`.
+     */
     private function filterObjectType(Type $type): ?Type
     {
         $objectType = TypeCombinator::removeNull($type);

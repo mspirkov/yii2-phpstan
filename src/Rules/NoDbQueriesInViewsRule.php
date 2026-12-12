@@ -12,6 +12,8 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 
 /**
+ * Reports database access, like ActiveRecord queries and saves, `Yii::$app->db` or building a `Query`, in view files.
+ *
  * @implements Rule<Node>
  */
 final class NoDbQueriesInViewsRule implements Rule

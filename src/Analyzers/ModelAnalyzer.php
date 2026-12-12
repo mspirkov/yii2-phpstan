@@ -12,6 +12,9 @@ use yii\base\DynamicModel;
 use yii\base\Model;
 use yii\db\BaseActiveRecord;
 
+/**
+ * Checks how the attributes of models resolve: against their declared properties and as their `ArrayAccess` elements.
+ */
 final class ModelAnalyzer
 {
     /**
@@ -29,6 +32,10 @@ final class ModelAnalyzer
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
     }
 
+    /**
+     * Returns the model class of the expression to check attributes against, or `null` when there's no single one or
+     * its attributes can't be checked.
+     */
     public function resolveModelClassForAttributeChecks(Expr $expr, Scope $scope): ?ClassReflection
     {
         $classReflection = $this->expressionTypeAnalyzer->getSingleClassReflectionOf(
@@ -63,6 +70,9 @@ final class ModelAnalyzer
     }
 
     /**
+     * Checks whether the attributes of the model can't be checked for existence: when its class is unknown, or when
+     * it's a `DynamicModel`, which defines its attributes at runtime with `defineAttribute()`.
+     *
      * @phpstan-assert-if-false ClassReflection $classReflection
      */
     public function shouldSkipAttributeExistenceCheck(?ClassReflection $classReflection): bool

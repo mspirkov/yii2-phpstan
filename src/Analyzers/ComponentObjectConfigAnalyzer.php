@@ -9,6 +9,9 @@ use PhpParser\Node\ArrayItem;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\IdentifierRuleError;
 
+/**
+ * Checks the config of a component as `BaseObjectConfigAnalyzer` does, without its `on <event>` and `as <name>` keys.
+ */
 final class ComponentObjectConfigAnalyzer
 {
     private BaseObjectConfigAnalyzer $baseObjectConfigAnalyzer;
@@ -92,6 +95,7 @@ final class ComponentObjectConfigAnalyzer
 
     private function isEventOrBehaviorConfigKey(string $optionName): bool
     {
+        // `Component::__set()` attaches an event handler for an `on <event>` key and a behavior for an `as <name>` key
         return strncmp($optionName, 'on ', 3) === 0 || strncmp($optionName, 'as ', 3) === 0;
     }
 }

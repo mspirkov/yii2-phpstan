@@ -19,6 +19,10 @@ use yii\base\Module;
 use yii\web\IdentityInterface;
 use yii\web\User;
 
+/**
+ * Resolves the types of the components, modules and `params` of the application from the `applicationConfigs` that
+ * apply to the code in a file. Such a type is `null` when no config applies or one of them can't resolve it.
+ */
 final class ApplicationConfigAnalyzer
 {
     private const USER_COMPONENT_ID = 'user';
@@ -47,10 +51,15 @@ final class ApplicationConfigAnalyzer
         );
     }
 
+    /**
+     * Returns the union of the component's types in all configs that define it, with `object` for a definition that
+     * can't be resolved, or `null` when no config defines it.
+     */
     public function resolveComponentTypeAcrossConfigs(string $id): ?Type
     {
         $types = [];
         foreach ($this->applicationConfigProvider->getConfigs() as $config) {
+            // `isset()` leaves out a component set to `null`, which `ServiceLocator::set()` removes
             if (isset($this->getComponents($config)[$id])) {
                 $types[] = $this->resolveConfigComponentType($id, $config) ?? new ObjectWithoutClassType();
             }
@@ -107,6 +116,7 @@ final class ApplicationConfigAnalyzer
      */
     private function resolveInScope(Scope $scope, callable $resolve): ?Type
     {
+        // The code may run under any of the configs, so each of them has to resolve the type
         $types = [];
         foreach ($this->applicationConfigProvider->findConfigs($scope->getFile()) as $config) {
             $type = $resolve($config);
@@ -126,6 +136,8 @@ final class ApplicationConfigAnalyzer
     private function resolveConfigComponentType(string $id, array $config): ?Type
     {
         $definition = $this->getComponents($config)[$id] ?? null;
+
+        // An object other than a closure is the component itself, as in `ServiceLocator::get()`
         if (is_object($definition) && !$definition instanceof Closure) {
             return $this->configValueTypeResolver->resolveClassType(get_class($definition));
         }
@@ -134,6 +146,7 @@ final class ApplicationConfigAnalyzer
             return null;
         }
 
+        // `yii\web\Application` gives its core `user` component the `yii\web\User` class when the config doesn't
         if ($id === self::USER_COMPONENT_ID && is_array($definition) && !isset($definition['class'])) {
             $definition['class'] = User::class;
         }

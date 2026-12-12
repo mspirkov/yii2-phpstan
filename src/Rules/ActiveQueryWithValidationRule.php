@@ -19,6 +19,9 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 
 /**
+ * Reports relations in `with()`, `joinWith()` and `innerJoinWith()` that the queried model doesn't have, including the
+ * sub-relations of a dotted path.
+ *
  * @implements Rule<MethodCall>
  */
 final class ActiveQueryWithValidationRule implements Rule
@@ -81,6 +84,8 @@ final class ActiveQueryWithValidationRule implements Rule
     }
 
     /**
+     * Returns the relation names that resolve to a constant string, each with the node to report it on.
+     *
      * @param array<Arg|ArgPlaceholder|VariadicPlaceholder> $args
      *
      * @return list<array{name: string, node: Node}>
@@ -91,10 +96,12 @@ final class ActiveQueryWithValidationRule implements Rule
             return [];
         }
 
+        // An array in the first argument is the whole list. `with()` ignores the arguments after it.
         if ($args[0]->value instanceof Array_) {
             return $this->collectArrayEntries($args[0]->value, $scope);
         }
 
+        // The arguments after the first one of `joinWith()` and `innerJoinWith()` are options, not relations
         if (!$isVariadic) {
             $name = $this->expressionValueResolver->getSingleStringValue($args[0]->value, $scope);
 
@@ -130,6 +137,7 @@ final class ActiveQueryWithValidationRule implements Rule
                 continue;
             }
 
+            // An item with a key is a relation name mapped to a callback that customizes its query
             if ($item->key !== null) {
                 $name = $this->expressionValueResolver->getSingleStringValue($item->key, $scope);
                 $node = $item->key;
@@ -150,10 +158,13 @@ final class ActiveQueryWithValidationRule implements Rule
 
     private function stripAlias(string $name): string
     {
+        // `ActiveQuery::joinWith()` splits `relation alias` and `relation AS alias` with the same pattern
         return preg_match('/^(.*?)(?:\s+AS\s+|\s+)(\w+)$/i', $name, $matches) === 1 ? $matches[1] : $name;
     }
 
     /**
+     * Checks each relation of a dotted path on the model the previous one leads to, and reports the first unknown one.
+     *
      * @return list<IdentifierRuleError>
      */
     private function validateRelationPath(
@@ -166,6 +177,7 @@ final class ActiveQueryWithValidationRule implements Rule
         $currentClass = $classReflection;
 
         foreach (explode('.', $path) as $segment) {
+            // The model the previous relation leads to isn't known, so the rest of the path can't be checked
             if ($currentClass === null) {
                 return [];
             }

@@ -28,6 +28,9 @@ use yii\behaviors\SluggableBehavior;
 use yii\behaviors\TimestampBehavior;
 
 /**
+ * Reports unknown attributes in the options of behaviors that take attribute names, e.g. `TimestampBehavior`, which a
+ * model declares in `behaviors()`.
+ *
  * @implements Rule<ClassMethod>
  */
 final class BehaviorAttributesValidationRule implements Rule
@@ -103,6 +106,8 @@ final class BehaviorAttributesValidationRule implements Rule
     private function validateBehaviorArray(Array_ $behaviorConfig, Scope $scope): array
     {
         $items = $this->baseObjectConfigAnalyzer->collectStaticItems($behaviorConfig);
+
+        // `Yii::createObject()` takes the class from `__class` before `class`
         $classItem = $items['__class'] ?? $items['class'] ?? null;
         if (!$classItem instanceof ArrayItem) {
             return [];
@@ -166,6 +171,7 @@ final class BehaviorAttributesValidationRule implements Rule
             return [];
         }
 
+        // The keys are events, and each value is an attribute or a list of them
         $errors = [];
         foreach ($item->value->items as $entry) {
             if ($entry->unpack) {
@@ -179,6 +185,9 @@ final class BehaviorAttributesValidationRule implements Rule
     }
 
     /**
+     * Checks an option that names one attribute. A value other than a string literal, e.g. `false` that turns the
+     * attribute off, isn't checked.
+     *
      * @param array<string, ArrayItem> $options
      *
      * @return list<IdentifierRuleError>

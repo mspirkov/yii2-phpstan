@@ -18,6 +18,9 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 
 /**
+ * Reports string conditions in `where()`, `andWhere()` and `orWhere()` of a query that embed a value through
+ * interpolation or concatenation.
+ *
  * @implements Rule<MethodCall>
  */
 final class NoDynamicQueryWhereRule implements Rule

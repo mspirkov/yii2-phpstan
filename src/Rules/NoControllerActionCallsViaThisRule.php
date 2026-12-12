@@ -15,6 +15,9 @@ use PHPStan\Rules\Rule;
 use yii\base\Controller;
 
 /**
+ * Reports calls of a controller's action methods through `$this`, which bypass `Controller::runAction()` with its
+ * `beforeAction()` and `afterAction()`.
+ *
  * @implements Rule<MethodCall>
  */
 final class NoControllerActionCallsViaThisRule implements Rule

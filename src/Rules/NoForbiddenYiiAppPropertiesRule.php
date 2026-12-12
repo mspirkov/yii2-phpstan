@@ -13,6 +13,9 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 
 /**
+ * Reports access to the properties of a `yii\base\Application` expression, like `Yii::$app->cache`, other than the
+ * `allowedProperties`.
+ *
  * @implements Rule<Node>
  */
 final class NoForbiddenYiiAppPropertiesRule implements Rule

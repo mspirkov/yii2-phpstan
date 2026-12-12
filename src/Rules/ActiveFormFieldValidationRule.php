@@ -18,6 +18,8 @@ use PHPStan\Rules\Rule;
 use yii\widgets\ActiveForm;
 
 /**
+ * Reports an attribute in `ActiveForm::field()` that the model can't both read and write.
+ *
  * @implements Rule<MethodCall>
  */
 final class ActiveFormFieldValidationRule implements Rule
@@ -75,6 +77,7 @@ final class ActiveFormFieldValidationRule implements Rule
             return [];
         }
 
+        // The field renders the attribute's value, and `Model::load()` assigns the submitted one back to it
         if ($this->baseObjectPropertyAnalyzer->hasReadableAndWritableProperty($modelClassReflection, $attributeName, $scope)) {
             return [];
         }
