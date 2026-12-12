@@ -81,11 +81,12 @@ final class UploadedFileInstanceValidationRule implements Rule
             return [];
         }
 
-        $attributeName = $this->expressionValueResolver->getSingleStringValue($node->args[1]->value, $scope);
-        if ($attributeName === null) {
+        $attributeExpression = $this->expressionValueResolver->getSingleStringValue($node->args[1]->value, $scope);
+        if ($attributeExpression === null) {
             return [];
         }
 
+        $attributeName = $this->modelAnalyzer->getAttributeName($attributeExpression);
         if (!$this->baseObjectPropertyAnalyzer->isUnknownAttribute($modelClassReflection, $attributeName)) {
             return [];
         }

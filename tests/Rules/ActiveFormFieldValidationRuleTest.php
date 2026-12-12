@@ -29,6 +29,19 @@ final class ActiveFormFieldValidationRuleTest extends AbstractTestCase
         );
     }
 
+    public function testRuleChecksTabularAttributes(): void
+    {
+        $this->analyse(
+            [self::getDataFilePath('tabular')],
+            [
+                [sprintf('Attribute "nickname" is not readable and writable or does not exist on model %s.', ContactModel::class), 11],
+                [sprintf('Attribute "status" is not readable and writable or does not exist on model %s.', ContactModel::class), 17],
+                [sprintf('Attribute "fullName" is not readable and writable or does not exist on model %s.', ContactModel::class), 23],
+                [sprintf('Attribute "[0]" is not readable and writable or does not exist on model %s.', ContactModel::class), 28],
+            ],
+        );
+    }
+
     protected static function getRuleClass(): string
     {
         return ActiveFormFieldValidationRule::class;

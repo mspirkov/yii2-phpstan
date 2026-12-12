@@ -25,6 +25,17 @@ final class UploadedFileInstanceValidationRuleTest extends AbstractTestCase
         );
     }
 
+    public function testRuleChecksTabularAttributes(): void
+    {
+        $this->analyse(
+            [self::getDataFilePath('tabular')],
+            [
+                [sprintf('Unknown attribute "imagefile" for model %s in getInstance() call.', UploadForm::class), 16],
+                [sprintf('Unknown attribute "imageFiles" for model %s in getInstances() call.', UploadForm::class), 17],
+            ],
+        );
+    }
+
     protected static function getRuleClass(): string
     {
         return UploadedFileInstanceValidationRule::class;
