@@ -1,0 +1,34 @@
+name: "Setup"
+description: "Set up PHP and install Composer dependencies"
+
+inputs:
+  php-version:
+    description: "PHP version"
+    required: true
+  extensions:
+    description: "PHP extensions to set up, in the `shivammathur/setup-php` format"
+    required: false
+    default: ""
+  coverage:
+    description: "Code coverage driver: `xdebug`, `pcov` or `none`"
+    required: false
+    default: "none"
+  tools:
+    description: "Additional tools to set up, in the `shivammathur/setup-php` format"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup PHP
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      with:
+        php-version: ${{ inputs.php-version }}
+        extensions: ${{ inputs.extensions }}
+        coverage: ${{ inputs.coverage }}
+        tools: ${{ inputs.tools }}
+
+    - name: Install dependencies
+      shell: bash
+      run: composer install --no-interaction --no-progress --prefer-dist --ansi
