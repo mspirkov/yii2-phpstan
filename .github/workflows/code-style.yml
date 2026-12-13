@@ -1,0 +1,60 @@
+name: Code style
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - ".editorconfig"
+      - ".gitattributes"
+      - ".gitignore"
+      - "AGENTS.md"
+      - "LICENSE.md"
+      - "README.md"
+      - "UPGRADE.md"
+
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - ".editorconfig"
+      - ".gitattributes"
+      - ".gitignore"
+      - "AGENTS.md"
+      - "LICENSE.md"
+      - "README.md"
+      - "UPGRADE.md"
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php-cs-fixer:
+    name: PHP CS Fixer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup
+        uses: ./.github/actions/setup
+        with:
+          php-version: "7.4"
+          extensions: mbstring
+          tools: cs2pr
+
+      - name: Run PHP CS Fixer
+        id: php-cs-fixer
+        run: ./vendor/bin/php-cs-fixer check --diff
+
+      - name: Annotate PHP CS Fixer violations
+        if: failure() && steps.php-cs-fixer.outcome == 'failure'
+        run: ./vendor/bin/php-cs-fixer check --format=checkstyle | cs2pr
