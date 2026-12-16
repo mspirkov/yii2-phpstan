@@ -76,6 +76,8 @@ parameters:
 			enabled: %mspirkovYii2.enableValidationRules%
 		widgetPropertiesValidation:
 			enabled: %mspirkovYii2.enableValidationRules%
+		widgetViewExistenceValidation:
+			enabled: %mspirkovYii2.enableValidationRules%
 		yiiCreateObjectValidation:
 			enabled: %mspirkovYii2.enableValidationRules%
 		noComplexActionClasses:
@@ -221,6 +223,9 @@ parametersSchema:
 		widgetPropertiesValidation: structure([
 			enabled: bool()
 		])
+		widgetViewExistenceValidation: structure([
+			enabled: bool()
+		])
 		yiiCreateObjectValidation: structure([
 			enabled: bool()
 		])
@@ -308,6 +313,8 @@ conditionalTags:
 		phpstan.rules.rule: %mspirkovYii2.viewRenderExistenceValidation.enabled%
 	MSpirkov\Yii2\PHPStan\Rules\WidgetPropertiesValidationRule:
 		phpstan.rules.rule: %mspirkovYii2.widgetPropertiesValidation.enabled%
+	MSpirkov\Yii2\PHPStan\Rules\WidgetViewExistenceValidationRule:
+		phpstan.rules.rule: %mspirkovYii2.widgetViewExistenceValidation.enabled%
 	MSpirkov\Yii2\PHPStan\Rules\YiiCreateObjectValidationRule:
 		phpstan.rules.rule: %mspirkovYii2.yiiCreateObjectValidation.enabled%
 	MSpirkov\Yii2\PHPStan\Rules\NoComplexActionClassesRule:
@@ -386,6 +393,8 @@ services:
 		class: MSpirkov\Yii2\PHPStan\Rules\ViewRenderExistenceValidationRule
 	-
 		class: MSpirkov\Yii2\PHPStan\Rules\WidgetPropertiesValidationRule
+	-
+		class: MSpirkov\Yii2\PHPStan\Rules\WidgetViewExistenceValidationRule
 	-
 		class: MSpirkov\Yii2\PHPStan\Rules\YiiCreateObjectValidationRule
 	-

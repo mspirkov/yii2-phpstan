@@ -28,6 +28,7 @@ final class Identifiers
     public const UPLOADED_FILE_INSTANCE_VALIDATION = self::PREFIX . 'uploadedFileInstanceValidation';
     public const VIEW_RENDER_EXISTENCE_VALIDATION = self::PREFIX . 'viewRenderExistenceValidation';
     public const WIDGET_PROPERTIES_VALIDATION = self::PREFIX . 'widgetPropertiesValidation';
+    public const WIDGET_VIEW_EXISTENCE_VALIDATION = self::PREFIX . 'widgetViewExistenceValidation';
     public const YII_CREATE_OBJECT_VALIDATION = self::PREFIX . 'yiiCreateObjectValidation';
     public const NO_COMPLEX_ACTION_CLASSES = self::PREFIX . 'noComplexActionClasses';
     public const NO_COMPLEX_CONTROLLER_ACTIONS = self::PREFIX . 'noComplexControllerActions';
@@ -66,6 +67,7 @@ final class Identifiers
         self::UPLOADED_FILE_INSTANCE_VALIDATION,
         self::VIEW_RENDER_EXISTENCE_VALIDATION,
         self::WIDGET_PROPERTIES_VALIDATION,
+        self::WIDGET_VIEW_EXISTENCE_VALIDATION,
         self::YII_CREATE_OBJECT_VALIDATION,
         self::NO_COMPLEX_ACTION_CLASSES,
         self::NO_COMPLEX_CONTROLLER_ACTIONS,
