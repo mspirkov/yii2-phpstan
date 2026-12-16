@@ -53,6 +53,17 @@ final class NestedViewExistenceValidationRuleTest extends AbstractTestCase
         );
     }
 
+    public function testRuleSkipsModuleViewsInWidgetViews(): void
+    {
+        $this->analyse(
+            [self::getDataFilePath('widgets/views/menu')],
+            [
+                [$this->message('_missing', 'widgets/views/_missing'), 8],
+                [$this->message('//layouts/missing', 'views/layouts/missing', true), 9, self::TIP],
+            ],
+        );
+    }
+
     public function testRuleSkipsNonViewFiles(): void
     {
         $this->analyse(

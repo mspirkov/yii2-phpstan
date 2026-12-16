@@ -1,0 +1,6 @@
+parameters:
+	mspirkovYii2:
+		aliases:
+			'@app': tests/Rules/Data/WidgetViewExistenceValidation
+		viewPaths:
+			'MSpirkov\Yii2\PHPStan\Tests\Rules\Data\WidgetViewExistenceValidation\widgets': tests/Rules/Data/WidgetViewExistenceValidation/resources/views

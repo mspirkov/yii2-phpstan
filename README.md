@@ -425,6 +425,7 @@ Check the config arrays and names (attributes, relations, actions, views, asset 
 | [`uploadedFileInstanceValidation`](#uploadedfile-instance-validation)            | Unknown attributes in `UploadedFile::getInstance()` / `getInstances()`                                                                 |
 | [`viewRenderExistenceValidation`](#viewrender-existence-validation)              | Missing views in `View::render()` outside views                                                                                        |
 | [`widgetPropertiesValidation`](#widget-properties-validation)                    | Unknown and mistyped options in `Widget::begin()` / `Widget::widget()`                                                                 |
+| [`widgetViewExistenceValidation`](#widget-view-existence-validation)             | Missing views in widget `render()`                                                                                                     |
 | [`yiiCreateObjectValidation`](#yiicreateobject-validation)                       | Missing `class` and unknown or mistyped options in `Yii::createObject()`                                                               |
 
 ### Code quality rules
@@ -844,21 +845,26 @@ public function behaviors(): array
 Checks that the view in controller `render()`, `renderPartial()` and `renderAjax()` exists, resolving the name the way Yii does with the [view settings](#views). The views directory comes from the location of the controller (`<module>/controllers/<Name>Controller.php`) or from `viewPaths`. Dynamic names, layouts and controllers that override `getViewPath()` are skipped.
 
 ```php
-final class SiteController extends Controller  // app/controllers/SiteController.php
+final class PostController extends Controller  // app/controllers/PostController.php
 {
-    public function actionIndex(): string
+    public function actionCreate(): string
     {
-        $this->render('index');                  // ✓ app/views/site/index.php exists
-        $this->render('/site/_form');            // ✓ module views directory
-        $this->render('@app/views/shared/menu'); // ✓ through the "@app" alias
-        $this->render($name);                    // skipped — not a constant string
+        $post = new Post();
+        if ($this->request->isAjax) {
+            return $this->renderAjax('_from', ['post' => $post]); // ✗ typo — app/views/post/_from.php does not exist
+        }
 
-        $this->render('idnex');                  // ✗ app/views/site/idnex.php does not exist
-        $this->renderPartial('_missing');        // ✗
-        $this->render('//layouts/missing');      // ✗ app/views/layouts/missing.php does not exist
-        $this->render('@theme/menu');            // ✗ the "@theme" alias is not in `aliases`
+        return $this->render('create', ['post' => $post]); // ✓ app/views/post/create.php exists
+    }
 
-        return $this->render('index');
+    public function actionRules(): string
+    {
+        return $this->render('//pages/rules'); // ✓ app/views/pages/rules.php exists
+    }
+
+    public function actionArchive(): string
+    {
+        return $this->render('@theme/archive'); // ✗ the "@theme" alias is not in `aliases`
     }
 }
 ```
@@ -995,7 +1001,7 @@ final class ContactModel extends Model
 
 #### Nested view existence validation
 
-Checks that the view in `$this->render()` in a view file (in a `views` or `viewPaths` directory) exists. A relative name is resolved against the directory of the file, other names as in [`controllerViewExistenceValidation`](#controller-view-existence-validation).
+Checks that the view in `$this->render()` in a view file (in a `views` or `viewPaths` directory) exists. A relative name is resolved against the directory of the file, other names as in [`controllerViewExistenceValidation`](#controller-view-existence-validation). `/...` names are only checked in module views (next to `controllers` or from `viewPaths`), so not in widget views.
 
 ```php
 // app/views/site/index.php
@@ -1079,6 +1085,26 @@ ActiveForm::begin([
 ]);
 
 ActiveForm::end();
+```
+
+#### Widget view existence validation
+
+Checks that the view in widget `render()` exists. A relative name is resolved against the `views` directory next to the widget class, `@alias/...` and `//...` names as in [`controllerViewExistenceValidation`](#controller-view-existence-validation). Dynamic and `/...` names, and relative names in widgets that override `getViewPath()`, are skipped.
+
+```php
+final class CartWidget extends Widget  // app/widgets/CartWidget.php
+{
+    public Cart $cart;
+
+    public function run(): string
+    {
+        if ($this->cart->isEmpty()) {
+            return $this->render('emtpy'); // ✗ typo — app/widgets/views/emtpy.php does not exist
+        }
+
+        return $this->render('cart', ['cart' => $this->cart]); // ✓ app/widgets/views/cart.php exists
+    }
+}
 ```
 
 #### `Yii::createObject()` validation

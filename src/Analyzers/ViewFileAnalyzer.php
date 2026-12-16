@@ -9,6 +9,7 @@ use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use yii\base\Controller;
+use yii\base\Widget;
 use yii\helpers\Inflector;
 
 /**
@@ -87,6 +88,17 @@ final class ViewFileAnalyzer
     }
 
     /**
+     * Returns the problem with a view the widget renders, as `findControllerViewProblem()` does. `/...` names are never
+     * resolved.
+     *
+     * @return array{message: string, tip: string|null}|null
+     */
+    public function findWidgetViewProblem(ClassReflection $widget, string $view, string $file): ?array
+    {
+        return $this->findViewProblem($view, $this->locateWidgetViews($widget), $file);
+    }
+
+    /**
      * Returns the problem with a view rendered from the view file, as `findControllerViewProblem()` does. Without a
      * view file, only `@alias/...` and `//...` names are resolved.
      *
@@ -102,7 +114,7 @@ final class ViewFileAnalyzer
     }
 
     /**
-     * @param array{viewsDirectory: string, directory: string}|null $location
+     * @param array{viewsDirectory: string|null, directory: string}|null $location
      *
      * @return array{message: string, tip: string|null}|null
      */
@@ -144,7 +156,7 @@ final class ViewFileAnalyzer
      * while `/...` is in the location's `viewsDirectory` and other names are relative to its `directory`. The path is
      * `null` when the view can't be resolved.
      *
-     * @param array{viewsDirectory: string, directory: string}|null $location
+     * @param array{viewsDirectory: string|null, directory: string}|null $location
      *
      * @return array{
      *     path: string|null,
@@ -167,16 +179,11 @@ final class ViewFileAnalyzer
             return $resolution;
         }
 
-        if ($location === null) {
-            return ['path' => null, 'alias' => null, 'unresolvedAlias' => null];
-        }
-
-        $path = strncmp($view, '/', 1) === 0
-            ? $location['viewsDirectory'] . '/' . ltrim($view, '/')
-            : $location['directory'] . '/' . $view;
+        $directoryKey = strncmp($view, '/', 1) === 0 ? 'viewsDirectory' : 'directory';
+        $directory = $location[$directoryKey] ?? null;
 
         return [
-            'path' => $path,
+            'path' => $directory === null ? null : $directory . '/' . ltrim($view, '/'),
             'alias' => null,
             'unresolvedAlias' => null,
         ];
@@ -269,6 +276,33 @@ final class ViewFileAnalyzer
     }
 
     /**
+     * Returns the view directory of the widget, or `null` when it can't be located.
+     *
+     * @return array{viewsDirectory: null, directory: string}|null
+     */
+    private function locateWidgetViews(ClassReflection $widget): ?array
+    {
+        // An abstract widget, like the base class itself, renders from the view path of each subclass
+        if ($widget->isAbstract() || $widget->getName() === Widget::class) {
+            return null;
+        }
+
+        // A widget that overrides `getViewPath()` keeps its views elsewhere
+        if ($widget->getNativeMethod('getViewPath')->getDeclaringClass()->getName() !== Widget::class) {
+            return null;
+        }
+
+        /** @var string $widgetFilename */
+        $widgetFilename = $widget->getFileName();
+
+        return [
+            // `/...` names are in the views of the active controller's module, which the widget doesn't determine
+            'viewsDirectory' => null,
+            'directory' => dirname($widgetFilename) . '/views',
+        ];
+    }
+
+    /**
      * @param list<string> $namespaceSegments
      */
     private function findConfiguredNamespace(array $namespaceSegments): ?string
@@ -293,7 +327,7 @@ final class ViewFileAnalyzer
     }
 
     /**
-     * @return array{viewsDirectory: string, directory: string}|null
+     * @return array{viewsDirectory: string|null, directory: string}|null
      */
     private function locateViewFileViews(string $viewFile): ?array
     {
@@ -303,9 +337,30 @@ final class ViewFileAnalyzer
         }
 
         return [
-            'viewsDirectory' => $viewsDirectory,
+            // `/...` names are in the views of the active controller's module, which e.g. a widget's view doesn't determine
+            'viewsDirectory' => $this->isModuleViewsDirectory($viewsDirectory) ? $viewsDirectory : null,
             'directory' => dirname($viewFile),
         ];
+    }
+
+    /**
+     * Checks whether the views directory is a configured one or is next to the controllers of a module.
+     */
+    private function isModuleViewsDirectory(string $viewsDirectory): bool
+    {
+        foreach ($this->getViewDirectories() as $configuredDirectory) {
+            if (realpath($configuredDirectory) === $viewsDirectory) {
+                return true;
+            }
+        }
+
+        foreach (self::CONTROLLERS_DIRECTORIES as $name) {
+            if (is_dir(dirname($viewsDirectory) . '/' . $name)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function findViewsDirectory(string $file): ?string
