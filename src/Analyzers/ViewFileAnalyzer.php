@@ -327,7 +327,7 @@ final class ViewFileAnalyzer
     }
 
     /**
-     * @return array{viewsDirectory: string, directory: string}|null
+     * @return array{viewsDirectory: string|null, directory: string}|null
      */
     private function locateViewFileViews(string $viewFile): ?array
     {
@@ -337,9 +337,30 @@ final class ViewFileAnalyzer
         }
 
         return [
-            'viewsDirectory' => $viewsDirectory,
+            // `/...` names are in the views of the active controller's module, which e.g. a widget's view doesn't determine
+            'viewsDirectory' => $this->isModuleViewsDirectory($viewsDirectory) ? $viewsDirectory : null,
             'directory' => dirname($viewFile),
         ];
+    }
+
+    /**
+     * Checks whether the views directory is a configured one or is next to the controllers of a module.
+     */
+    private function isModuleViewsDirectory(string $viewsDirectory): bool
+    {
+        foreach ($this->getViewDirectories() as $configuredDirectory) {
+            if (realpath($configuredDirectory) === $viewsDirectory) {
+                return true;
+            }
+        }
+
+        foreach (self::CONTROLLERS_DIRECTORIES as $name) {
+            if (is_dir(dirname($viewsDirectory) . '/' . $name)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function findViewsDirectory(string $file): ?string

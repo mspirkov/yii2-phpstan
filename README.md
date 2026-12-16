@@ -1001,7 +1001,7 @@ final class ContactModel extends Model
 
 #### Nested view existence validation
 
-Checks that the view in `$this->render()` in a view file (in a `views` or `viewPaths` directory) exists. A relative name is resolved against the directory of the file, other names as in [`controllerViewExistenceValidation`](#controller-view-existence-validation).
+Checks that the view in `$this->render()` in a view file (in a `views` or `viewPaths` directory) exists. A relative name is resolved against the directory of the file, other names as in [`controllerViewExistenceValidation`](#controller-view-existence-validation). `/...` names are only checked in module views (next to `controllers` or from `viewPaths`), so not in widget views.
 
 ```php
 // app/views/site/index.php
