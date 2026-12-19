@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace MSpirkov\Yii2\PHPStan\Analyzers;
+namespace MSpirkov\Yii2\PHPStan\Matchers;
 
 use yii\base\InvalidConfigException;
 
 /**
  * Checks and matches the paths of path-scoped parameters like `applicationConfigs`, `yiiAppTypes` and `aliases`.
  */
-final class PathAnalyzer
+final class PathMatcher
 {
     /**
      * Returns the real paths of the parameter's paths, with the paths a `glob()` pattern matches in place of the

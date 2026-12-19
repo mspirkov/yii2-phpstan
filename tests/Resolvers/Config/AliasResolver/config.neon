@@ -1,0 +1,8 @@
+parameters:
+	mspirkovYii2:
+		aliases:
+			'@webroot':
+				-
+					paths:
+						- tests/Resolvers/Data/AliasResolver/modules/*/controllers
+					value: tests/Resolvers/Data/AliasResolver/web

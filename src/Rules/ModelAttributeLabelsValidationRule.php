@@ -8,7 +8,7 @@ use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectConfigAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ComponentConfigMethodAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ModelAnalyzer;
-use MSpirkov\Yii2\PHPStan\Analyzers\SkippedClassesAnalyzer;
+use MSpirkov\Yii2\PHPStan\Matchers\SkippedClassesMatcher;
 use PhpParser\Node;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -22,7 +22,7 @@ use yii\base\Model;
  *
  * @implements Rule<ClassMethod>
  *
- * @phpstan-import-type SkippedClasses from SkippedClassesAnalyzer
+ * @phpstan-import-type SkippedClasses from SkippedClassesMatcher
  */
 final class ModelAttributeLabelsValidationRule implements Rule
 {
@@ -34,7 +34,7 @@ final class ModelAttributeLabelsValidationRule implements Rule
 
     private ModelAnalyzer $modelAnalyzer;
 
-    private SkippedClassesAnalyzer $skippedClassesAnalyzer;
+    private SkippedClassesMatcher $skippedClassesMatcher;
 
     /** @var SkippedClasses */
     private array $skippedClasses;
@@ -47,14 +47,14 @@ final class ModelAttributeLabelsValidationRule implements Rule
         BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer,
         ComponentConfigMethodAnalyzer $componentConfigMethodAnalyzer,
         ModelAnalyzer $modelAnalyzer,
-        SkippedClassesAnalyzer $skippedClassesAnalyzer,
+        SkippedClassesMatcher $skippedClassesMatcher,
         array $skippedClasses
     ) {
         $this->baseObjectConfigAnalyzer = $baseObjectConfigAnalyzer;
         $this->baseObjectPropertyAnalyzer = $baseObjectPropertyAnalyzer;
         $this->componentConfigMethodAnalyzer = $componentConfigMethodAnalyzer;
         $this->modelAnalyzer = $modelAnalyzer;
-        $this->skippedClassesAnalyzer = $skippedClassesAnalyzer;
+        $this->skippedClassesMatcher = $skippedClassesMatcher;
         $this->skippedClasses = $skippedClasses;
     }
 
@@ -112,7 +112,7 @@ final class ModelAttributeLabelsValidationRule implements Rule
         }
 
         $className = $classReflection->getName();
-        if ($this->skippedClassesAnalyzer->isSkippedAttribute($className, $attributeName, $this->skippedClasses)) {
+        if ($this->skippedClassesMatcher->isSkippedAttribute($className, $attributeName, $this->skippedClasses)) {
             return [];
         }
 

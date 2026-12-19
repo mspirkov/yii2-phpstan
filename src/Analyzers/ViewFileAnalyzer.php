@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
+use MSpirkov\Yii2\PHPStan\Matchers\NamespaceMatcher;
+use MSpirkov\Yii2\PHPStan\Resolvers\AliasResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
 use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
@@ -34,11 +36,11 @@ final class ViewFileAnalyzer
     /** @var array<string, string>|null */
     private ?array $viewDirectories = null;
 
-    private AliasAnalyzer $aliasAnalyzer;
+    private AliasResolver $aliasResolver;
 
     private ExpressionValueResolver $expressionValueResolver;
 
-    private NamespaceAnalyzer $namespaceAnalyzer;
+    private NamespaceMatcher $namespaceMatcher;
 
     /**
      * @param list<string> $extensions
@@ -47,15 +49,15 @@ final class ViewFileAnalyzer
     public function __construct(
         array $extensions,
         array $viewPaths,
-        AliasAnalyzer $aliasAnalyzer,
+        AliasResolver $aliasResolver,
         ExpressionValueResolver $expressionValueResolver,
-        NamespaceAnalyzer $namespaceAnalyzer
+        NamespaceMatcher $namespaceMatcher
     ) {
         $this->extensions = $extensions;
         $this->viewPaths = $viewPaths;
-        $this->aliasAnalyzer = $aliasAnalyzer;
+        $this->aliasResolver = $aliasResolver;
         $this->expressionValueResolver = $expressionValueResolver;
-        $this->namespaceAnalyzer = $namespaceAnalyzer;
+        $this->namespaceMatcher = $namespaceMatcher;
     }
 
     /**
@@ -194,12 +196,12 @@ final class ViewFileAnalyzer
      */
     private function resolveAliasedPath(string $alias, string $file): array
     {
-        $resolution = $this->aliasAnalyzer->resolve($alias, $file);
+        $resolution = $this->aliasResolver->resolve($alias, $file);
         if ($resolution === null) {
             return [
                 'path' => null,
                 'alias' => null,
-                'unresolvedAlias' => $this->aliasAnalyzer->getRoot($alias),
+                'unresolvedAlias' => $this->aliasResolver->getRoot($alias),
             ];
         }
 
@@ -307,7 +309,7 @@ final class ViewFileAnalyzer
      */
     private function findConfiguredNamespace(array $namespaceSegments): ?string
     {
-        return $this->namespaceAnalyzer->findClosestNamespace(
+        return $this->namespaceMatcher->findClosestNamespace(
             implode('\\', $namespaceSegments),
             array_keys($this->getViewDirectories())
         );

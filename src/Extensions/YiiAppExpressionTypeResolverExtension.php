@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Extensions;
 
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
-use MSpirkov\Yii2\PHPStan\Analyzers\PathAnalyzer;
+use MSpirkov\Yii2\PHPStan\Matchers\PathMatcher;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\StaticPropertyFetch;
 use PhpParser\Node\Name;
@@ -33,7 +33,7 @@ final class YiiAppExpressionTypeResolverExtension implements ExpressionTypeResol
     /** @var list<array{type: ?string, nullable: bool}> */
     private array $yiiAppTypes = [];
 
-    private PathAnalyzer $pathAnalyzer;
+    private PathMatcher $pathMatcher;
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
@@ -50,19 +50,19 @@ final class YiiAppExpressionTypeResolverExtension implements ExpressionTypeResol
      */
     public function __construct(
         array $yiiAppTypes,
-        PathAnalyzer $pathAnalyzer,
+        PathMatcher $pathMatcher,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         TypeStringResolver $typeStringResolver
     ) {
         foreach ($yiiAppTypes as $yiiAppType) {
-            $this->paths[] = $pathAnalyzer->resolveRealPaths($yiiAppType['paths'], self::PARAMETER);
+            $this->paths[] = $pathMatcher->resolveRealPaths($yiiAppType['paths'], self::PARAMETER);
             $this->yiiAppTypes[] = [
                 'type' => $yiiAppType['type'] ?? null,
                 'nullable' => $yiiAppType['nullable'] ?? true,
             ];
         }
 
-        $this->pathAnalyzer = $pathAnalyzer;
+        $this->pathMatcher = $pathMatcher;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->typeStringResolver = $typeStringResolver;
     }
@@ -154,7 +154,7 @@ final class YiiAppExpressionTypeResolverExtension implements ExpressionTypeResol
     private function findTypeIndexes(string $file): array
     {
         if (!isset($this->fileTypeIndexes[$file])) {
-            $this->fileTypeIndexes[$file] = $this->pathAnalyzer->findClosestPathIndexes($file, $this->paths);
+            $this->fileTypeIndexes[$file] = $this->pathMatcher->findClosestPathIndexes($file, $this->paths);
         }
 
         return $this->fileTypeIndexes[$file];

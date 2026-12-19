@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Analyzers\AliasAnalyzer;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
+use MSpirkov\Yii2\PHPStan\Resolvers\AliasResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -30,18 +30,18 @@ final class AssetFileExistenceValidationRule implements Rule
     /** @var list<string> */
     private const FILE_PROPERTIES = ['css', 'js'];
 
-    private AliasAnalyzer $aliasAnalyzer;
+    private AliasResolver $aliasResolver;
 
     private ClassNodeFinder $classNodeFinder;
 
     private ExpressionValueResolver $expressionValueResolver;
 
     public function __construct(
-        AliasAnalyzer $aliasAnalyzer,
+        AliasResolver $aliasResolver,
         ClassNodeFinder $classNodeFinder,
         ExpressionValueResolver $expressionValueResolver
     ) {
-        $this->aliasAnalyzer = $aliasAnalyzer;
+        $this->aliasResolver = $aliasResolver;
         $this->classNodeFinder = $classNodeFinder;
         $this->expressionValueResolver = $expressionValueResolver;
     }
@@ -97,14 +97,14 @@ final class AssetFileExistenceValidationRule implements Rule
      */
     private function checkAliasedFiles(array $files, string $path, int $line, string $file): array
     {
-        $resolution = $this->aliasAnalyzer->resolve($path, $file);
+        $resolution = $this->aliasResolver->resolve($path, $file);
         if ($resolution === null) {
             return [
                 ErrorBuilder::build(
                     sprintf(
                         'Asset path "%s" uses the alias "%s" that cannot be resolved. Add it to the "mspirkovYii2.aliases" parameter.',
                         $path,
-                        $this->aliasAnalyzer->getRoot($path)
+                        $this->aliasResolver->getRoot($path)
                     ),
                     Identifiers::ASSET_FILE_EXISTENCE_VALIDATION,
                     $line
