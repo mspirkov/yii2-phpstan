@@ -148,13 +148,13 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
 
         foreach ($classReflections as $classReflection) {
             // A class in a union of class-strings may have `getValue()` only through `@method` or `__callStatic()`
-            $keepsLookupMethods = $this->expressionTypeAnalyzer->keepsMethodsOf(
+            $hasLookupMethods = $this->expressionTypeAnalyzer->hasMethodsOf(
                 $classReflection,
                 BaseArrayHelper::class,
                 self::LOOKUP_METHODS
             );
 
-            if (!$keepsLookupMethods) {
+            if (!$hasLookupMethods) {
                 return false;
             }
         }

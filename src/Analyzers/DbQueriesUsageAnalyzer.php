@@ -123,7 +123,7 @@ final class DbQueriesUsageAnalyzer
         }
 
         // A chain is reported once where its DB access starts, e.g. at `find()` in `Post::find()->where([...])->all()`
-        if ($this->containsDirectDatabaseProducer($methodCall->var, $scope)) {
+        if ($this->hasDirectDatabaseProducer($methodCall->var, $scope)) {
             return false;
         }
 
@@ -205,11 +205,11 @@ final class DbQueriesUsageAnalyzer
     /**
      * Checks whether the expression, or one before it in its chain, accesses the DB.
      */
-    private function containsDirectDatabaseProducer(Node $node, Scope $scope): bool
+    private function hasDirectDatabaseProducer(Node $node, Scope $scope): bool
     {
         if ($node instanceof PropertyFetch) {
             return $this->isYiiAppDbPropertyFetch($node, $scope)
-                || $this->containsDirectDatabaseProducer($node->var, $scope);
+                || $this->hasDirectDatabaseProducer($node->var, $scope);
         }
 
         if ($node instanceof MethodCall) {
@@ -224,7 +224,7 @@ final class DbQueriesUsageAnalyzer
                 return true;
             }
 
-            return $this->containsDirectDatabaseProducer($node->var, $scope);
+            return $this->hasDirectDatabaseProducer($node->var, $scope);
         }
 
         if ($node instanceof StaticCall) {
@@ -236,7 +236,7 @@ final class DbQueriesUsageAnalyzer
         }
 
         if ($node instanceof ArrayDimFetch) {
-            return $this->containsDirectDatabaseProducer($node->var, $scope);
+            return $this->hasDirectDatabaseProducer($node->var, $scope);
         }
 
         return false;
