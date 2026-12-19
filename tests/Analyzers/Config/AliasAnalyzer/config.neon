@@ -1,0 +1,8 @@
+parameters:
+	mspirkovYii2:
+		aliases:
+			'@webroot':
+				-
+					paths:
+						- tests/Analyzers/Data/AliasAnalyzer/modules/*/controllers
+					value: tests/Analyzers/Data/AliasAnalyzer/web

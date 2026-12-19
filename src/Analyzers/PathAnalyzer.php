@@ -12,7 +12,8 @@ use yii\base\InvalidConfigException;
 final class PathAnalyzer
 {
     /**
-     * Returns the real paths of the parameter's paths, and throws when one of them doesn't exist.
+     * Returns the real paths of the parameter's paths, with the paths a `glob()` pattern matches in place of the
+     * pattern, and throws when one of them matches nothing.
      *
      * @param list<string> $paths
      *
@@ -22,8 +23,8 @@ final class PathAnalyzer
     {
         $realPaths = [];
         foreach ($paths as $path) {
-            $realPath = realpath($path);
-            if ($realPath === false) {
+            $matchedPaths = $this->findRealPaths($path);
+            if ($matchedPaths === []) {
                 throw new InvalidConfigException(sprintf(
                     'Path "%s" of the "%s" parameter does not exist.',
                     $path,
@@ -31,7 +32,7 @@ final class PathAnalyzer
                 ));
             }
 
-            $realPaths[] = $realPath;
+            array_push($realPaths, ...$matchedPaths);
         }
 
         return $realPaths;
@@ -72,5 +73,27 @@ final class PathAnalyzer
         }
 
         return array_values($indexes);
+    }
+
+    /**
+     * Returns the real paths that the path matches as a `glob()` pattern, the path itself when it's a literal one.
+     *
+     * @return list<string>
+     */
+    private function findRealPaths(string $path): array
+    {
+        $matchedPaths = glob($path);
+
+        $realPaths = [];
+        foreach ($matchedPaths === false ? [] : $matchedPaths as $matchedPath) {
+            $realPath = realpath($matchedPath);
+
+            // A broken symlink matches as well, but has no real path
+            if ($realPath !== false) {
+                $realPaths[] = $realPath;
+            }
+        }
+
+        return $realPaths;
     }
 }
