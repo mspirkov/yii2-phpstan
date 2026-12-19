@@ -57,3 +57,24 @@ jobs:
 
       - name: Run PHPStan
         run: ./vendor/bin/phpstan --no-progress
+
+  composer-dependency-analyser:
+    name: Composer Dependency Analyser
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup
+        uses: ./.github/actions/setup
+        with:
+          php-version: "7.4"
+          extensions: mbstring
+
+      - name: Run Composer Dependency Analyser
+        run: ./vendor/bin/composer-dependency-analyser

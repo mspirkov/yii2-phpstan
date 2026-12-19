@@ -18,6 +18,7 @@
         }
     ],
     "scripts": {
+        "dependency-analyser": "./vendor/bin/composer-dependency-analyser",
         "lint:check": "./vendor/bin/php-cs-fixer check",
         "lint:fix": "./vendor/bin/php-cs-fixer fix",
         "phpstan": "./vendor/bin/phpstan",
@@ -44,7 +45,9 @@
         "kubawerlos/php-cs-fixer-custom-fixers": "^3.37",
         "mspirkov/yii2-db": "^0.3",
         "yiisoft/yii2-mongodb": "^3.0",
-        "yiisoft/yii2-redis": "^2.1"
+        "yiisoft/yii2-redis": "^2.1",
+        "shipmonk/composer-dependency-analyser": "^1.8",
+        "nikic/php-parser": "^5.10"
     },
     "repositories": [
         {
