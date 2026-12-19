@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
+use MSpirkov\Yii2\PHPStan\Matchers\SkippedClassesMatcher;
 use MSpirkov\Yii2\PHPStan\Rules\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Rules\Identifiers;
 use PhpParser\Node\ArrayItem;
@@ -21,7 +22,7 @@ use PHPStan\Type\VerbosityLevel;
  * Checks a config array against the class it configures: that each option names a property the config can set and
  * that its value fits the property's type. The `skippedClasses` of `baseObjectConfigValidation` aren't checked.
  *
- * @phpstan-import-type SkippedClasses from SkippedClassesAnalyzer
+ * @phpstan-import-type SkippedClasses from SkippedClassesMatcher
  */
 final class BaseObjectConfigAnalyzer
 {
@@ -42,7 +43,7 @@ final class BaseObjectConfigAnalyzer
 
     private BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer;
 
-    private SkippedClassesAnalyzer $skippedClassesAnalyzer;
+    private SkippedClassesMatcher $skippedClassesMatcher;
 
     /** @var SkippedClasses */
     private array $skippedClasses;
@@ -53,12 +54,12 @@ final class BaseObjectConfigAnalyzer
     public function __construct(
         ReflectionProvider $reflectionProvider,
         BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer,
-        SkippedClassesAnalyzer $skippedClassesAnalyzer,
+        SkippedClassesMatcher $skippedClassesMatcher,
         array $skippedClasses
     ) {
         $this->reflectionProvider = $reflectionProvider;
         $this->baseObjectPropertyAnalyzer = $baseObjectPropertyAnalyzer;
-        $this->skippedClassesAnalyzer = $skippedClassesAnalyzer;
+        $this->skippedClassesMatcher = $skippedClassesMatcher;
         $this->skippedClasses = $skippedClasses;
     }
 
@@ -329,7 +330,7 @@ final class BaseObjectConfigAnalyzer
     {
         return array_filter(
             $options,
-            fn(string $optionName): bool => !$this->skippedClassesAnalyzer->isSkippedAttribute(
+            fn(string $optionName): bool => !$this->skippedClassesMatcher->isSkippedAttribute(
                 $className,
                 $optionName,
                 $this->skippedClasses

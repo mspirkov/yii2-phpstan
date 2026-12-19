@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Tests\Extensions;
 
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
-use MSpirkov\Yii2\PHPStan\Analyzers\PathAnalyzer;
+use MSpirkov\Yii2\PHPStan\Matchers\PathMatcher;
 use MSpirkov\Yii2\PHPStan\Extensions\YiiAppExpressionTypeResolverExtension;
 use PhpParser\Node\Expr\StaticPropertyFetch;
 use PhpParser\Node\Name\FullyQualified;
@@ -88,7 +88,7 @@ final class YiiAppExpressionTypeResolverExtensionTest extends AbstractTestCase
 
         $extension = new YiiAppExpressionTypeResolverExtension(
             [['paths' => [$path], 'type' => $type]],
-            new PathAnalyzer(),
+            new PathMatcher(),
             $container->getByType(ExpressionTypeAnalyzer::class),
             $container->getByType(TypeStringResolver::class)
         );

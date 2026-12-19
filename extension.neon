@@ -534,22 +534,18 @@ services:
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ModelAnalyzer
 	-
-		class: MSpirkov\Yii2\PHPStan\Analyzers\NamespaceAnalyzer
-	-
-		class: MSpirkov\Yii2\PHPStan\Analyzers\PathAnalyzer
-	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer
-	-
-		class: MSpirkov\Yii2\PHPStan\Analyzers\SkippedClassesAnalyzer
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ViewFileAnalyzer
 		arguments:
 			extensions: %mspirkovYii2.viewExtensions%
 			viewPaths: %mspirkovYii2.viewPaths%
 	-
-		class: MSpirkov\Yii2\PHPStan\Analyzers\AliasAnalyzer
-		arguments:
-			aliases: %mspirkovYii2.aliases%
+		class: MSpirkov\Yii2\PHPStan\Matchers\NamespaceMatcher
+	-
+		class: MSpirkov\Yii2\PHPStan\Matchers\PathMatcher
+	-
+		class: MSpirkov\Yii2\PHPStan\Matchers\SkippedClassesMatcher
 	-
 		class: MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder
 		arguments:
@@ -563,6 +559,10 @@ services:
 		class: MSpirkov\Yii2\PHPStan\Visitors\MethodReturnExpressionVisitor
 	-
 		class: MSpirkov\Yii2\PHPStan\Visitors\NextStatementVisitor
+	-
+		class: MSpirkov\Yii2\PHPStan\Resolvers\AliasResolver
+		arguments:
+			aliases: %mspirkovYii2.aliases%
 	-
 		class: MSpirkov\Yii2\PHPStan\Resolvers\ConfigMethodArrayResolver
 	-

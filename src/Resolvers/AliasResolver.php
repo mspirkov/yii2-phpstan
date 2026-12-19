@@ -2,19 +2,21 @@
 
 declare(strict_types=1);
 
-namespace MSpirkov\Yii2\PHPStan\Analyzers;
+namespace MSpirkov\Yii2\PHPStan\Resolvers;
+
+use MSpirkov\Yii2\PHPStan\Matchers\PathMatcher;
 
 /**
  * Resolves `@alias/...` paths with the `aliases` parameter, taking the value of an alias set as a list for the file.
  */
-final class AliasAnalyzer
+final class AliasResolver
 {
     private const PARAMETER = 'mspirkovYii2.aliases';
 
     /** @var array<string, string|list<array{paths: list<string>, value: string}>> */
     private array $aliases = [];
 
-    private PathAnalyzer $pathAnalyzer;
+    private PathMatcher $pathMatcher;
 
     /** @var array<string, array<string, string>> */
     private array $fileAliases = [];
@@ -22,19 +24,19 @@ final class AliasAnalyzer
     /**
      * @param array<string, string|list<array{paths: list<string>, value: string}>> $aliases
      */
-    public function __construct(array $aliases, PathAnalyzer $pathAnalyzer)
+    public function __construct(array $aliases, PathMatcher $pathMatcher)
     {
         foreach ($aliases as $name => $alias) {
             $this->aliases[$name] = is_string($alias) ? $alias : array_map(
                 static fn(array $entry): array => [
-                    'paths' => $pathAnalyzer->resolveRealPaths($entry['paths'], self::PARAMETER),
+                    'paths' => $pathMatcher->resolveRealPaths($entry['paths'], self::PARAMETER),
                     'value' => $entry['value'],
                 ],
                 $alias
             );
         }
 
-        $this->pathAnalyzer = $pathAnalyzer;
+        $this->pathMatcher = $pathMatcher;
     }
 
     /**
@@ -93,7 +95,7 @@ final class AliasAnalyzer
      */
     private function findPathValue(array $entries, string $file): ?string
     {
-        $indexes = $this->pathAnalyzer->findClosestPathIndexes($file, array_column($entries, 'paths'));
+        $indexes = $this->pathMatcher->findClosestPathIndexes($file, array_column($entries, 'paths'));
         $index = array_pop($indexes);
 
         return $index === null ? null : $entries[$index]['value'];

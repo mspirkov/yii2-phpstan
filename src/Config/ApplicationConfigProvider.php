@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Config;
 
-use MSpirkov\Yii2\PHPStan\Analyzers\PathAnalyzer;
+use MSpirkov\Yii2\PHPStan\Matchers\PathMatcher;
 use PHPStan\Analyser\ResultCache\ResultCacheMetaExtension;
 use yii\base\InvalidConfigException;
 use yii\helpers\ArrayHelper;
@@ -21,7 +21,7 @@ final class ApplicationConfigProvider implements ResultCacheMetaExtension
     /** @var list<string> */
     private array $bootstrapFiles;
 
-    private PathAnalyzer $pathAnalyzer;
+    private PathMatcher $pathMatcher;
 
     /** @var array<int, array<mixed>> */
     private array $mergedConfigs = [];
@@ -39,17 +39,23 @@ final class ApplicationConfigProvider implements ResultCacheMetaExtension
      * @param list<array{paths: list<string>, files: list<string>}> $applicationConfigs
      * @param list<string> $bootstrapFiles
      */
-    public function __construct(array $applicationConfigs, array $bootstrapFiles, PathAnalyzer $pathAnalyzer)
-    {
+    public function __construct(
+        array $applicationConfigs,
+        array $bootstrapFiles,
+        PathMatcher $pathMatcher
+    ) {
         foreach ($applicationConfigs as $applicationConfig) {
             $this->applicationConfigs[] = [
-                'paths' => $pathAnalyzer->resolveRealPaths($applicationConfig['paths'], 'mspirkovYii2.applicationConfigs'),
+                'paths' => $pathMatcher->resolveRealPaths(
+                    $applicationConfig['paths'],
+                    'mspirkovYii2.applicationConfigs'
+                ),
                 'files' => $applicationConfig['files'],
             ];
         }
 
         $this->bootstrapFiles = $bootstrapFiles;
-        $this->pathAnalyzer = $pathAnalyzer;
+        $this->pathMatcher = $pathMatcher;
     }
 
     /**
@@ -60,7 +66,7 @@ final class ApplicationConfigProvider implements ResultCacheMetaExtension
     public function findConfigs(string $file): array
     {
         if (!isset($this->fileConfigIndexes[$file])) {
-            $this->fileConfigIndexes[$file] = $this->pathAnalyzer->findClosestPathIndexes(
+            $this->fileConfigIndexes[$file] = $this->pathMatcher->findClosestPathIndexes(
                 $file,
                 array_column($this->applicationConfigs, 'paths')
             );

@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace MSpirkov\Yii2\PHPStan\Tests\Analyzers;
+namespace MSpirkov\Yii2\PHPStan\Tests\Matchers;
 
-use MSpirkov\Yii2\PHPStan\Analyzers\PathAnalyzer;
+use MSpirkov\Yii2\PHPStan\Matchers\PathMatcher;
 use PHPStan\Testing\PHPStanTestCase;
 use yii\base\InvalidConfigException;
 
-final class PathAnalyzerTest extends PHPStanTestCase
+final class PathMatcherTest extends PHPStanTestCase
 {
-    private const DIRECTORY = __DIR__ . '/Data/PathAnalyzer';
+    private const DIRECTORY = __DIR__ . '/Data/PathMatcher';
 
     private string $directory;
 
@@ -41,7 +41,7 @@ final class PathAnalyzerTest extends PHPStanTestCase
 
     public function testResolveRealPaths(): void
     {
-        $realPaths = $this->getAnalyzer()->resolveRealPaths([
+        $realPaths = $this->getMatcher()->resolveRealPaths([
             self::DIRECTORY . '/modules/user',
             self::DIRECTORY . '/modules/admin/../user/models/code.php',
             self::DIRECTORY . '/modules/*/controllers',
@@ -63,7 +63,7 @@ final class PathAnalyzerTest extends PHPStanTestCase
         $this->expectException(InvalidConfigException::class);
         $this->expectExceptionMessage(sprintf('Path "%s" of the "mspirkovYii2.test" parameter does not exist.', $path));
 
-        $this->getAnalyzer()->resolveRealPaths([$path], 'mspirkovYii2.test');
+        $this->getMatcher()->resolveRealPaths([$path], 'mspirkovYii2.test');
     }
 
     /**
@@ -80,7 +80,7 @@ final class PathAnalyzerTest extends PHPStanTestCase
         touch($this->directory . '/main.php');
         symlink($this->directory . '/missing.php', $this->directory . '/broken.php');
 
-        $realPaths = $this->getAnalyzer()->resolveRealPaths([$this->directory . '/*.php'], 'mspirkovYii2.test');
+        $realPaths = $this->getMatcher()->resolveRealPaths([$this->directory . '/*.php'], 'mspirkovYii2.test');
 
         self::assertSame([realpath($this->directory . '/main.php')], $realPaths);
     }
@@ -93,7 +93,7 @@ final class PathAnalyzerTest extends PHPStanTestCase
      */
     public function testFindClosestPathIndexes(string $file, array $pathLists, array $expectedIndexes): void
     {
-        self::assertSame($expectedIndexes, $this->getAnalyzer()->findClosestPathIndexes($file, $pathLists));
+        self::assertSame($expectedIndexes, $this->getMatcher()->findClosestPathIndexes($file, $pathLists));
     }
 
     /**
@@ -113,8 +113,8 @@ final class PathAnalyzerTest extends PHPStanTestCase
         yield 'missing file' => [$modules . '/user/missing.php', [[$modules . '/user']], [0]];
     }
 
-    private function getAnalyzer(): PathAnalyzer
+    private function getMatcher(): PathMatcher
     {
-        return self::getContainer()->getByType(PathAnalyzer::class);
+        return self::getContainer()->getByType(PathMatcher::class);
     }
 }

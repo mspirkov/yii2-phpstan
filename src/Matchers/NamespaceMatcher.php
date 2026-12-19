@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace MSpirkov\Yii2\PHPStan\Analyzers;
+namespace MSpirkov\Yii2\PHPStan\Matchers;
 
 /**
  * Matches namespaces against configured ones, like the namespaces of the `viewPaths` parameter.
  */
-final class NamespaceAnalyzer
+final class NamespaceMatcher
 {
     /**
      * Returns the longest of the namespaces that is the namespace or one of its parents, or `null` when none is.
