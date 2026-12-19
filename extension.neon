@@ -18,6 +18,8 @@ parameters:
 			- php
 		viewPaths: []
 		applicationConfigs: []
+		applicationParams:
+			dynamicElements: []
 		yiiAppTypes: []
 		actionComplexity:
 			ifCount: 3
@@ -132,6 +134,13 @@ parametersSchema:
 			paths: listOf(string())
 			files: listOf(string())
 		]))
+		applicationParams: structure([
+			dynamicElements: listOf(structure([
+				key: string()
+				type: string()
+				?optional: bool()
+			]))
+		])
 		yiiAppTypes: listOf(structure([
 			paths: listOf(string())
 			?type: string()
@@ -503,6 +512,8 @@ services:
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ComponentObjectConfigAnalyzer
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ApplicationConfigAnalyzer
+		arguments:
+			dynamicParams: %mspirkovYii2.applicationParams.dynamicElements%
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ContainerDefinitionAnalyzer
 	-

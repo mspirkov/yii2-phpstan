@@ -1,0 +1,36 @@
+parameters:
+	mspirkovYii2:
+		applicationConfigs:
+			-
+				paths:
+					- tests/Extensions/Data/Application/params/web
+					- tests/Extensions/Data/Application/params/shared
+				files:
+					- tests/Extensions/Data/Application/params/web/config/main.php
+			-
+				paths:
+					- tests/Extensions/Data/Application/params/shared
+				files:
+					- tests/Extensions/Data/Application/params/console/config/main.php
+			-
+				paths:
+					- tests/Extensions/Data/Application/params/empty
+				files:
+					- tests/Extensions/Data/Application/params/empty/config/main.php
+		applicationParams:
+			dynamicElements:
+				-
+					key: logger
+					type: MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\Application\Logger
+				-
+					key: features
+					type: 'array<string, bool>'
+					optional: true
+				-
+					key: pageSize
+					type: 'int<1, 100>'
+					optional: false
+				-
+					key: timeout
+					type: float
+					optional: true

@@ -102,6 +102,24 @@ parameters:
                     - frontend/config/main-local.php
 ```
 
+### Application params
+
+`applicationParams.dynamicElements` adds the `params` keys that the code sets at runtime to those of every config. `type` is a PHPDoc type, and `optional: true` marks a key that may be missing:
+
+```neon
+parameters:
+    mspirkovYii2:
+        applicationParams:
+            dynamicElements:
+                -
+                    key: tenantId
+                    type: int
+                -
+                    key: featureFlags
+                    type: 'array<string, bool>'
+                    optional: true
+```
+
 ### `Yii::$app` types
 
 `yiiAppTypes` sets the type of `Yii::$app` for the code in the `paths` of an entry, matched as in `applicationConfigs`. `type` is a PHPDoc type, the one Yii declares when omitted, and `nullable: false` removes `null` from it. For [yii2-app-advanced](https://github.com/yiisoft/yii2-app-advanced):
@@ -314,7 +332,7 @@ Yii::$app->getModule('admin/content'); // ContentModule instead of Module|null
 
 ### `Yii::$app->params`
 
-Resolves to an array shape of `params`, with the values generalized to types.
+Resolves to an array shape of `params`, with the values generalized to types and the keys set at runtime added from [`applicationParams`](#application-params).
 
 ```php
 'params' => [

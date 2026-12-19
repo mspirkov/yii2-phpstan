@@ -8,6 +8,9 @@ use Closure;
 use MSpirkov\Yii2\PHPStan\Config\ApplicationConfigProvider;
 use MSpirkov\Yii2\PHPStan\Resolvers\ConfigValueTypeResolver;
 use PHPStan\Analyser\Scope;
+use PHPStan\PhpDoc\TypeStringResolver;
+use PHPStan\Type\Constant\ConstantArrayTypeBuilder;
+use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\Generic\GenericObjectType;
 use PHPStan\Type\MixedType;
 use PHPStan\Type\NeverType;
@@ -21,11 +24,15 @@ use yii\web\User;
 
 /**
  * Resolves the types of the components, modules and `params` of the application from the `applicationConfigs` that
- * apply to the code in a file. Such a type is `null` when no config applies or one of them can't resolve it.
+ * apply to the code in a file, with the `params` keys that `applicationParams` adds. Such a type is `null` when no
+ * config applies or one of them can't resolve it.
  */
 final class ApplicationConfigAnalyzer
 {
     private const USER_COMPONENT_ID = 'user';
+
+    /** @var list<array{key: string, type: string, optional?: bool}> */
+    private array $dynamicParams;
 
     private ApplicationConfigProvider $applicationConfigProvider;
 
@@ -33,14 +40,26 @@ final class ApplicationConfigAnalyzer
 
     private ConfigValueTypeResolver $configValueTypeResolver;
 
+    private TypeStringResolver $typeStringResolver;
+
+    /** @var list<array{key: ConstantStringType, type: Type, optional: bool}>|null */
+    private ?array $resolvedDynamicParams = null;
+
+    /**
+     * @param list<array{key: string, type: string, optional?: bool}> $dynamicParams
+     */
     public function __construct(
+        array $dynamicParams,
         ApplicationConfigProvider $applicationConfigProvider,
         ContainerDefinitionAnalyzer $containerDefinitionAnalyzer,
-        ConfigValueTypeResolver $configValueTypeResolver
+        ConfigValueTypeResolver $configValueTypeResolver,
+        TypeStringResolver $typeStringResolver
     ) {
+        $this->dynamicParams = $dynamicParams;
         $this->applicationConfigProvider = $applicationConfigProvider;
         $this->containerDefinitionAnalyzer = $containerDefinitionAnalyzer;
         $this->configValueTypeResolver = $configValueTypeResolver;
+        $this->typeStringResolver = $typeStringResolver;
     }
 
     public function resolveComponentType(string $id, Scope $scope): ?Type
@@ -106,9 +125,60 @@ final class ApplicationConfigAnalyzer
     {
         return $this->resolveInScope($scope, function (array $config): ?Type {
             $params = $config['params'] ?? null;
+            if (!is_array($params)) {
+                return null;
+            }
 
-            return is_array($params) ? $this->configValueTypeResolver->resolveValueType($params) : null;
+            return $this->addDynamicParams($this->configValueTypeResolver->resolveValueType($params));
         });
+    }
+
+    /**
+     * Adds the keys that the code sets at runtime to the array shape of the params of one config. A key the config
+     * sets as well takes the configured type, or with `optional` the union of both types and stays required.
+     */
+    private function addDynamicParams(Type $paramsType): Type
+    {
+        $dynamicParams = $this->getDynamicParams();
+        if ($dynamicParams === []) {
+            return $paramsType;
+        }
+
+        $constantArrays = $paramsType->getConstantArrays();
+
+        // Only a shape takes the keys: empty params resolve to `array`, which already takes any key
+        if (count($constantArrays) !== 1) {
+            return $paramsType;
+        }
+
+        $builder = ConstantArrayTypeBuilder::createFromConstantArray($constantArrays[0]);
+        foreach ($dynamicParams as $dynamicParam) {
+            $builder->setOffsetValueType($dynamicParam['key'], $dynamicParam['type'], $dynamicParam['optional']);
+        }
+
+        return $builder->getArray();
+    }
+
+    /**
+     * Resolves the types on first use rather than in the constructor: PHPStan also creates this analyzer in the stub
+     * validation container, whose reflection only knows the stub files.
+     *
+     * @return list<array{key: ConstantStringType, type: Type, optional: bool}>
+     */
+    private function getDynamicParams(): array
+    {
+        if ($this->resolvedDynamicParams === null) {
+            $this->resolvedDynamicParams = array_map(
+                fn(array $dynamicParam): array => [
+                    'key' => new ConstantStringType($dynamicParam['key']),
+                    'type' => $this->typeStringResolver->resolve($dynamicParam['type']),
+                    'optional' => $dynamicParam['optional'] ?? false,
+                ],
+                $this->dynamicParams
+            );
+        }
+
+        return $this->resolvedDynamicParams;
     }
 
     /**
