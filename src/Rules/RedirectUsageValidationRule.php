@@ -17,6 +17,7 @@ use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\Return_;
 use PHPStan\Analyser\Scope;
+use PHPStan\Node\Printer\ExprPrinter;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
@@ -62,16 +63,20 @@ final class RedirectUsageValidationRule implements Rule
 
     private ExpressionValueResolver $expressionValueResolver;
 
+    private ExprPrinter $exprPrinter;
+
     public function __construct(
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ControllerActionAnalyzer $controllerActionAnalyzer,
         YiiAppAnalyzer $yiiAppAnalyzer,
-        ExpressionValueResolver $expressionValueResolver
+        ExpressionValueResolver $expressionValueResolver,
+        ExprPrinter $exprPrinter
     ) {
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->controllerActionAnalyzer = $controllerActionAnalyzer;
         $this->yiiAppAnalyzer = $yiiAppAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
+        $this->exprPrinter = $exprPrinter;
     }
 
     public function getNodeType(): string
@@ -89,9 +94,14 @@ final class RedirectUsageValidationRule implements Rule
             return [];
         }
 
-        $redirectMethod = $this->findRedirect($node->expr, $scope);
+        $call = $node->expr;
+        if (!$call instanceof MethodCall || !$call->name instanceof Identifier) {
+            return [];
+        }
+
+        $redirectMethod = $call->name->name;
         $methodName = $scope->getFunctionName();
-        if ($redirectMethod === null || $methodName === null) {
+        if ($methodName === null || !$this->isRedirect($call, $redirectMethod, $scope)) {
             return [];
         }
 
@@ -103,7 +113,7 @@ final class RedirectUsageValidationRule implements Rule
 
         /** @var Stmt|null $next */
         $next = $node->getAttribute(NextStatementVisitor::ATTRIBUTE);
-        $message = $this->findProblem($redirectMethod, $isBeforeHook ? $methodName : null, $next, $scope);
+        $message = $this->findProblem($redirectMethod, $call->var, $isBeforeHook ? $methodName : null, $next, $scope);
         if ($message === null) {
             return [];
         }
@@ -139,40 +149,40 @@ final class RedirectUsageValidationRule implements Rule
     }
 
     /**
-     * Returns the name of the redirect method that the expression of a statement calls, as written, or `null` when it
-     * isn't such a call.
+     * Checks whether the call is one of the redirect methods of a web controller or a web response.
      */
-    private function findRedirect(Expr $expr, Scope $scope): ?string
+    private function isRedirect(MethodCall $call, string $redirectMethod, Scope $scope): bool
     {
-        if (!$expr instanceof MethodCall || !$expr->name instanceof Identifier) {
-            return null;
-        }
-
-        $redirectMethod = $expr->name->name;
         $classNames = self::REDIRECT_METHODS[strtolower($redirectMethod)] ?? null;
         if ($classNames === null) {
-            return null;
+            return false;
         }
 
-        $type = $scope->getType($expr->var);
+        $type = $scope->getType($call->var);
 
-        return $this->expressionTypeAnalyzer->isMethodOfAnyOf($type, $redirectMethod, $classNames) ? $redirectMethod : null;
+        return $this->expressionTypeAnalyzer->isMethodOfAnyOf($type, $redirectMethod, $classNames);
     }
 
     /**
      * Returns the message about the redirect that the `$next` statement follows, or `null` when that statement ends the
-     * action, or cancels it in a method that runs before it.
+     * action, or cancels it in a method that runs before it. `$receiver` is the expression the redirect method is
+     * called on.
      */
-    private function findProblem(string $redirectMethod, ?string $beforeHook, ?Stmt $next, Scope $scope): ?string
-    {
+    private function findProblem(
+        string $redirectMethod,
+        Expr $receiver,
+        ?string $beforeHook,
+        ?Stmt $next,
+        Scope $scope
+    ): ?string {
         if ($beforeHook === null) {
-            return $this->endsAction($next, $scope) ? null : sprintf(
+            return $this->isActionEnded($receiver, $next, $scope) ? null : sprintf(
                 '%1$s() does not stop the action, so the code after it still runs. Return the result of %1$s() instead.',
                 $redirectMethod
             );
         }
 
-        return $this->cancelsAction($next, $scope) ? null : sprintf(
+        return $this->isActionCancelled($receiver, $next, $scope) ? null : sprintf(
             '%1$s() does not cancel the action, so it still runs unless %2$s() returns false. '
                 . 'Return false right after %1$s().',
             $redirectMethod,
@@ -183,7 +193,7 @@ final class RedirectUsageValidationRule implements Rule
     /**
      * Checks whether the action ends after the redirect, with the response that the redirect has set up.
      */
-    private function endsAction(?Stmt $next, Scope $scope): bool
+    private function isActionEnded(Expr $receiver, ?Stmt $next, Scope $scope): bool
     {
         if ($next === null || $this->isApplicationEnd($next, $scope)) {
             return true;
@@ -193,17 +203,23 @@ final class RedirectUsageValidationRule implements Rule
             return false;
         }
 
-        return $next->expr === null || $this->expressionValueResolver->isNullExpression($next->expr);
+        if ($next->expr === null || $this->expressionValueResolver->isNullExpression($next->expr)) {
+            return true;
+        }
+
+        // `redirect()` and `refresh()` of a web response return the response itself, so returning it returns their
+        // result
+        return $this->exprPrinter->printExpr($next->expr) === $this->exprPrinter->printExpr($receiver);
     }
 
     /**
      * Checks whether the method that runs before the action cancels it after the redirect.
      */
-    private function cancelsAction(?Stmt $next, Scope $scope): bool
+    private function isActionCancelled(Expr $receiver, ?Stmt $next, Scope $scope): bool
     {
-        // `Yii::$app->end()` exits, while the end of the method and an empty or `null` return are left to PHPStan,
-        // which reports that they don't return a `bool`
-        if ($this->endsAction($next, $scope)) {
+        // `Yii::$app->end()` exits, while the end of the method and a return of nothing, `null` or the response are left
+        // to PHPStan, which reports that they don't return a `bool`
+        if ($this->isActionEnded($receiver, $next, $scope)) {
             return true;
         }
 

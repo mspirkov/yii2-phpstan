@@ -6,6 +6,7 @@ use Exception;
 use Yii;
 use yii\console\Controller as ConsoleController;
 use yii\db\ActiveRecord;
+use yii\helpers\Url;
 use yii\web\Application;
 use yii\web\Controller;
 
@@ -218,6 +219,17 @@ final class ValidController extends Controller
                     }
                 }
         }
+    }
+
+    public function actionReturnedResponse(int $id)
+    {
+        $editUrl = Url::to(['edit', 'id' => $id]);
+        $response = $this->asJson(['editUrl' => $editUrl]);
+        if (!$this->request->getIsAjax()) {
+            $response->redirect($editUrl);
+        }
+
+        return $response;
     }
 
     public function actionApplicationEnd()
