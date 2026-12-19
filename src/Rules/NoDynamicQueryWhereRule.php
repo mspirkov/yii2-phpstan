@@ -61,7 +61,7 @@ final class NoDynamicQueryWhereRule implements Rule
             return [];
         }
 
-        if (!$this->containsEmbeddedValue($node->args[0]->value)) {
+        if (!$this->hasEmbeddedValue($node->args[0]->value)) {
             return [];
         }
 
@@ -77,7 +77,7 @@ final class NoDynamicQueryWhereRule implements Rule
         ];
     }
 
-    private function containsEmbeddedValue(Expr $expr): bool
+    private function hasEmbeddedValue(Expr $expr): bool
     {
         if ($expr instanceof InterpolatedString) {
             return true;

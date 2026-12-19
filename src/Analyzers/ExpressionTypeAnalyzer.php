@@ -71,13 +71,13 @@ final class ExpressionTypeAnalyzer
     }
 
     /**
-     * Whether the class is the parent class or a subclass of it that doesn't override the methods, e.g. for a helper
-     * whose methods call each other through `static::`.
+     * Whether the class has the methods of the parent class: it is the parent class or a subclass of it that doesn't
+     * override them, e.g. for a helper whose methods call each other through `static::`.
      *
      * @param class-string $parentClass
      * @param list<string> $methodNames
      */
-    public function keepsMethodsOf(ClassReflection $classReflection, string $parentClass, array $methodNames): bool
+    public function hasMethodsOf(ClassReflection $classReflection, string $parentClass, array $methodNames): bool
     {
         if (!$this->isClassReflectionOf($classReflection, $parentClass)) {
             return false;

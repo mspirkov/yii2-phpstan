@@ -152,7 +152,7 @@ final class BaseObjectPropertyAnalyzer
      */
     public function isUnknownAttribute(ClassReflection $classReflection, string $attributeName): bool
     {
-        if (!$this->looksLikePropertyName(trim($attributeName))) {
+        if (!$this->isValidPropertyName(trim($attributeName))) {
             return false;
         }
 
@@ -173,7 +173,7 @@ final class BaseObjectPropertyAnalyzer
         return $instanceProperty;
     }
 
-    private function looksLikePropertyName(string $name): bool
+    private function isValidPropertyName(string $name): bool
     {
         return preg_match('/^[A-Za-z_]\w*$/', $name) === 1;
     }

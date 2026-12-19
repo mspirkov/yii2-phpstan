@@ -312,7 +312,7 @@ final class ConfigMethodArrayResolver
 
         $classReflection = $this->reflectionProvider->getClass($className);
 
-        return $this->expressionTypeAnalyzer->keepsMethodsOf($classReflection, BaseArrayHelper::class, ['merge']);
+        return $this->expressionTypeAnalyzer->hasMethodsOf($classReflection, BaseArrayHelper::class, ['merge']);
     }
 
     /**

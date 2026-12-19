@@ -132,7 +132,7 @@ final class ViewFileAnalyzer
             ];
         }
 
-        if ($resolution['path'] === null || $this->viewFileExists($resolution['path'])) {
+        if ($resolution['path'] === null || $this->hasViewFile($resolution['path'])) {
             return null;
         }
 
@@ -426,7 +426,7 @@ final class ViewFileAnalyzer
         return $viewPath . '.' . $this->extensions[0];
     }
 
-    private function viewFileExists(string $viewPath): bool
+    private function hasViewFile(string $viewPath): bool
     {
         if (pathinfo($viewPath, PATHINFO_EXTENSION) !== '') {
             return is_file($viewPath);
