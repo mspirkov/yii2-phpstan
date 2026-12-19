@@ -39,11 +39,17 @@ final class ApplicationConfigProvider implements ResultCacheMetaExtension
      * @param list<array{paths: list<string>, files: list<string>}> $applicationConfigs
      * @param list<string> $bootstrapFiles
      */
-    public function __construct(array $applicationConfigs, array $bootstrapFiles, PathMatcher $pathMatcher)
-    {
+    public function __construct(
+        array $applicationConfigs,
+        array $bootstrapFiles,
+        PathMatcher $pathMatcher
+    ) {
         foreach ($applicationConfigs as $applicationConfig) {
             $this->applicationConfigs[] = [
-                'paths' => $pathMatcher->resolveRealPaths($applicationConfig['paths'], 'mspirkovYii2.applicationConfigs'),
+                'paths' => $pathMatcher->resolveRealPaths(
+                    $applicationConfig['paths'],
+                    'mspirkovYii2.applicationConfigs'
+                ),
                 'files' => $applicationConfig['files'],
             ];
         }
