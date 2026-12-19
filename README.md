@@ -254,7 +254,7 @@ parameters:
 
 ## Type extensions
 
-The type extensions resolve types that Yii only knows at runtime. Those that read the application config are set up in [Application configs](#application-configs) and [`Yii::$app` types](#yiiapp-types).
+The type extensions resolve types that Yii only knows at runtime. Those that read the application config are set up in [Application configs](#application-configs), [Application params](#application-params) and [`Yii::$app` types](#yiiapp-types), and apply to any `yii\base\Application` expression, not only `Yii::$app`.
 
 ### `Container::get()` return type
 
