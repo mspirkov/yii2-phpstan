@@ -72,6 +72,8 @@ parameters:
 			enabled: %mspirkovYii2.enableValidationRules%
 		queryConditionValidation:
 			enabled: %mspirkovYii2.enableValidationRules%
+		redirectUsageValidation:
+			enabled: %mspirkovYii2.enableValidationRules%
 		uploadedFileInstanceValidation:
 			enabled: %mspirkovYii2.enableValidationRules%
 		viewRenderExistenceValidation:
@@ -223,6 +225,9 @@ parametersSchema:
 		queryConditionValidation: structure([
 			enabled: bool()
 		])
+		redirectUsageValidation: structure([
+			enabled: bool()
+		])
 		uploadedFileInstanceValidation: structure([
 			enabled: bool()
 		])
@@ -316,6 +321,10 @@ conditionalTags:
 		phpstan.rules.rule: %mspirkovYii2.nestedViewExistenceValidation.enabled%
 	MSpirkov\Yii2\PHPStan\Rules\QueryConditionValidationRule:
 		phpstan.rules.rule: %mspirkovYii2.queryConditionValidation.enabled%
+	MSpirkov\Yii2\PHPStan\Rules\RedirectUsageValidationRule:
+		phpstan.rules.rule: %mspirkovYii2.redirectUsageValidation.enabled%
+	MSpirkov\Yii2\PHPStan\Visitors\NextStatementVisitor:
+		phpstan.parser.richParserNodeVisitor: %mspirkovYii2.redirectUsageValidation.enabled%
 	MSpirkov\Yii2\PHPStan\Rules\UploadedFileInstanceValidationRule:
 		phpstan.rules.rule: %mspirkovYii2.uploadedFileInstanceValidation.enabled%
 	MSpirkov\Yii2\PHPStan\Rules\ViewRenderExistenceValidationRule:
@@ -396,6 +405,8 @@ services:
 		class: MSpirkov\Yii2\PHPStan\Rules\NestedViewExistenceValidationRule
 	-
 		class: MSpirkov\Yii2\PHPStan\Rules\QueryConditionValidationRule
+	-
+		class: MSpirkov\Yii2\PHPStan\Rules\RedirectUsageValidationRule
 	-
 		class: MSpirkov\Yii2\PHPStan\Rules\UploadedFileInstanceValidationRule
 	-
@@ -547,7 +558,11 @@ services:
 	-
 		class: MSpirkov\Yii2\PHPStan\Finders\MethodReturnExpressionFinder
 	-
+		class: MSpirkov\Yii2\PHPStan\Finders\NextStatementFinder
+	-
 		class: MSpirkov\Yii2\PHPStan\Visitors\MethodReturnExpressionVisitor
+	-
+		class: MSpirkov\Yii2\PHPStan\Visitors\NextStatementVisitor
 	-
 		class: MSpirkov\Yii2\PHPStan\Resolvers\ConfigMethodArrayResolver
 	-

@@ -13,6 +13,7 @@ use PHPStan\Type\Constant\ConstantArrayTypeBuilder;
 use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\MixedType;
 use PHPStan\Type\ObjectType;
+use PHPStan\Type\ObjectWithoutClassType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 
@@ -186,6 +187,34 @@ final class ExpressionTypeAnalyzer
             : $definitionType->getObjectTypeOrClassStringObjectType();
 
         return (new ObjectType($parentClass))->isSuperTypeOf($objectType)->yes() ? $objectType : null;
+    }
+
+    /**
+     * Checks whether the method of the type comes from one of the classes or a subclass of one. Only the classes of the
+     * type that have the method count, so `redirect()` of `yii\console\Controller|yii\web\Controller|null` comes from
+     * `yii\web\Controller`.
+     *
+     * @param list<class-string> $classNames
+     */
+    public function isMethodOfAnyOf(Type $type, string $methodName, array $classNames): bool
+    {
+        // A union gives no classes when a member isn't an object, like `null`
+        $objectType = TypeCombinator::intersect($type, new ObjectWithoutClassType());
+
+        $hasMethod = false;
+        foreach ($objectType->getObjectClassReflections() as $classReflection) {
+            if (!$classReflection->hasMethod($methodName)) {
+                continue;
+            }
+
+            if (!$this->isTypeAnyOf(new ObjectType($classReflection->getName(), null, $classReflection), $classNames)) {
+                return false;
+            }
+
+            $hasMethod = true;
+        }
+
+        return $hasMethod;
     }
 
     /**

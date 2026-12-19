@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
+use MSpirkov\Yii2\PHPStan\Analyzers\ControllerActionAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use PhpParser\Node;
 use PhpParser\Node\Expr\MethodCall;
@@ -24,9 +25,14 @@ final class NoControllerActionCallsViaThisRule implements Rule
 {
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
-    public function __construct(ExpressionTypeAnalyzer $expressionTypeAnalyzer)
-    {
+    private ControllerActionAnalyzer $controllerActionAnalyzer;
+
+    public function __construct(
+        ExpressionTypeAnalyzer $expressionTypeAnalyzer,
+        ControllerActionAnalyzer $controllerActionAnalyzer
+    ) {
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
+        $this->controllerActionAnalyzer = $controllerActionAnalyzer;
     }
 
     public function getNodeType(): string
@@ -52,7 +58,7 @@ final class NoControllerActionCallsViaThisRule implements Rule
         }
 
         $methodName = $node->name->name;
-        if (!$this->isActionMethodName($methodName)) {
+        if (!$this->controllerActionAnalyzer->isActionMethodName($methodName)) {
             return [];
         }
 
@@ -71,10 +77,5 @@ final class NoControllerActionCallsViaThisRule implements Rule
     private function isThisCall(MethodCall $methodCall): bool
     {
         return $methodCall->var instanceof Variable && $methodCall->var->name === 'this';
-    }
-
-    private function isActionMethodName(string $methodName): bool
-    {
-        return $methodName !== 'actions' && strpos($methodName, 'action') === 0;
     }
 }

@@ -123,6 +123,19 @@ final class ExpressionValueResolver
      */
     public function isNullExpression(Expr $expr): bool
     {
-        return $expr instanceof ConstFetch && strtolower($expr->name->toString()) === 'null';
+        return $this->isConstantNamed($expr, 'null');
+    }
+
+    /**
+     * Returns whether the expression is the `false` constant itself, not just an expression of the type `false`.
+     */
+    public function isFalseExpression(Expr $expr): bool
+    {
+        return $this->isConstantNamed($expr, 'false');
+    }
+
+    private function isConstantNamed(Expr $expr, string $name): bool
+    {
+        return $expr instanceof ConstFetch && strtolower($expr->name->toString()) === $name;
     }
 }
