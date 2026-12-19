@@ -20,6 +20,14 @@ final class ControllerActionAnalyzer
     }
 
     /**
+     * Checks whether the name is that of an inline action method, like `actionIndex`.
+     */
+    public function isActionMethodName(string $methodName): bool
+    {
+        return $methodName !== 'actions' && strpos($methodName, 'action') === 0;
+    }
+
+    /**
      * @return bool|null `null` when the `actions()` map can't be resolved statically, so the answer is unknown
      */
     public function hasAction(ClassReflection $controller, string $actionId): ?bool

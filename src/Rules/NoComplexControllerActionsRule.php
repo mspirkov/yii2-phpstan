@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
 use MSpirkov\Yii2\PHPStan\Analyzers\ActionComplexityAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\ControllerActionAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -25,12 +26,16 @@ final class NoComplexControllerActionsRule implements Rule
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
+    private ControllerActionAnalyzer $controllerActionAnalyzer;
+
     public function __construct(
         ActionComplexityAnalyzer $actionComplexityAnalyzer,
-        ExpressionTypeAnalyzer $expressionTypeAnalyzer
+        ExpressionTypeAnalyzer $expressionTypeAnalyzer,
+        ControllerActionAnalyzer $controllerActionAnalyzer
     ) {
         $this->actionComplexityAnalyzer = $actionComplexityAnalyzer;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
+        $this->controllerActionAnalyzer = $controllerActionAnalyzer;
     }
 
     public function getNodeType(): string
@@ -47,7 +52,7 @@ final class NoComplexControllerActionsRule implements Rule
             return [];
         }
 
-        if (!$this->isActionMethod($node)) {
+        if (!$this->controllerActionAnalyzer->isActionMethodName($node->name->name)) {
             return [];
         }
 
@@ -68,12 +73,5 @@ final class NoComplexControllerActionsRule implements Rule
         }
 
         return $errors;
-    }
-
-    private function isActionMethod(ClassMethod $classMethod): bool
-    {
-        $methodName = $classMethod->name->name;
-
-        return $methodName !== 'actions' && strpos($methodName, 'action') === 0;
     }
 }

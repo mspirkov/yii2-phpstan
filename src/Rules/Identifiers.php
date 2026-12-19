@@ -25,6 +25,7 @@ final class Identifiers
     public const MODEL_SCENARIOS_VALIDATION = self::PREFIX . 'modelScenariosValidation';
     public const NESTED_VIEW_EXISTENCE_VALIDATION = self::PREFIX . 'nestedViewExistenceValidation';
     public const QUERY_CONDITION_VALIDATION = self::PREFIX . 'queryConditionValidation';
+    public const REDIRECT_USAGE_VALIDATION = self::PREFIX . 'redirectUsageValidation';
     public const UPLOADED_FILE_INSTANCE_VALIDATION = self::PREFIX . 'uploadedFileInstanceValidation';
     public const VIEW_RENDER_EXISTENCE_VALIDATION = self::PREFIX . 'viewRenderExistenceValidation';
     public const WIDGET_PROPERTIES_VALIDATION = self::PREFIX . 'widgetPropertiesValidation';
@@ -64,6 +65,7 @@ final class Identifiers
         self::MODEL_SCENARIOS_VALIDATION,
         self::NESTED_VIEW_EXISTENCE_VALIDATION,
         self::QUERY_CONDITION_VALIDATION,
+        self::REDIRECT_USAGE_VALIDATION,
         self::UPLOADED_FILE_INSTANCE_VALIDATION,
         self::VIEW_RENDER_EXISTENCE_VALIDATION,
         self::WIDGET_PROPERTIES_VALIDATION,

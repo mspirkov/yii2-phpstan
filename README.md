@@ -417,7 +417,7 @@ YII_ENV_DEV; // bool instead of false, so `if (YII_ENV_DEV)` isn't always false
 
 ### Validation rules
 
-Check the config arrays and names (attributes, relations, actions, views, asset files) that Yii2 only resolves at runtime.
+Check the config arrays and names (attributes, relations, actions, views, asset files) that Yii2 only resolves at runtime, and the redirects of web controllers.
 
 | Rule                                                                             | Catches                                                                                                                                |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -440,6 +440,7 @@ Check the config arrays and names (attributes, relations, actions, views, asset 
 | [`modelScenariosValidation`](#model-scenarios-validation)                        | Empty names, non-array attribute lists and unknown attributes in `scenarios()`                                                         |
 | [`nestedViewExistenceValidation`](#nested-view-existence-validation)             | Missing views in `$this->render()` in views                                                                                            |
 | [`queryConditionValidation`](#query-condition-validation)                        | Wrong operand counts in `where()` / `andWhere()` / `orWhere()` operator conditions                                                     |
+| [`redirectUsageValidation`](#redirect-usage-validation)                          | Code that still runs after `redirect()` / `goHome()` / `goBack()` / `refresh()` in actions and `beforeAction()`                        |
 | [`uploadedFileInstanceValidation`](#uploadedfile-instance-validation)            | Unknown attributes in `UploadedFile::getInstance()` / `getInstances()`                                                                 |
 | [`viewRenderExistenceValidation`](#viewrender-existence-validation)              | Missing views in `View::render()` outside views                                                                                        |
 | [`widgetPropertiesValidation`](#widget-properties-validation)                    | Unknown and mistyped options in `Widget::begin()` / `Widget::widget()`                                                                 |
@@ -1047,6 +1048,58 @@ $query->where(['and']);                                             // ✗ empty
 $query->where(['in', 'status', [1, 2]]);                            // ✓
 $query->andWhere(['between', 'age', 18, 65]);                       // ✓
 $query->orWhere(['and', ['status' => 1], ['in', 'type', [1, 2]]]);  // ✓
+```
+
+#### Redirect usage validation
+
+Checks actions (action methods of controllers and `run()` of action classes) and the methods that run before them (`beforeAction()` of controllers, modules and action filters, `beforeRun()` of action classes) for a `redirect()`, `goHome()`, `goBack()` or `refresh()` call of a web controller, or a `redirect()` or `refresh()` call of the response, whose result is dropped while the code goes on. These methods only set up the response, so the action keeps running after them, and it runs unless `beforeAction()` or `beforeRun()` returns `false`.
+
+```php
+final class PostController extends Controller
+{
+    public function actionView(int $id)
+    {
+        $post = $this->posts->get($id);
+        if ($post->isArchived()) {
+            $this->redirect(['archive', 'id' => $id]); // ✗ the action goes on to render the view
+        }
+
+        if (!$post->isPublished()) {
+            return $this->redirect(['preview', 'id' => $id]); // ✓
+        }
+
+        return $this->render('view', ['post' => $post]);
+    }
+}
+```
+
+The call can go through any web controller, e.g. `$this->controller` with `@extends Action<Controller>` or `Yii::$app->controller`:
+
+```php
+/**
+ * @extends Action<Controller>
+ */
+final class PublishAction extends Action
+{
+    public function beforeRun()
+    {
+        if (!$this->isAllowed()) {
+            $this->controller->redirect(['site/login']); // ✓ followed by `return false;`
+
+            return false;
+        }
+
+        return parent::beforeRun();
+    }
+
+    public function run(int $id)
+    {
+        $this->posts->publish($id);
+        $this->controller->refresh(); // ✗ the action goes on to return "Published"
+
+        return 'Published';
+    }
+}
 ```
 
 #### `UploadedFile` instance validation
