@@ -1,0 +1,13 @@
+parameters:
+	mspirkovYii2:
+		yiiAppTypes:
+			-
+				paths:
+					- tests/Extensions/Data/YiiApp/patterns
+				type: yii\console\Application|yii\web\Application
+				nullable: false
+			-
+				paths:
+					- tests/Extensions/Data/YiiApp/patterns/modules/*/controllers
+				type: yii\web\Application
+				nullable: false

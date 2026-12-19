@@ -37,6 +37,16 @@ final class ApplicationConfigProviderTest extends TestCase
         $this->createProvider([['paths' => ['missing/path'], 'files' => []]]);
     }
 
+    public function testPatternMatchingNothing(): void
+    {
+        $path = __DIR__ . '/Data/ApplicationConfigProvider/patterns/modules/*/missing';
+
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage(sprintf('Path "%s" of the "mspirkovYii2.applicationConfigs" parameter does not exist.', $path));
+
+        $this->createProvider([['paths' => [$path], 'files' => []]]);
+    }
+
     public function testMissingConfigFile(): void
     {
         $this->expectException(InvalidConfigException::class);
@@ -103,6 +113,42 @@ final class ApplicationConfigProviderTest extends TestCase
         self::assertSame([['id' => 'backend']], $provider->findConfigs($directory . '/frontend-legacy/config.php'));
         self::assertSame([], $provider->findConfigs($directory . '/frontend-legacy/code.php'));
         self::assertSame([['id' => 'frontend']], $provider->findConfigs($directory . '/frontend/missing/code.php'));
+    }
+
+    public function testFindConfigsWithPatterns(): void
+    {
+        $directory = __DIR__ . '/Data/ApplicationConfigProvider/patterns';
+        $provider = $this->createProvider([
+            [
+                'paths' => [$directory],
+                'files' => [$directory . '/config/common.php'],
+            ],
+            [
+                'paths' => [$directory . '/modules/*/controllers'],
+                'files' => [$directory . '/config/web.php'],
+            ],
+            [
+                'paths' => [$directory . '/modules/*/commands'],
+                'files' => [$directory . '/config/console.php'],
+            ],
+        ]);
+
+        self::assertSame([['id' => 'web']], $provider->findConfigs($directory . '/modules/admin/controllers/code.php'));
+        self::assertSame([['id' => 'web']], $provider->findConfigs($directory . '/modules/user/controllers/code.php'));
+        self::assertSame([['id' => 'console']], $provider->findConfigs($directory . '/modules/admin/commands/code.php'));
+        self::assertSame([['id' => 'common']], $provider->findConfigs($directory . '/modules/user/models/code.php'));
+        self::assertSame([['id' => 'common']], $provider->findConfigs($directory . '/modules/user/modules/profile/controllers/code.php'));
+    }
+
+    public function testPatternSkippingBrokenSymlinks(): void
+    {
+        file_put_contents($this->directory . '/main.php', "<?php\n\nreturn ['id' => 'main'];\n");
+        symlink($this->directory . '/missing.php', $this->directory . '/broken.php');
+
+        $provider = $this->createProvider([['paths' => [$this->directory . '/*.php'], 'files' => [$this->directory . '/main.php']]]);
+
+        self::assertSame([['id' => 'main']], $provider->findConfigs($this->directory . '/main.php'));
+        self::assertSame([], $provider->findConfigs($this->directory . '/broken.php'));
     }
 
     public function testHashTracksIncludedFiles(): void
