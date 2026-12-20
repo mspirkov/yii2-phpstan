@@ -65,6 +65,11 @@ return (new Config())
         'multiline_comment_opening_closing' => true,
         'multiline_whitespace_before_semicolons' => true,
         'native_function_casing' => true,
+        'native_function_invocation' => [
+            'include' => [],
+            'scope' => 'all',
+            'strict' => true,
+        ],
         'native_type_declaration_casing' => true,
         'no_alternative_syntax' => true,
         'no_alias_language_construct_call' => true,
