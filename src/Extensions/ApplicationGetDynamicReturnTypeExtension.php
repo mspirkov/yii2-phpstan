@@ -17,6 +17,8 @@ use yii\base\Application;
 /**
  * Resolves `get()` of an application to the class that the application configs of the file set for the component,
  * nullable when `$throwException` is given and may not be `true`.
+ *
+ * @internal
  */
 final class ApplicationGetDynamicReturnTypeExtension implements DynamicMethodReturnTypeExtension
 {

@@ -16,6 +16,8 @@ use PHPStan\Rules\IdentifierRuleError;
 
 /**
  * Finds the array literals that a config method like `rules()` returns in its declaration, for a rule to check them.
+ *
+ * @internal
  */
 final class ComponentConfigMethodAnalyzer
 {

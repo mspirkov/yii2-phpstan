@@ -16,6 +16,8 @@ use yii\base\Application;
  * Declares the components set in the application configs as properties of an application, typed with their classes
  * across all the configs. `ApplicationPropertyExpressionTypeResolverExtension` narrows such a property to the configs
  * of the file.
+ *
+ * @internal
  */
 final class ApplicationComponentPropertiesClassReflectionExtension implements PropertiesClassReflectionExtension
 {

@@ -7,6 +7,9 @@ namespace MSpirkov\Yii2\PHPStan\Rules;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\RuleErrorBuilder;
 
+/**
+ * @internal
+ */
 final class ErrorBuilder
 {
     /**

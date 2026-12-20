@@ -18,6 +18,8 @@ use yii\base\Action;
  * than the `actionComplexity` limits allow.
  *
  * @implements Rule<ClassMethod>
+ *
+ * @internal
  */
 final class NoComplexActionClassesRule implements Rule
 {

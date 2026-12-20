@@ -17,6 +17,8 @@ use yii\base\Action;
  * classes.
  *
  * @implements Rule<Node>
+ *
+ * @internal
  */
 final class NoDbQueriesInActionsRule implements Rule
 {

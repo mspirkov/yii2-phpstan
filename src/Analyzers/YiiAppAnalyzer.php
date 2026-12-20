@@ -12,6 +12,8 @@ use yii\base\Application;
 
 /**
  * Detects the application object, like `Yii::$app`, in expressions.
+ *
+ * @internal
  */
 final class YiiAppAnalyzer
 {

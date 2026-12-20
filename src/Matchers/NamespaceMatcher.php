@@ -6,6 +6,8 @@ namespace MSpirkov\Yii2\PHPStan\Matchers;
 
 /**
  * Matches namespaces against configured ones, like the namespaces of the `viewPaths` parameter.
+ *
+ * @internal
  */
 final class NamespaceMatcher
 {

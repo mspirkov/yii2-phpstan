@@ -17,6 +17,8 @@ use yii\base\Application;
 /**
  * Resolves `getModule()` of an application to the class that the application configs of the file set for the module,
  * also for the ID path of a nested module, nullable when `$load` is given and may be falsy.
+ *
+ * @internal
  */
 final class ApplicationGetModuleDynamicReturnTypeExtension implements DynamicMethodReturnTypeExtension
 {

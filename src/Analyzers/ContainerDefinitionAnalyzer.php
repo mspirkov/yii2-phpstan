@@ -15,6 +15,8 @@ use yii\di\Instance;
 /**
  * Resolves the types of the objects that the DI container creates, from the `container` definitions and singletons
  * of the application configs.
+ *
+ * @internal
  */
 final class ContainerDefinitionAnalyzer
 {

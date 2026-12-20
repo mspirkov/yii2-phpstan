@@ -20,6 +20,8 @@ use PHPStan\Rules\Rule;
  * those nested in `and`, `or` and `not`. Operators it doesn't know, like custom ones, are left alone.
  *
  * @implements Rule<MethodCall>
+ *
+ * @internal
  */
 final class QueryConditionValidationRule implements Rule
 {

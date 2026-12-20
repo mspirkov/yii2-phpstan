@@ -12,6 +12,9 @@ use PhpParser\NodeVisitorAbstract;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\Return_;
 
+/**
+ * @internal
+ */
 final class MethodReturnExpressionVisitor extends NodeVisitorAbstract
 {
     /** @var list<Expr> */

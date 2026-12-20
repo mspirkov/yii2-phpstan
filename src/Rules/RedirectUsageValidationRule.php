@@ -36,6 +36,8 @@ use yii\web\Response;
  * them (`beforeAction()` of a controller, a module or an action filter and `beforeRun()` of an action class).
  *
  * @implements Rule<Expression>
+ *
+ * @internal
  */
 final class RedirectUsageValidationRule implements Rule
 {

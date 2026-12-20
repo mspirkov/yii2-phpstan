@@ -15,6 +15,8 @@ use yii\helpers\BaseHtml;
 
 /**
  * Checks how the attributes of models resolve: against their declared properties and as their `ArrayAccess` elements.
+ *
+ * @internal
  */
 final class ModelAnalyzer
 {

@@ -11,6 +11,8 @@ use yii\db\QueryInterface;
 
 /**
  * Detects expressions that can hold a DB query, an instance of `yii\db\QueryInterface`.
+ *
+ * @internal
  */
 final class QueryAnalyzer
 {

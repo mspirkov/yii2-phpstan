@@ -23,6 +23,8 @@ use yii\db\BaseActiveRecord;
  * `updateAll()` and `updateAllCounters()`.
  *
  * @implements Rule<StaticCall>
+ *
+ * @internal
  */
 final class ActiveRecordConditionValidationRule implements Rule
 {

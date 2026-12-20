@@ -21,6 +21,8 @@ use PhpParser\Node\Stmt\While_;
 /**
  * Finds the statement that runs after each statement of a function body. The end of a block leads to the code after
  * its statement, the end of a loop body back to the loop, and `break` and `continue` to where they jump.
+ *
+ * @internal
  */
 final class NextStatementFinder
 {

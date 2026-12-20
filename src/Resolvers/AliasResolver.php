@@ -8,6 +8,8 @@ use MSpirkov\Yii2\PHPStan\Matchers\PathMatcher;
 
 /**
  * Resolves `@alias/...` paths with the `aliases` parameter, taking the value of an alias set as a list for the file.
+ *
+ * @internal
  */
 final class AliasResolver
 {

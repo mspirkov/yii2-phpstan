@@ -16,6 +16,8 @@ use yii\base\Controller;
  * Reports database access, like ActiveRecord queries and saves, `Yii::$app->db` or building a `Query`, in controllers.
  *
  * @implements Rule<Node>
+ *
+ * @internal
  */
 final class NoDbQueriesInControllersRule implements Rule
 {

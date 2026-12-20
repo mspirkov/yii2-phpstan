@@ -33,6 +33,8 @@ use ReflectionNamedType;
 /**
  * Resolves types from the values of the application configs, which are loaded by running them: classes, the objects
  * that closures and methods create, and the values of `params`.
+ *
+ * @internal
  */
 final class ConfigValueTypeResolver
 {

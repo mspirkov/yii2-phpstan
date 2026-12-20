@@ -20,6 +20,8 @@ use PHPStan\Type\TypeCombinator;
 /**
  * Checks whether expressions, types and classes are of a class, and resolves the class of an object definition like
  * the ones `Yii::createObject()` takes.
+ *
+ * @internal
  */
 final class ExpressionTypeAnalyzer
 {

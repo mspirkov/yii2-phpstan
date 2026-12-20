@@ -25,6 +25,8 @@ use yii\db\BaseActiveRecord;
  * values on the current one.
  *
  * @implements Rule<MethodCall>
+ *
+ * @internal
  */
 final class ActiveRecordRelationValidationRule implements Rule
 {

@@ -24,6 +24,8 @@ use yii\base\Component;
  * behavior options.
  *
  * @implements Rule<ClassMethod>
+ *
+ * @internal
  */
 final class ComponentBehaviorsValidationRule implements Rule
 {

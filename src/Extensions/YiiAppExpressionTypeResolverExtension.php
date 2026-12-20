@@ -22,6 +22,8 @@ use yii\BaseYii;
 
 /**
  * Resolves `Yii::$app` to the type that `yiiAppTypes` sets for the code of the file.
+ *
+ * @internal
  */
 final class YiiAppExpressionTypeResolverExtension implements ExpressionTypeResolverExtension
 {

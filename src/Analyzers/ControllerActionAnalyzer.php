@@ -9,6 +9,8 @@ use PHPStan\Reflection\ClassReflection;
 
 /**
  * Finds the actions of a controller: its `action<Name>()` methods and the entries of its `actions()`.
+ *
+ * @internal
  */
 final class ControllerActionAnalyzer
 {

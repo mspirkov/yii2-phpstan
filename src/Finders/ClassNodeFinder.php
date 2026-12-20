@@ -14,6 +14,8 @@ use PHPStan\Reflection\ClassReflection;
 
 /**
  * Finds the declarations of the methods and properties of a class in the file that declares the class.
+ *
+ * @internal
  */
 final class ClassNodeFinder
 {

@@ -25,6 +25,8 @@ use yii\base\Controller;
  * mistyped action options.
  *
  * @implements Rule<ClassMethod>
+ *
+ * @internal
  */
 final class ControllerActionsValidationRule implements Rule
 {

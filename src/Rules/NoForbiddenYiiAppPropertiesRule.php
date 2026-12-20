@@ -17,6 +17,8 @@ use PHPStan\Rules\Rule;
  * `allowedProperties`.
  *
  * @implements Rule<Node>
+ *
+ * @internal
  */
 final class NoForbiddenYiiAppPropertiesRule implements Rule
 {

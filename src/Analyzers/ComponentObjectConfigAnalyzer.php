@@ -11,6 +11,8 @@ use PHPStan\Rules\IdentifierRuleError;
 
 /**
  * Checks the config of a component as `BaseObjectConfigAnalyzer` does, without its `on <event>` and `as <name>` keys.
+ *
+ * @internal
  */
 final class ComponentObjectConfigAnalyzer
 {

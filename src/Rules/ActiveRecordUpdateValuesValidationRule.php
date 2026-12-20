@@ -22,6 +22,8 @@ use yii\db\BaseActiveRecord;
  * Reports unknown attributes and mistyped values in the values of `updateAll()` and `updateAllCounters()`.
  *
  * @implements Rule<StaticCall>
+ *
+ * @internal
  */
 final class ActiveRecordUpdateValuesValidationRule implements Rule
 {

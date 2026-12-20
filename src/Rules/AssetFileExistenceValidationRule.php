@@ -24,6 +24,8 @@ use yii\web\AssetBundle;
  * from, and an alias of that directory that can't be resolved.
  *
  * @implements Rule<InClassNode>
+ *
+ * @internal
  */
 final class AssetFileExistenceValidationRule implements Rule
 {

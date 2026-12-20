@@ -17,6 +17,8 @@ use PHPStan\Type\TypeCombinator;
 /**
  * Resolves a component or `params` read as a property of an application to the type that the application configs of
  * the file give it.
+ *
+ * @internal
  */
 final class ApplicationPropertyExpressionTypeResolverExtension implements ExpressionTypeResolverExtension
 {

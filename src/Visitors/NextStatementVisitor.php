@@ -13,6 +13,8 @@ use PhpParser\Node\Stmt\ClassMethod;
  * Stores in each statement of a method body the statement that runs after it, or `null` when the method returns after
  * it, so that a rule on a statement can follow the control flow with the scope of that statement. Runs as a visitor of
  * the parser of the analysed files.
+ *
+ * @internal
  */
 final class NextStatementVisitor extends NodeVisitorAbstract
 {
