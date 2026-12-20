@@ -72,7 +72,8 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "MSpirkov\\Yii2\\PHPStan\\Tests\\": "tests/"
+            "MSpirkov\\Yii2\\PHPStan\\Tests\\": "tests/",
+            "MSpirkov\\Yii2\\PHPStan\\Tools\\Rector\\": "tools/rector/src/"
         }
     },
     "config": {

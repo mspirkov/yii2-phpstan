@@ -13,6 +13,7 @@ parameters:
     paths:
         - src
         - tests
+        - tools
 
     excludePaths:
         analyse:
@@ -50,6 +51,18 @@ parameters:
             identifier: shipmonk.missingNativeReturnTypehint
             reportUnmatched: false # fails only for PHP > 7.4
             path: src/Rules/ModelRulesValidationRule.php
+
+        -
+            # The Rector problem that couldn’t be fixed: https://github.com/rectorphp/rector-src/pull/8330
+            message: '~^Method getNodeTypes always return list, but is marked as array<class-string<PhpParser\\Node>>$~'
+            identifier: shipmonk.returnListNotUsed
+            path: tools/rector/src/*.php
+
+        -
+            # The Rector problem that couldn’t be fixed: https://github.com/rectorphp/rector-src/pull/8330
+            message: '~^Parameter #1 \$node \(PhpParser\\Node\\(?:Expr|Stmt)\\\w+\) of method MSpirkov\\Yii2\\PHPStan\\Tools\\Rector\\\w+::refactor\(\) should be contravariant with parameter \$node \(PhpParser\\Node\) of method Rector\\Contract\\Rector\\RectorInterface::refactor\(\)$~'
+            identifier: method.childParameterType
+            path: tools/rector/src/*.php
 
         # Stub validation has no API outside a full analysis
         -
