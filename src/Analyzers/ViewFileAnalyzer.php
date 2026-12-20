@@ -16,6 +16,8 @@ use yii\helpers\Inflector;
 
 /**
  * Resolves view names to view files the way `View::findViewFile()` does, to find the views that don't exist.
+ *
+ * @internal
  */
 final class ViewFileAnalyzer
 {

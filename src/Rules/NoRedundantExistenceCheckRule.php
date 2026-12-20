@@ -26,6 +26,8 @@ use PHPStan\Rules\Rule;
  * same answer.
  *
  * @implements Rule<BinaryOp>
+ *
+ * @internal
  */
 final class NoRedundantExistenceCheckRule implements Rule
 {

@@ -25,6 +25,8 @@ use yii\base\Model;
  * `Model::scenarios()`.
  *
  * @implements Rule<ClassMethod>
+ *
+ * @internal
  */
 final class ModelScenariosValidationRule implements Rule
 {

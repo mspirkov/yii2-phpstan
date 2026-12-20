@@ -15,6 +15,8 @@ use PHPStan\Rules\Rule;
  * message.
  *
  * @implements Rule<Variable>
+ *
+ * @internal
  */
 final class NoDirectSuperglobalsRule implements Rule
 {

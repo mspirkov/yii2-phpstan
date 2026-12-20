@@ -16,6 +16,8 @@ use yii\db\BaseActiveRecord;
 
 /**
  * Resolves the model an `ActiveQuery` is for and the relations a model declares through its `get<Relation>()` getters.
+ *
+ * @internal
  */
 final class ActiveRecordRelationAnalyzer
 {

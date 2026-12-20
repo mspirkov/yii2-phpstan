@@ -8,6 +8,8 @@ namespace MSpirkov\Yii2\PHPStan\Matchers;
  * Matches classes and their attributes against the `skippedClasses` option of a rule.
  *
  * @phpstan-type SkippedClasses list<array{class: string, attributes?: list<string>}>
+ *
+ * @internal
  */
 final class SkippedClassesMatcher
 {

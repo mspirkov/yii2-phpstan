@@ -18,6 +18,8 @@ use yii\base\View;
  * Reports a view that doesn't exist, or whose alias can't be resolved, in `View::render()` calls in view files.
  *
  * @implements Rule<MethodCall>
+ *
+ * @internal
  */
 final class NestedViewExistenceValidationRule implements Rule
 {

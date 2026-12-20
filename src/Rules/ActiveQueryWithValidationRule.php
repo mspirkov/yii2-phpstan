@@ -23,6 +23,8 @@ use PHPStan\Rules\Rule;
  * sub-relations of a dotted path.
  *
  * @implements Rule<MethodCall>
+ *
+ * @internal
  */
 final class ActiveQueryWithValidationRule implements Rule
 {

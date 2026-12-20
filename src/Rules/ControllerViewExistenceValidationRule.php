@@ -19,6 +19,8 @@ use yii\base\Controller;
  * can't be resolved.
  *
  * @implements Rule<MethodCall>
+ *
+ * @internal
  */
 final class ControllerViewExistenceValidationRule implements Rule
 {

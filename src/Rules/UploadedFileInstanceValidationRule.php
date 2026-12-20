@@ -22,6 +22,8 @@ use yii\web\UploadedFile;
  * Reports attributes in `UploadedFile::getInstance()` and `getInstances()` that the model doesn't have.
  *
  * @implements Rule<StaticCall>
+ *
+ * @internal
  */
 final class UploadedFileInstanceValidationRule implements Rule
 {

@@ -21,6 +21,8 @@ use yii\db\ExpressionInterface;
 /**
  * Checks an array of attribute values passed to an ActiveRecord class, e.g. a condition of `findAll()` or the
  * attributes of `updateAll()`: that its keys are attributes of the class and its values fit their types.
+ *
+ * @internal
  */
 final class ActiveRecordAttributeArrayAnalyzer
 {

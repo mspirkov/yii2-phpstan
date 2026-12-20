@@ -12,6 +12,8 @@ use yii\helpers\ArrayHelper;
 /**
  * Loads the application configs of the `applicationConfigs` parameter and finds those that apply to a file. The files
  * they're made of, with the files those include, go into the hash of the result cache.
+ *
+ * @internal
  */
 final class ApplicationConfigProvider implements ResultCacheMetaExtension
 {

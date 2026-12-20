@@ -24,6 +24,8 @@ use yii\base\BaseObject;
  * Reports unknown and mistyped options in the config array passed to `new` on a `BaseObject` subclass.
  *
  * @implements Rule<New_>
+ *
+ * @internal
  */
 final class BaseObjectInstantiationValidationRule implements Rule
 {

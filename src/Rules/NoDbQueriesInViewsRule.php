@@ -15,6 +15,8 @@ use PHPStan\Rules\Rule;
  * Reports database access, like ActiveRecord queries and saves, `Yii::$app->db` or building a `Query`, in view files.
  *
  * @implements Rule<Node>
+ *
+ * @internal
  */
 final class NoDbQueriesInViewsRule implements Rule
 {

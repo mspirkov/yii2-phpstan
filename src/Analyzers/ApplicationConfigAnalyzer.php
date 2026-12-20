@@ -26,6 +26,8 @@ use yii\web\User;
  * Resolves the types of the components, modules and `params` of the application from the `applicationConfigs` that
  * apply to the code in a file, with the `params` keys that `applicationParams` adds. Such a type is `null` when no
  * config applies or one of them can't resolve it.
+ *
+ * @internal
  */
 final class ApplicationConfigAnalyzer
 {

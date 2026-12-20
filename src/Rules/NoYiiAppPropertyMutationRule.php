@@ -27,6 +27,8 @@ use PHPStan\Rules\Rule;
  * `setComponents()` on it.
  *
  * @implements Rule<Node>
+ *
+ * @internal
  */
 final class NoYiiAppPropertyMutationRule implements Rule
 {

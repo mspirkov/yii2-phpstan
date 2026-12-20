@@ -14,6 +14,8 @@ use PHPStan\Type\Type;
 
 /**
  * `Component::__clone()` drops the behaviors, so a clone has only those `behaviors()` declares, attached anew.
+ *
+ * @internal
  */
 final class ComponentCloneExpressionTypeResolverExtension implements ExpressionTypeResolverExtension
 {

@@ -26,6 +26,8 @@ use yii\BaseYii;
  * unknown or mistyped options of the class.
  *
  * @implements Rule<StaticCall>
+ *
+ * @internal
  */
 final class YiiCreateObjectValidationRule implements Rule
 {

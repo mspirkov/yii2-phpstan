@@ -15,6 +15,8 @@ use yii\base\Behavior;
 
 /**
  * Resolves the behaviors that `behaviors()` of a component declares, and gives behavior types their owner.
+ *
+ * @internal
  */
 final class ComponentBehaviorAnalyzer
 {

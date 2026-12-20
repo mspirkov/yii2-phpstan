@@ -33,6 +33,8 @@ use yii\validators\Validator;
  * required options and wrong option values, like a mistyped one or a regex that doesn't compile.
  *
  * @implements Rule<ClassMethod>
+ *
+ * @internal
  */
 final class ModelRulesValidationRule implements Rule
 {

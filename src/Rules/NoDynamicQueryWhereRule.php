@@ -22,6 +22,8 @@ use PHPStan\Rules\Rule;
  * interpolation or concatenation.
  *
  * @implements Rule<MethodCall>
+ *
+ * @internal
  */
 final class NoDynamicQueryWhereRule implements Rule
 {

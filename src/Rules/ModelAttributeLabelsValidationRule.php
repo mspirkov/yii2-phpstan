@@ -23,6 +23,8 @@ use yii\base\Model;
  * @implements Rule<ClassMethod>
  *
  * @phpstan-import-type SkippedClasses from SkippedClassesMatcher
+ *
+ * @internal
  */
 final class ModelAttributeLabelsValidationRule implements Rule
 {

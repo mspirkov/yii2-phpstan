@@ -22,6 +22,8 @@ use yii\helpers\BaseHtml;
  * Reports attributes in the `active*()` methods of `Html` that the model doesn't have.
  *
  * @implements Rule<StaticCall>
+ *
+ * @internal
  */
 final class HtmlActiveAttributeValidationRule implements Rule
 {

@@ -19,6 +19,8 @@ use yii\base\Controller;
  * the `actionComplexity` limits allow.
  *
  * @implements Rule<ClassMethod>
+ *
+ * @internal
  */
 final class NoComplexControllerActionsRule implements Rule
 {

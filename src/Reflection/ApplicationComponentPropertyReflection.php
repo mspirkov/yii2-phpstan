@@ -11,6 +11,8 @@ use PHPStan\Type\Type;
 
 /**
  * A component set in the application configs, read as a property of an application.
+ *
+ * @internal
  */
 final class ApplicationComponentPropertyReflection implements PropertyReflection
 {

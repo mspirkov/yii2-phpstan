@@ -18,6 +18,8 @@ use yii\base\Widget;
  * Reports a view that doesn't exist, or whose alias can't be resolved, in `render()` calls of a widget.
  *
  * @implements Rule<MethodCall>
+ *
+ * @internal
  */
 final class WidgetViewExistenceValidationRule implements Rule
 {

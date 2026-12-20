@@ -27,6 +27,8 @@ use yii\base\Component;
 /**
  * Tracks the behaviors that `attachBehavior()`, `attachBehaviors()`, `detachBehavior()` and `detachBehaviors()` attach
  * to a component and detach from it, as a `ComponentWithBehaviorsType` in the type of the component.
+ *
+ * @internal
  */
 final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecifyingExtension, TypeSpecifierAwareExtension
 {

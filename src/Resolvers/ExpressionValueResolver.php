@@ -19,6 +19,8 @@ use PHPStan\Type\Constant\ConstantStringType;
 /**
  * Resolves expressions to the constant values they have, in a scope or as initializer expressions like property
  * defaults.
+ *
+ * @internal
  */
 final class ExpressionValueResolver
 {

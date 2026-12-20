@@ -20,6 +20,8 @@ use PhpParser\Node\Stmt\While_;
 /**
  * Counts the branching and looping statements of a method, e.g. a controller action or `Action::run()`, against the
  * limits of the `actionComplexity` parameter.
+ *
+ * @internal
  */
 final class ActionComplexityAnalyzer
 {

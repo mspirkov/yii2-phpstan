@@ -23,6 +23,8 @@ use yii\base\Widget;
  * `Widget::widget()`.
  *
  * @implements Rule<StaticCall>
+ *
+ * @internal
  */
 final class WidgetPropertiesValidationRule implements Rule
 {

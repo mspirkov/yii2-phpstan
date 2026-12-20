@@ -41,6 +41,8 @@ use yii\helpers\BaseArrayHelper;
 /**
  * Follows the lookup order of `BaseArrayHelper::getValue()`. A key that isn't a constant is resolved only when it's an
  * integer, since a string may be a dotted path.
+ *
+ * @internal
  */
 final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStaticMethodReturnTypeExtension
 {

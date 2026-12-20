@@ -9,6 +9,9 @@ use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\NodeTraverser;
 
+/**
+ * @internal
+ */
 final class MethodReturnExpressionFinder
 {
     /**

@@ -29,6 +29,8 @@ use yii\filters\VerbFilter;
  * entry of `actions()`.
  *
  * @implements Rule<ClassMethod>
+ *
+ * @internal
  */
 final class ControllerBehaviorActionsValidationRule implements Rule
 {

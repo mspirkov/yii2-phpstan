@@ -21,6 +21,8 @@ use yii\widgets\ActiveForm;
  * Reports an attribute in `ActiveForm::field()` that the model can't both read and write.
  *
  * @implements Rule<MethodCall>
+ *
+ * @internal
  */
 final class ActiveFormFieldValidationRule implements Rule
 {

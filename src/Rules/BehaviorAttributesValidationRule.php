@@ -32,6 +32,8 @@ use yii\behaviors\TimestampBehavior;
  * model declares in `behaviors()`.
  *
  * @implements Rule<ClassMethod>
+ *
+ * @internal
  */
 final class BehaviorAttributesValidationRule implements Rule
 {

@@ -23,6 +23,8 @@ use PHPStan\Type\VerbosityLevel;
  * that its value fits the property's type. The `skippedClasses` of `baseObjectConfigValidation` aren't checked.
  *
  * @phpstan-import-type SkippedClasses from SkippedClassesMatcher
+ *
+ * @internal
  */
 final class BaseObjectConfigAnalyzer
 {

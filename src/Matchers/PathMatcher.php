@@ -8,6 +8,8 @@ use yii\base\InvalidConfigException;
 
 /**
  * Checks and matches the paths of path-scoped parameters like `applicationConfigs`, `yiiAppTypes` and `aliases`.
+ *
+ * @internal
  */
 final class PathMatcher
 {

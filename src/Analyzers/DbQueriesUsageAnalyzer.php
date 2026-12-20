@@ -30,6 +30,8 @@ use yii\redis\Connection as RedisConnection;
 /**
  * Detects DB access: the `Yii::$app` components of `yiiAppDbProperties`, queries, commands, connections and
  * transactions, and the ActiveRecord methods that use the DB.
+ *
+ * @internal
  */
 final class DbQueriesUsageAnalyzer
 {

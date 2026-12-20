@@ -20,6 +20,8 @@ use yii\base\Controller;
  * `beforeAction()` and `afterAction()`.
  *
  * @implements Rule<MethodCall>
+ *
+ * @internal
  */
 final class NoControllerActionCallsViaThisRule implements Rule
 {

@@ -13,6 +13,8 @@ use PHPStan\Type\Type;
 /**
  * Looks up the properties of objects, including those that `BaseObject::__get()` and `BaseObject::__set()` provide
  * through getters and setters.
+ *
+ * @internal
  */
 final class BaseObjectPropertyAnalyzer
 {

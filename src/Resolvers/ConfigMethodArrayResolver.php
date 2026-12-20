@@ -38,6 +38,8 @@ use yii\helpers\UnsetArrayValue;
  * typed as constant expressions, so a value that isn't one, e.g. a closure, is `mixed`.
  *
  * @phpstan-type ConfigArray array<array-key, Type>
+ *
+ * @internal
  */
 final class ConfigMethodArrayResolver
 {
