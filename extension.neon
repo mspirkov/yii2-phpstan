@@ -11,15 +11,13 @@ parameters:
 		enableValidationRules: %mspirkovYii2.enableAllRules%
 		yiiAppDbProperties:
 			- db
-		baseObjectConfigValidation:
-			skippedClasses: []
+		skippedConfigClasses: []
 		aliases: []
 		viewExtensions:
 			- php
 		viewPaths: []
 		applicationConfigs: []
-		applicationParams:
-			dynamicElements: []
+		dynamicApplicationParams: []
 		yiiAppTypes: []
 		actionComplexity:
 			ifCount: 3
@@ -120,12 +118,10 @@ parametersSchema:
 		enableAllRules: bool()
 		enableValidationRules: bool()
 		yiiAppDbProperties: arrayOf(string())
-		baseObjectConfigValidation: structure([
-			skippedClasses: listOf(structure([
-				class: string()
-				?attributes: listOf(string())
-			]))
-		])
+		skippedConfigClasses: listOf(structure([
+			class: string()
+			?attributes: listOf(string())
+		]))
 		aliases: arrayOf(anyOf(string(), listOf(structure([
 			paths: listOf(string())
 			value: string()
@@ -136,13 +132,11 @@ parametersSchema:
 			paths: listOf(string())
 			files: listOf(string())
 		]))
-		applicationParams: structure([
-			dynamicElements: listOf(structure([
-				key: string()
-				type: string()
-				?optional: bool()
-			]))
-		])
+		dynamicApplicationParams: listOf(structure([
+			key: string()
+			type: string()
+			?optional: bool()
+		]))
 		yiiAppTypes: listOf(structure([
 			paths: listOf(string())
 			?type: string()
@@ -512,7 +506,7 @@ services:
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectConfigAnalyzer
 		arguments:
-			skippedClasses: %mspirkovYii2.baseObjectConfigValidation.skippedClasses%
+			skippedClasses: %mspirkovYii2.skippedConfigClasses%
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer
 	-
@@ -524,7 +518,7 @@ services:
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ApplicationConfigAnalyzer
 		arguments:
-			dynamicParams: %mspirkovYii2.applicationParams.dynamicElements%
+			dynamicParams: %mspirkovYii2.dynamicApplicationParams%
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ContainerDefinitionAnalyzer
 	-

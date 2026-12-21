@@ -1,5 +1,37 @@
 # Upgrade guide
 
+## Upgrading from 0.24 to 1.0
+
+### Shared parameters are flat keys
+
+Two parameters that several rules or type extensions use moved directly under `mspirkovYii2`, without their groups:
+
+- `applicationParams.dynamicElements` is now `dynamicApplicationParams`;
+- `baseObjectConfigValidation.skippedClasses` is now `skippedConfigClasses`.
+
+Their entries are unchanged. Until you rename them, PHPStan stops with an error that names the old group, e.g. `Unexpected item 'parameters › mspirkovYii2 › applicationParams'`.
+
+```diff
+ parameters:
+     mspirkovYii2:
+-        applicationParams:
+-            dynamicElements:
+-                -
+-                    key: tenantId
+-                    type: int
+-        baseObjectConfigValidation:
+-            skippedClasses:
+-                -
+-                    class: app\sdk\ThirdPartySdkClient
++        dynamicApplicationParams:
++            -
++                key: tenantId
++                type: int
++        skippedConfigClasses:
++            -
++                class: app\sdk\ThirdPartySdkClient
+```
+
 ## Upgrading from 0.13 to 0.14
 
 The package is renamed from `mspirkov/yii2-phpstan-rules` to `mspirkov/yii2-phpstan`, since it now ships type extensions alongside the rules. The rules themselves work as before. What changes is the package name, the config file, and the `mspirkovYii2Rules` prefix of the parameters and error identifiers, which becomes `mspirkovYii2`.

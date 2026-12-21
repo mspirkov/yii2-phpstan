@@ -1,10 +1,9 @@
 parameters:
 	mspirkovYii2:
-		baseObjectConfigValidation:
-			skippedClasses:
-				-
-					class: MSpirkov\Yii2\PHPStan\Tests\Rules\Source\BaseObjectInstantiationValidation\ConfigProcessingObject
-					attributes:
-						- extraOption
-				-
-					class: MSpirkov\Yii2\PHPStan\Tests\Rules\Source\BaseObjectInstantiationValidation\ThirdPartyObject
+		skippedConfigClasses:
+			-
+				class: MSpirkov\Yii2\PHPStan\Tests\Rules\Source\BaseObjectInstantiationValidation\ConfigProcessingObject
+				attributes:
+					- extraOption
+			-
+				class: MSpirkov\Yii2\PHPStan\Tests\Rules\Source\BaseObjectInstantiationValidation\ThirdPartyObject

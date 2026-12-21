@@ -104,20 +104,19 @@ parameters:
 
 ### Application params
 
-`applicationParams.dynamicElements` adds the `params` keys that the code sets at runtime to those of every config. `type` is a PHPDoc type, and `optional: true` marks a key that may be missing:
+`dynamicApplicationParams` adds the `params` keys that the code sets at runtime to those of every config. `type` is a PHPDoc type, and `optional: true` marks a key that may be missing:
 
 ```neon
 parameters:
     mspirkovYii2:
-        applicationParams:
-            dynamicElements:
-                -
-                    key: tenantId
-                    type: int
-                -
-                    key: featureFlags
-                    type: 'array<string, bool>'
-                    optional: true
+        dynamicApplicationParams:
+            -
+                key: tenantId
+                type: int
+            -
+                key: featureFlags
+                type: 'array<string, bool>'
+                optional: true
 ```
 
 ### `Yii::$app` types
@@ -194,14 +193,13 @@ parameters:
     mspirkovYii2:
         # Classes skipped by the rules that check config arrays against a class, e.g. when its
         # constructor consumes some keys itself. Without `attributes`, the whole class is skipped
-        baseObjectConfigValidation:
-            skippedClasses:
-                -
-                    class: app\payment\PaymentGateway
-                    attributes:
-                        - retryPolicy
-                -
-                    class: app\sdk\ThirdPartySdkClient
+        skippedConfigClasses:
+            -
+                class: app\payment\PaymentGateway
+                attributes:
+                    - retryPolicy
+            -
+                class: app\sdk\ThirdPartySdkClient
 
         # Models whose attributeHints() keys aren't checked for existence, e.g. a base model with hints
         # for its subclasses' attributes. Without `attributes`, the whole class is skipped
@@ -332,7 +330,7 @@ Yii::$app->getModule('admin/content'); // ContentModule instead of Module|null
 
 ### `Yii::$app->params`
 
-Resolves to an array shape of `params`, with the values generalized to types and the keys set at runtime added from [`applicationParams`](#application-params).
+Resolves to an array shape of `params`, with the values generalized to types and the keys set at runtime added from [`dynamicApplicationParams`](#application-params).
 
 ```php
 'params' => [
