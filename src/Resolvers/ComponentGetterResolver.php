@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
+use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
@@ -95,14 +96,27 @@ final class ComponentGetterResolver
             return null;
         }
 
-        // `get()` returns `null` for a missing component unless `$throwException` is `true`
-        $throwExceptionArg = $call->args[1] ?? null;
-
         return [
             'id' => $id,
-            'nullable' => $throwExceptionArg instanceof Arg
-                && !$this->initializerExprTypeResolver->getType($throwExceptionArg->value, $context)->isTrue()->yes(),
+            'nullable' => $this->canReturnNull($call->args[1] ?? null, $context),
         ];
+    }
+
+    /**
+     * Whether `get()` returns `null` for a missing component, which it does unless `$throwException` is `true`.
+     */
+    private function canReturnNull(?Node $throwExceptionArg, InitializerExprContext $context): bool
+    {
+        if (!$throwExceptionArg instanceof Arg) {
+            return false;
+        }
+
+        $throwExceptionType = $this->initializerExprTypeResolver->getType(
+            $throwExceptionArg->value,
+            $context
+        );
+
+        return !$throwExceptionType->isTrue()->yes();
     }
 
     /**

@@ -8,6 +8,9 @@ use Closure;
 use yii\mail\MailerInterface;
 use yii\web\Application;
 
+/**
+ * @method PaymentGatewayInterface getMagicPayments()
+ */
 class ShopApplication extends Application
 {
     use PaymentsGetterTrait;
