@@ -250,6 +250,10 @@ parameters:
                 - timeZone
 ```
 
+## Backward compatibility
+
+The package follows [Semantic Versioning](https://semver.org). What its public API is, and what patch, minor and major releases may change, is described in [BC_PROMISE.md](BC_PROMISE.md). The errors PHPStan reports aren't part of that API: after an update, it may report errors it didn't report before, so review them as after a PHPStan update.
+
 ## Type extensions
 
 The type extensions resolve types that Yii only knows at runtime. Those that read the application config are set up in [Application configs](#application-configs), [Application params](#application-params) and [`Yii::$app` types](#yiiapp-types), and apply to any `yii\base\Application` expression, not only `Yii::$app`.
