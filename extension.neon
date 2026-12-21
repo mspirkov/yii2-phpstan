@@ -459,6 +459,14 @@ services:
 		tags:
 			- phpstan.broker.dynamicStaticMethodReturnTypeExtension
 	-
+		class: MSpirkov\Yii2\PHPStan\Extensions\ArrayHelperKeyExistsDynamicReturnTypeExtension
+		tags:
+			- phpstan.broker.dynamicStaticMethodReturnTypeExtension
+	-
+		class: MSpirkov\Yii2\PHPStan\Extensions\ArrayHelperKeyExistsTypeSpecifyingExtension
+		tags:
+			- phpstan.typeSpecifier.staticMethodTypeSpecifyingExtension
+	-
 		class: MSpirkov\Yii2\PHPStan\Extensions\ComponentBehaviorTypeSpecifyingExtension
 		tags:
 			- phpstan.typeSpecifier.methodTypeSpecifyingExtension
@@ -503,6 +511,8 @@ services:
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ActiveRecordRelationAnalyzer
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ActiveRecordAttributeArrayAnalyzer
+	-
+		class: MSpirkov\Yii2\PHPStan\Analyzers\ArrayHelperAnalyzer
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectConfigAnalyzer
 		arguments:

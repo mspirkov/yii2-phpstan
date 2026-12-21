@@ -13,6 +13,7 @@ final class ComponentGetBehaviorDynamicReturnTypeExtensionTest extends AbstractT
         yield 'attached' => [__DIR__ . '/Data/ComponentGetBehavior/attached.php'];
         yield 'owner' => [__DIR__ . '/Data/ComponentGetBehavior/owner.php'];
         yield 'shape' => [__DIR__ . '/Data/ComponentGetBehavior/shape.php'];
+        yield 'static call' => [__DIR__ . '/Data/ComponentGetBehavior/static-call.php'];
         yield 'unsealed config' => [__DIR__ . '/Data/ComponentGetBehavior/unsealed-config.php'];
     }
 

@@ -20,8 +20,10 @@ final class ApplicationComponentPropertyReflection implements PropertyReflection
 
     private Type $type;
 
-    public function __construct(ClassReflection $declaringClass, Type $type)
-    {
+    public function __construct(
+        ClassReflection $declaringClass,
+        Type $type
+    ) {
         $this->declaringClass = $declaringClass;
         $this->type = $type;
     }

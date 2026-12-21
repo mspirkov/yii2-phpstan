@@ -26,8 +26,10 @@ final class ApplicationPropertyExpressionTypeResolverExtension implements Expres
 
     private YiiAppAnalyzer $yiiAppAnalyzer;
 
-    public function __construct(ApplicationConfigAnalyzer $applicationConfigAnalyzer, YiiAppAnalyzer $yiiAppAnalyzer)
-    {
+    public function __construct(
+        ApplicationConfigAnalyzer $applicationConfigAnalyzer,
+        YiiAppAnalyzer $yiiAppAnalyzer
+    ) {
         $this->applicationConfigAnalyzer = $applicationConfigAnalyzer;
         $this->yiiAppAnalyzer = $yiiAppAnalyzer;
     }

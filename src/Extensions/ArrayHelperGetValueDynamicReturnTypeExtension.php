@@ -7,30 +7,22 @@ namespace MSpirkov\Yii2\PHPStan\Extensions;
 use ArrayAccess;
 use Closure;
 use MSpirkov\Yii2\PHPStan\Analyzers\ApplicationConfigAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\ArrayHelperAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ModelAnalyzer;
-use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
-use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\Scope;
-use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\MethodReflection;
 use PHPStan\Reflection\ParametersAcceptorSelector;
-use PHPStan\Type\ArrayType;
-use PHPStan\Type\Constant\ConstantIntegerType;
-use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\DynamicStaticMethodReturnTypeExtension;
-use PHPStan\Type\MixedType;
-use PHPStan\Type\NeverType;
 use PHPStan\Type\NullType;
-use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\TypeUtils;
@@ -49,9 +41,14 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
     /**
      * The methods of `BaseArrayHelper` whose lookup rules are followed, so a subclass mustn't override them.
      */
-    private const LOOKUP_METHODS = ['getValue', 'keyExists'];
+    private const LOOKUP_METHODS = [
+        ArrayHelperAnalyzer::METHOD_GET_VALUE,
+        ArrayHelperAnalyzer::METHOD_KEY_EXISTS,
+    ];
 
     private ApplicationConfigAnalyzer $applicationConfigAnalyzer;
+
+    private ArrayHelperAnalyzer $arrayHelperAnalyzer;
 
     private BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer;
 
@@ -61,11 +58,13 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
 
     public function __construct(
         ApplicationConfigAnalyzer $applicationConfigAnalyzer,
+        ArrayHelperAnalyzer $arrayHelperAnalyzer,
         BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ModelAnalyzer $modelAnalyzer
     ) {
         $this->applicationConfigAnalyzer = $applicationConfigAnalyzer;
+        $this->arrayHelperAnalyzer = $arrayHelperAnalyzer;
         $this->baseObjectPropertyAnalyzer = $baseObjectPropertyAnalyzer;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->modelAnalyzer = $modelAnalyzer;
@@ -78,7 +77,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
 
     public function isStaticMethodSupported(MethodReflection $methodReflection): bool
     {
-        return $methodReflection->getName() === 'getValue';
+        return $methodReflection->getName() === ArrayHelperAnalyzer::METHOD_GET_VALUE;
     }
 
     public function getTypeFromStaticMethodCall(
@@ -86,19 +85,19 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         StaticCall $methodCall,
         Scope $scope
     ): ?Type {
+        if (!$this->arrayHelperAnalyzer->hasPlainArguments($methodCall)) {
+            return null;
+        }
+
+        if (!$this->arrayHelperAnalyzer->hasBaseMethods($methodCall, $scope, self::LOOKUP_METHODS)) {
+            return null;
+        }
+
         $args = $methodCall->getArgs();
-        if (!$this->isPlainArgumentList($args)) {
-            return null;
-        }
-
-        if (!$this->hasBaseLookupMethods($methodCall, $scope)) {
-            return null;
-        }
-
         $arrayType = $scope->getType($args[0]->value);
         $keyType = $scope->getType($args[1]->value);
         $defaultType = isset($args[2]) ? $scope->getType($args[2]->value) : new NullType();
-        if ($this->isNever($arrayType) || $this->isNever($keyType)) {
+        if ($this->expressionTypeAnalyzer->isNever($arrayType) || $this->expressionTypeAnalyzer->isNever($keyType)) {
             return null;
         }
 
@@ -116,96 +115,6 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         }
 
         return $this->resolveKey($arrayType, $keyType, $defaultType, $scope, $args[0]->value);
-    }
-
-    /**
-     * @param array<Arg> $args
-     */
-    private function isPlainArgumentList(array $args): bool
-    {
-        $count = count($args);
-        if ($count < 2 || $count > 3) {
-            return false;
-        }
-
-        foreach ($args as $arg) {
-            if ($arg->unpack) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Whether every class whose methods `getValue()` calls is a subclass of `BaseArrayHelper` that keeps its lookup
-     * methods.
-     */
-    private function hasBaseLookupMethods(StaticCall $methodCall, Scope $scope): bool
-    {
-        $classReflections = $this->findLookupClasses($methodCall, $scope);
-        if ($classReflections === null) {
-            return false;
-        }
-
-        foreach ($classReflections as $classReflection) {
-            // A class in a union of class-strings may have `getValue()` only through `@method` or `__callStatic()`
-            $hasLookupMethods = $this->expressionTypeAnalyzer->hasMethodsOf(
-                $classReflection,
-                BaseArrayHelper::class,
-                self::LOOKUP_METHODS
-            );
-
-            if (!$hasLookupMethods) {
-                return false;
-            }
-        }
-
-        return $classReflections !== [];
-    }
-
-    /**
-     * The classes whose methods `getValue()` calls through late static binding, or `null` when one of them may be any
-     * subclass of a class that isn't final. `self`, `parent` and `static` forward the class of the scope.
-     *
-     * @return list<ClassReflection>|null
-     */
-    private function findLookupClasses(StaticCall $methodCall, Scope $scope): ?array
-    {
-        $class = $methodCall->class;
-        if (!$class instanceof Name) {
-            $classReflections = $scope->getType($class)->getObjectTypeOrClassStringObjectType()->getObjectClassReflections();
-
-            return $this->areFinal($classReflections) ? $classReflections : null;
-        }
-
-        $classReflections = (new ObjectType($scope->resolveName($class)))->getObjectClassReflections();
-        if (!$class->isSpecialClassName()) {
-            return $classReflections;
-        }
-
-        $scopeClassReflection = $scope->getClassReflection();
-        if ($scopeClassReflection === null || !$scopeClassReflection->isFinalByKeyword()) {
-            return null;
-        }
-
-        $classReflections[] = $scopeClassReflection;
-
-        return $classReflections;
-    }
-
-    /**
-     * @param list<ClassReflection> $classReflections
-     */
-    private function areFinal(array $classReflections): bool
-    {
-        foreach ($classReflections as $classReflection) {
-            if (!$classReflection->isFinalByKeyword()) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private function resolveKeyPath(
@@ -365,8 +274,8 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
      */
     private function resolveArrayElements(Type $type, $key, Type $defaultType, Scope $scope, ?Expr $arrayExpr): ?Type
     {
-        $arrayType = TypeCombinator::intersect($type, $this->createArrayType());
-        $offsetType = $this->createOffsetType($key);
+        $arrayType = $this->arrayHelperAnalyzer->keepArrays($type);
+        $offsetType = $this->arrayHelperAnalyzer->createOffsetType($key);
         if ($arrayType->hasOffsetValueType($offsetType)->yes()) {
             return $this->narrowToElement($arrayType->getOffsetValueType($offsetType), $arrayExpr, $key, $scope);
         }
@@ -389,7 +298,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
      */
     private function resolveArrayElement(Type $arrayType, $key, Type $defaultType, Scope $scope, ?Expr $arrayExpr): ?Type
     {
-        $offsetType = $this->createOffsetType($key);
+        $offsetType = $this->arrayHelperAnalyzer->createOffsetType($key);
         $hasOffset = $arrayType->hasOffsetValueType($offsetType);
         if ($hasOffset->yes()) {
             return $this->narrowToElement($arrayType->getOffsetValueType($offsetType), $arrayExpr, $key, $scope);
@@ -574,7 +483,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
      */
     private function getArrayMemberTypes(Type $type): array
     {
-        return TypeCombinator::intersect($type, $this->createArrayType())->getArrays();
+        return $this->arrayHelperAnalyzer->keepArrays($type)->getArrays();
     }
 
     /**
@@ -584,11 +493,11 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
      */
     private function getNonArrayMemberTypes(Type $type): array
     {
-        $nonArrayType = TypeCombinator::remove($type, $this->createArrayType());
+        $nonArrayType = $this->arrayHelperAnalyzer->removeArrays($type);
 
         return array_values(array_filter(
             TypeUtils::flattenTypes($nonArrayType),
-            fn(Type $memberType): bool => !$this->isNever($memberType)
+            fn(Type $memberType): bool => !$this->expressionTypeAnalyzer->isNever($memberType)
         ));
     }
 
@@ -627,26 +536,6 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
             return $type;
         }
 
-        $narrowedType = TypeCombinator::intersect($type, $scope->getType($fetchExpr));
-
-        return $this->isNever($narrowedType) ? $type : $narrowedType;
-    }
-
-    /**
-     * @param int|string $key
-     */
-    private function createOffsetType($key): Type
-    {
-        return (is_int($key) ? new ConstantIntegerType($key) : new ConstantStringType($key))->toArrayKey();
-    }
-
-    private function createArrayType(): Type
-    {
-        return new ArrayType(new MixedType(), new MixedType());
-    }
-
-    private function isNever(Type $type): bool
-    {
-        return (new NeverType())->isSuperTypeOf($type)->yes();
+        return $this->expressionTypeAnalyzer->narrowIfCompatible($type, $scope->getType($fetchExpr));
     }
 }
