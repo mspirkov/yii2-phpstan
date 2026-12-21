@@ -28,8 +28,10 @@ final class ArrayHelperKeyExistsDynamicReturnTypeExtension implements DynamicSta
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
-    public function __construct(ArrayHelperAnalyzer $arrayHelperAnalyzer, ExpressionTypeAnalyzer $expressionTypeAnalyzer)
-    {
+    public function __construct(
+        ArrayHelperAnalyzer $arrayHelperAnalyzer,
+        ExpressionTypeAnalyzer $expressionTypeAnalyzer
+    ) {
         $this->arrayHelperAnalyzer = $arrayHelperAnalyzer;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
     }

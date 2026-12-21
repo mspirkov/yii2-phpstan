@@ -43,8 +43,10 @@ final class MarkInternalClassesRector extends AbstractRector implements Configur
     /** @var list<string> */
     private array $publicClasses = [];
 
-    public function __construct(PhpDocInfoFactory $phpDocInfoFactory, DocBlockUpdater $docBlockUpdater)
-    {
+    public function __construct(
+        PhpDocInfoFactory $phpDocInfoFactory,
+        DocBlockUpdater $docBlockUpdater
+    ) {
         $this->phpDocInfoFactory = $phpDocInfoFactory;
         $this->docBlockUpdater = $docBlockUpdater;
     }

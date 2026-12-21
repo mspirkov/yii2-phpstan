@@ -26,8 +26,10 @@ final class AliasResolver
     /**
      * @param array<string, string|list<array{paths: list<string>, value: string}>> $aliases
      */
-    public function __construct(array $aliases, PathMatcher $pathMatcher)
-    {
+    public function __construct(
+        array $aliases,
+        PathMatcher $pathMatcher
+    ) {
         foreach ($aliases as $name => $alias) {
             $this->aliases[$name] = is_string($alias) ? $alias : array_map(
                 static fn(array $entry): array => [
