@@ -17,20 +17,19 @@ parameters:
 					- tests/Extensions/Data/Application/params/empty
 				files:
 					- tests/Extensions/Data/Application/params/empty/config/main.php
-		applicationParams:
-			dynamicElements:
-				-
-					key: logger
-					type: MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\Application\Logger
-				-
-					key: features
-					type: 'array<string, bool>'
-					optional: true
-				-
-					key: pageSize
-					type: 'int<1, 100>'
-					optional: false
-				-
-					key: timeout
-					type: float
-					optional: true
+		dynamicApplicationParams:
+			-
+				key: logger
+				type: MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\Application\Logger
+			-
+				key: features
+				type: 'array<string, bool>'
+				optional: true
+			-
+				key: pageSize
+				type: 'int<1, 100>'
+				optional: false
+			-
+				key: timeout
+				type: float
+				optional: true

@@ -20,7 +20,7 @@ use PHPStan\Type\VerbosityLevel;
 
 /**
  * Checks a config array against the class it configures: that each option names a property the config can set and
- * that its value fits the property's type. The `skippedClasses` of `baseObjectConfigValidation` aren't checked.
+ * that its value fits the property's type. The entries of `skippedConfigClasses` aren't checked.
  *
  * @phpstan-import-type SkippedClasses from SkippedClassesMatcher
  *
