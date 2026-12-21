@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\Application;
 
 use Closure;
-use Yii;
 use yii\mail\MailerInterface;
 use yii\web\Application;
 
@@ -51,7 +50,7 @@ class ShopApplication extends Application
 
     public function getMailer(): MailerInterface
     {
-        return Yii::createObject(Mailer::class);
+        return new Mailer();
     }
 
     public function getCheckedPayments(): PaymentGatewayInterface
@@ -67,9 +66,9 @@ class ShopApplication extends Application
         return $this->payments;
     }
 
-    public function getYiiAppPayments(): PaymentGatewayInterface
+    public function getModulePayments(): PaymentGatewayInterface
     {
-        return Yii::$app->get('payments');
+        return $this->getModule('shop')->get('payments');
     }
 
     public function getDelegatedPayments(): PaymentGatewayInterface

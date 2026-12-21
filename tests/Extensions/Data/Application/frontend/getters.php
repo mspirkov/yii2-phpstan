@@ -48,7 +48,7 @@ function skipped(Application $app, ShopApplication $shop, $shopApps): void
     assertType(PaymentGatewayInterface::class, $shop->getTraitPayments());
     assertType(PaymentGatewayInterface::class, $shop->getCheckedPayments());
     assertType(PaymentGatewayInterface::class, $shop->getPaymentsProperty());
-    assertType(PaymentGatewayInterface::class, $shop->getYiiAppPayments());
+    assertType(PaymentGatewayInterface::class, $shop->getModulePayments());
     assertType(PaymentGatewayInterface::class, $shop->getDelegatedPayments());
     assertType(Closure::class, $shop->getPaymentsGetter());
     assertType('object', $shop->getDefaultComponent());
