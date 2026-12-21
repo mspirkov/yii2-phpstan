@@ -21,10 +21,7 @@ use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
 use PHPStan\Reflection\ParametersAcceptorSelector;
-use PHPStan\Type\ArrayType;
 use PHPStan\Type\DynamicStaticMethodReturnTypeExtension;
-use PHPStan\Type\MixedType;
-use PHPStan\Type\NeverType;
 use PHPStan\Type\NullType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
@@ -97,7 +94,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
         $arrayType = $scope->getType($args[0]->value);
         $keyType = $scope->getType($args[1]->value);
         $defaultType = isset($args[2]) ? $scope->getType($args[2]->value) : new NullType();
-        if ($this->isNever($arrayType) || $this->isNever($keyType)) {
+        if ($this->expressionTypeAnalyzer->isNever($arrayType) || $this->expressionTypeAnalyzer->isNever($keyType)) {
             return null;
         }
 
@@ -274,7 +271,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
      */
     private function resolveArrayElements(Type $type, $key, Type $defaultType, Scope $scope, ?Expr $arrayExpr): ?Type
     {
-        $arrayType = TypeCombinator::intersect($type, $this->createArrayType());
+        $arrayType = $this->arrayHelperAnalyzer->keepArrays($type);
         $offsetType = $this->arrayHelperAnalyzer->createOffsetType($key);
         if ($arrayType->hasOffsetValueType($offsetType)->yes()) {
             return $this->narrowToElement($arrayType->getOffsetValueType($offsetType), $arrayExpr, $key, $scope);
@@ -483,7 +480,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
      */
     private function getArrayMemberTypes(Type $type): array
     {
-        return TypeCombinator::intersect($type, $this->createArrayType())->getArrays();
+        return $this->arrayHelperAnalyzer->keepArrays($type)->getArrays();
     }
 
     /**
@@ -493,11 +490,11 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
      */
     private function getNonArrayMemberTypes(Type $type): array
     {
-        $nonArrayType = TypeCombinator::remove($type, $this->createArrayType());
+        $nonArrayType = $this->arrayHelperAnalyzer->removeArrays($type);
 
         return array_values(array_filter(
             TypeUtils::flattenTypes($nonArrayType),
-            fn(Type $memberType): bool => !$this->isNever($memberType)
+            fn(Type $memberType): bool => !$this->expressionTypeAnalyzer->isNever($memberType)
         ));
     }
 
@@ -536,18 +533,6 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
             return $type;
         }
 
-        $narrowedType = TypeCombinator::intersect($type, $scope->getType($fetchExpr));
-
-        return $this->isNever($narrowedType) ? $type : $narrowedType;
-    }
-
-    private function createArrayType(): Type
-    {
-        return new ArrayType(new MixedType(), new MixedType());
-    }
-
-    private function isNever(Type $type): bool
-    {
-        return (new NeverType())->isSuperTypeOf($type)->yes();
+        return $this->expressionTypeAnalyzer->narrowIfCompatible($type, $scope->getType($fetchExpr));
     }
 }

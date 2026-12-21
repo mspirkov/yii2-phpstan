@@ -12,6 +12,7 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\Constant\ConstantArrayTypeBuilder;
 use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\MixedType;
+use PHPStan\Type\NeverType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\ObjectWithoutClassType;
 use PHPStan\Type\Type;
@@ -96,6 +97,22 @@ final class ExpressionTypeAnalyzer
     }
 
     /**
+     * Whether the classes are declared with the `final` keyword. A class marked `@final` may still have subclasses.
+     *
+     * @param list<ClassReflection> $classReflections
+     */
+    public function areFinal(array $classReflections): bool
+    {
+        foreach ($classReflections as $classReflection) {
+            if (!$classReflection->isFinalByKeyword()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * @param class-string $className
      */
     public function isDefinitelyNotArrayOrObjectOf(Expr $expr, Scope $scope, string $className): bool
@@ -141,6 +158,25 @@ final class ExpressionTypeAnalyzer
     public function isTypeOf(Type $type, string $className): bool
     {
         return (new ObjectType($className))->isSuperTypeOf($type)->yes();
+    }
+
+    /**
+     * Whether the type has no values, e.g. an intersection of types that contradict each other.
+     */
+    public function isNever(Type $type): bool
+    {
+        return (new NeverType())->isSuperTypeOf($type)->yes();
+    }
+
+    /**
+     * Narrows the type to its intersection with another one, or keeps it when the two contradict each other, so that
+     * the narrowing never leaves a type without values.
+     */
+    public function narrowIfCompatible(Type $type, Type $narrowingType): Type
+    {
+        $narrowedType = TypeCombinator::intersect($type, $narrowingType);
+
+        return $this->isNever($narrowedType) ? $type : $narrowedType;
     }
 
     /**

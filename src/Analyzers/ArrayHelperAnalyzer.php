@@ -21,8 +21,8 @@ use PHPStan\Type\TypeCombinator;
 use yii\helpers\BaseArrayHelper;
 
 /**
- * Checks the calls of the `BaseArrayHelper` methods whose lookup rules the type extensions follow, and resolves the keys
- * that `keyExists()` looks up.
+ * Checks the calls of the `BaseArrayHelper` methods whose lookup rules the type extensions follow, separates the arrays
+ * those methods look keys up in from the other values, and resolves the keys that `keyExists()` looks up.
  *
  * @internal
  */
@@ -162,12 +162,27 @@ final class ArrayHelperAnalyzer
      */
     public function narrowToMissingKey(Type $type, Type $offsetType): Type
     {
-        $arrayType = TypeCombinator::intersect($type, $this->createArrayType());
-
         return TypeCombinator::union(
-            TypeCombinator::remove($arrayType, new HasOffsetType($offsetType)),
-            TypeCombinator::remove($type, $this->createArrayType())
+            TypeCombinator::remove($this->keepArrays($type), new HasOffsetType($offsetType)),
+            $this->removeArrays($type)
         );
+    }
+
+    /**
+     * The arrays of the type, without its other values. The arrays stay a single type, so what is known about the keys
+     * of all of them, e.g. after `isset()`, isn't lost.
+     */
+    public function keepArrays(Type $type): Type
+    {
+        return TypeCombinator::intersect($type, $this->createAnyArrayType());
+    }
+
+    /**
+     * The values of the type other than arrays.
+     */
+    public function removeArrays(Type $type): Type
+    {
+        return TypeCombinator::remove($type, $this->createAnyArrayType());
     }
 
     /**
@@ -201,10 +216,10 @@ final class ArrayHelperAnalyzer
      */
     private function createArrayWithKeyType(Type $offsetType): Type
     {
-        return TypeCombinator::intersect($this->createArrayType(), new HasOffsetType($offsetType));
+        return TypeCombinator::intersect($this->createAnyArrayType(), new HasOffsetType($offsetType));
     }
 
-    private function createArrayType(): Type
+    private function createAnyArrayType(): Type
     {
         return new ArrayType(new MixedType(), new MixedType());
     }
@@ -221,7 +236,7 @@ final class ArrayHelperAnalyzer
         if (!$class instanceof Name) {
             $classReflections = $scope->getType($class)->getObjectTypeOrClassStringObjectType()->getObjectClassReflections();
 
-            return $this->areFinal($classReflections) ? $classReflections : null;
+            return $this->expressionTypeAnalyzer->areFinal($classReflections) ? $classReflections : null;
         }
 
         $classReflections = (new ObjectType($scope->resolveName($class)))->getObjectClassReflections();
@@ -237,19 +252,5 @@ final class ArrayHelperAnalyzer
         $classReflections[] = $scopeClassReflection;
 
         return $classReflections;
-    }
-
-    /**
-     * @param list<ClassReflection> $classReflections
-     */
-    private function areFinal(array $classReflections): bool
-    {
-        foreach ($classReflections as $classReflection) {
-            if (!$classReflection->isFinalByKeyword()) {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

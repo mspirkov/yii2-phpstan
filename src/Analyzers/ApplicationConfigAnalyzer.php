@@ -13,7 +13,6 @@ use PHPStan\Type\Constant\ConstantArrayTypeBuilder;
 use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\Generic\GenericObjectType;
 use PHPStan\Type\MixedType;
-use PHPStan\Type\NeverType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\ObjectWithoutClassType;
 use PHPStan\Type\Type;
@@ -40,6 +39,8 @@ final class ApplicationConfigAnalyzer
 
     private ContainerDefinitionAnalyzer $containerDefinitionAnalyzer;
 
+    private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
+
     private ConfigValueTypeResolver $configValueTypeResolver;
 
     private TypeStringResolver $typeStringResolver;
@@ -54,12 +55,14 @@ final class ApplicationConfigAnalyzer
         array $dynamicParams,
         ApplicationConfigProvider $applicationConfigProvider,
         ContainerDefinitionAnalyzer $containerDefinitionAnalyzer,
+        ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ConfigValueTypeResolver $configValueTypeResolver,
         TypeStringResolver $typeStringResolver
     ) {
         $this->dynamicParams = $dynamicParams;
         $this->applicationConfigProvider = $applicationConfigProvider;
         $this->containerDefinitionAnalyzer = $containerDefinitionAnalyzer;
+        $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->configValueTypeResolver = $configValueTypeResolver;
         $this->typeStringResolver = $typeStringResolver;
     }
@@ -115,12 +118,11 @@ final class ApplicationConfigAnalyzer
     public function narrowToDeclaredPropertyType(Type $type, Type $applicationType, string $name, Scope $scope): Type
     {
         $property = $scope->getInstancePropertyReflection($applicationType, $name);
-        $intersection = TypeCombinator::intersect(
+
+        return $this->expressionTypeAnalyzer->narrowIfCompatible(
             $type,
             $property !== null ? $property->getReadableType() : new MixedType()
         );
-
-        return (new NeverType())->isSuperTypeOf($intersection)->yes() ? $type : $intersection;
     }
 
     public function resolveParamsType(Scope $scope): ?Type

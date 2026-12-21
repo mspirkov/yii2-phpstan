@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Extensions;
 
 use MSpirkov\Yii2\PHPStan\Analyzers\ArrayHelperAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use PhpParser\Node\Expr\StaticCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
 use PHPStan\TrinaryLogic;
 use PHPStan\Type\Constant\ConstantBooleanType;
 use PHPStan\Type\DynamicStaticMethodReturnTypeExtension;
-use PHPStan\Type\NeverType;
 use PHPStan\Type\Type;
 use yii\helpers\BaseArrayHelper;
 
@@ -26,9 +26,12 @@ final class ArrayHelperKeyExistsDynamicReturnTypeExtension implements DynamicSta
 {
     private ArrayHelperAnalyzer $arrayHelperAnalyzer;
 
-    public function __construct(ArrayHelperAnalyzer $arrayHelperAnalyzer)
+    private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
+
+    public function __construct(ArrayHelperAnalyzer $arrayHelperAnalyzer, ExpressionTypeAnalyzer $expressionTypeAnalyzer)
     {
         $this->arrayHelperAnalyzer = $arrayHelperAnalyzer;
+        $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
     }
 
     public function getClass(): string
@@ -52,7 +55,7 @@ final class ArrayHelperKeyExistsDynamicReturnTypeExtension implements DynamicSta
         }
 
         $arrayType = $scope->getType($methodCall->getArgs()[1]->value);
-        if ((new NeverType())->isSuperTypeOf($arrayType)->yes()) {
+        if ($this->expressionTypeAnalyzer->isNever($arrayType)) {
             return null;
         }
 
