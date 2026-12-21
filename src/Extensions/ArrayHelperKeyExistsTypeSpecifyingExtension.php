@@ -47,7 +47,7 @@ final class ArrayHelperKeyExistsTypeSpecifyingExtension implements StaticMethodT
         StaticCall $node,
         TypeSpecifierContext $context
     ): bool {
-        return $staticMethodReflection->getName() === 'keyExists' && !$context->null();
+        return $staticMethodReflection->getName() === ArrayHelperAnalyzer::METHOD_KEY_EXISTS && !$context->null();
     }
 
     public function specifyTypes(
@@ -69,8 +69,8 @@ final class ArrayHelperKeyExistsTypeSpecifyingExtension implements StaticMethodT
             : $this->arrayHelperAnalyzer->narrowToMissingKey($arrayType, $offsetTypes[0]);
 
         // Overwritten rather than intersected with the type before the call, which would keep an optional key that is
-        // removed. PHPStan then reads whether the call is always `true` or `false` from its return type rather than from
-        // the narrowing, which keeps an `ArrayAccess` object whatever `offsetExists()` returns.
+        // removed. PHPStan then reads whether the call is always `true` or `false` from its return type rather than
+        // from the narrowing, which keeps an `ArrayAccess` object whatever `offsetExists()` returns.
         return $this->typeSpecifier
             ->create($arrayExpr, $type, TypeSpecifierContext::createTruthy(), $scope)
             ->setAlwaysOverwriteTypes();

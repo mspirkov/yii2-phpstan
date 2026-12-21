@@ -28,7 +28,9 @@ use yii\helpers\BaseArrayHelper;
  */
 final class ArrayHelperAnalyzer
 {
-    private const METHOD_KEY_EXISTS = 'keyExists';
+    public const METHOD_GET_VALUE = 'getValue';
+    public const METHOD_KEY_EXISTS = 'keyExists';
+    public const METHOD_MERGE = 'merge';
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 

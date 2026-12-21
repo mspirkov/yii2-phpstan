@@ -43,7 +43,7 @@ final class ArrayHelperKeyExistsDynamicReturnTypeExtension implements DynamicSta
 
     public function isStaticMethodSupported(MethodReflection $methodReflection): bool
     {
-        return $methodReflection->getName() === 'keyExists';
+        return $methodReflection->getName() === ArrayHelperAnalyzer::METHOD_KEY_EXISTS;
     }
 
     public function getTypeFromStaticMethodCall(

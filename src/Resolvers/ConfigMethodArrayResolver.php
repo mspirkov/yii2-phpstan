@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
+use MSpirkov\Yii2\PHPStan\Analyzers\ArrayHelperAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
 use MSpirkov\Yii2\PHPStan\Finders\MethodReturnExpressionFinder;
@@ -302,7 +303,11 @@ final class ConfigMethodArrayResolver
      */
     private function isArrayHelperMerge(Expr $expr): bool
     {
-        if (!$expr instanceof StaticCall || !$expr->name instanceof Identifier || $expr->name->toLowerString() !== 'merge') {
+        if (!$expr instanceof StaticCall || !$expr->name instanceof Identifier) {
+            return false;
+        }
+
+        if ($expr->name->toLowerString() !== strtolower(ArrayHelperAnalyzer::METHOD_MERGE)) {
             return false;
         }
 
@@ -314,7 +319,11 @@ final class ConfigMethodArrayResolver
 
         $classReflection = $this->reflectionProvider->getClass($className);
 
-        return $this->expressionTypeAnalyzer->hasMethodsOf($classReflection, BaseArrayHelper::class, ['merge']);
+        return $this->expressionTypeAnalyzer->hasMethodsOf(
+            $classReflection,
+            BaseArrayHelper::class,
+            [ArrayHelperAnalyzer::METHOD_MERGE]
+        );
     }
 
     /**

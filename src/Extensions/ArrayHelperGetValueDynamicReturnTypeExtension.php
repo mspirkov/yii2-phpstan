@@ -41,7 +41,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
     /**
      * The methods of `BaseArrayHelper` whose lookup rules are followed, so a subclass mustn't override them.
      */
-    private const LOOKUP_METHODS = ['getValue', 'keyExists'];
+    private const LOOKUP_METHODS = [ArrayHelperAnalyzer::METHOD_GET_VALUE, ArrayHelperAnalyzer::METHOD_KEY_EXISTS];
 
     private ApplicationConfigAnalyzer $applicationConfigAnalyzer;
 
@@ -74,7 +74,7 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
 
     public function isStaticMethodSupported(MethodReflection $methodReflection): bool
     {
-        return $methodReflection->getName() === 'getValue';
+        return $methodReflection->getName() === ArrayHelperAnalyzer::METHOD_GET_VALUE;
     }
 
     public function getTypeFromStaticMethodCall(
