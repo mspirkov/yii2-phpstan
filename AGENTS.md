@@ -4,6 +4,8 @@ A PHPStan extension for Yii2: custom rules that check Yii2-specific patterns, pl
 
 ## Layout
 
+Each folder in `src/` holds one kind of class and is named after the suffix of its class names, in the plural: `*Analyzer` classes live in `Analyzers/`, `*Type` classes in `Types/`. A class of a new kind gets a new folder named the same way, and a helper used only by one kind of class stays beside it (`Rules/ErrorBuilder`, `Rules/Identifiers`). A test goes into the `tests/` folder with the same name as the `src/` folder of the class it tests (`tests/Providers/ApplicationConfigProviderTest.php`).
+
 ```text
 src/
   Rules/       PHPStan Rule<T> implementations — one class per check, this is where errors are reported
@@ -13,9 +15,9 @@ src/
   Visitors/    PhpParser NodeVisitor implementations, used by Finders or tagged `phpstan.parser.richParserNodeVisitor` to annotate the AST of the analysed files (`NextStatementVisitor`)
   Resolvers/   Small "what does this statically resolve to" helpers (an expression, a config method's arrays, an `@alias/...` path)
   Extensions/  PHPStan type extensions (e.g. `ContainerGetDynamicReturnTypeExtension`), wired in extension.neon
-  Reflection/  PHPStan reflection implementations the extensions return (e.g. `ApplicationComponentPropertyReflection`)
-  Type/        PHPStan type implementations the extensions narrow to (e.g. `ComponentWithBehaviorsType`)
-  Config/      Loading of the user's Yii application configs (`ApplicationConfigProvider`)
+  Reflections/ PHPStan reflection implementations the extensions return (e.g. `ApplicationComponentPropertyReflection`)
+  Types/       PHPStan type implementations the extensions narrow to (e.g. `ComponentWithBehaviorsType`)
+  Providers/   Loading of the user's Yii application configs (`ApplicationConfigProvider`)
 tests/
   Rules/*Test.php        one test class per rule, extends AbstractTestCase
   Rules/Data/<RuleName>/ fixture PHP analysed by the rule under test (asserted against)

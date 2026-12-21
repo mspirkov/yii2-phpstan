@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace MSpirkov\Yii2\PHPStan\Tests\Config;
+namespace MSpirkov\Yii2\PHPStan\Tests\Providers;
 
 use MSpirkov\Yii2\PHPStan\Matchers\PathMatcher;
-use MSpirkov\Yii2\PHPStan\Config\ApplicationConfigProvider;
+use MSpirkov\Yii2\PHPStan\Providers\ApplicationConfigProvider;
 use PHPUnit\Framework\TestCase;
 use yii\base\InvalidConfigException;
 
