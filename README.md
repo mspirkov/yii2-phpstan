@@ -358,6 +358,20 @@ ArrayHelper::getValue($post, 'author.name');            // string|null for a nul
 ArrayHelper::getValue($app, 'db');                      // the class of the db component in the config
 ```
 
+### `ArrayHelper::keyExists()`
+
+Resolves to `true` or `false` when the array type tells whether the key exists, and narrows the array after the check, like `array_key_exists()`. A case-insensitive check, with `$caseSensitive` set to `false`, stays `bool` and doesn't narrow the array, since the key it finds may differ in case from the one passed.
+
+```php
+/** @var array{id: int, email?: string} $row */
+ArrayHelper::keyExists('id', $row);      // true instead of bool
+ArrayHelper::keyExists('name', $row);    // false instead of bool
+
+if (ArrayHelper::keyExists('email', $row)) {
+    $row['email'];                       // string instead of an offset that might not exist
+}
+```
+
 ### Attached behaviors
 
 Makes the behaviors attached by `attachBehavior()` / `attachBehaviors()` available on the component, through their methods and properties and through `getBehavior()`, until `detachBehavior()` / `detachBehaviors()`.
