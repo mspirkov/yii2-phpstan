@@ -41,7 +41,10 @@ final class ArrayHelperGetValueDynamicReturnTypeExtension implements DynamicStat
     /**
      * The methods of `BaseArrayHelper` whose lookup rules are followed, so a subclass mustn't override them.
      */
-    private const LOOKUP_METHODS = [ArrayHelperAnalyzer::METHOD_GET_VALUE, ArrayHelperAnalyzer::METHOD_KEY_EXISTS];
+    private const LOOKUP_METHODS = [
+        ArrayHelperAnalyzer::METHOD_GET_VALUE,
+        ArrayHelperAnalyzer::METHOD_KEY_EXISTS,
+    ];
 
     private ApplicationConfigAnalyzer $applicationConfigAnalyzer;
 
