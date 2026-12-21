@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
 use Closure;
-use MSpirkov\Yii2\PHPStan\Config\ApplicationConfigProvider;
+use MSpirkov\Yii2\PHPStan\Providers\ApplicationConfigProvider;
 use MSpirkov\Yii2\PHPStan\Resolvers\ConfigValueTypeResolver;
 use PHPStan\Analyser\Scope;
 use PHPStan\Type\Type;

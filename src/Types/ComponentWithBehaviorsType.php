@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MSpirkov\Yii2\PHPStan\Type;
+namespace MSpirkov\Yii2\PHPStan\Types;
 
 use PHPStan\Reflection\ClassMemberAccessAnswerer;
 use PHPStan\Reflection\Type\UnresolvedMethodPrototypeReflection;

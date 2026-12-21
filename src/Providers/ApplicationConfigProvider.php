@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MSpirkov\Yii2\PHPStan\Config;
+namespace MSpirkov\Yii2\PHPStan\Providers;
 
 use MSpirkov\Yii2\PHPStan\Matchers\PathMatcher;
 use PHPStan\Analyser\ResultCache\ResultCacheMetaExtension;

@@ -7,7 +7,7 @@ namespace MSpirkov\Yii2\PHPStan\Extensions;
 use MSpirkov\Yii2\PHPStan\Analyzers\ComponentBehaviorAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
-use MSpirkov\Yii2\PHPStan\Type\ComponentWithBehaviorsType;
+use MSpirkov\Yii2\PHPStan\Types\ComponentWithBehaviorsType;
 use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Analyser\SpecifiedTypes;

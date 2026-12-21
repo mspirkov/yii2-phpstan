@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Extensions;
 
-use MSpirkov\Yii2\PHPStan\Type\ComponentWithBehaviorsType;
+use MSpirkov\Yii2\PHPStan\Types\ComponentWithBehaviorsType;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Clone_;
 use PHPStan\Analyser\Scope;
