@@ -100,6 +100,15 @@ function detached(Post $post): void
     assertType(Post::class, $post);
 }
 
+function attachedInCondition(Post $post): void
+{
+    if ($post->attachBehavior('counter', Counter::class) !== null) {
+        assertType(Post::class . '&behaviors(counter: ' . Counter::class . ')', $post);
+    }
+
+    assertType(Post::class . '&behaviors(counter: ' . Counter::class . ')', $post);
+}
+
 function optionalBranch(Post $post, bool $flag): void
 {
     if ($flag) {
@@ -179,10 +188,6 @@ function skipped(
     $post->trigger('event');
 
     assertType(Post::class, $post);
-
-    if ($post->attachBehavior('counter', Counter::class) !== null) {
-        assertType(Post::class, $post);
-    }
 
     $nullablePost->attachBehavior('counter', Counter::class);
     $postOrRegistry->attachBehavior('counter', Counter::class);
