@@ -41,7 +41,7 @@
         "phpstan/phpstan-strict-rules": "^2.1",
         "shipmonk/phpstan-rules": "^4.2",
         "spaze/phpstan-disallowed-calls": "^4.15",
-        "ergebnis/phpstan-rules": "^2.19",
+        "ergebnis/phpstan-rules": "^2.20",
         "kubawerlos/php-cs-fixer-custom-fixers": "^3.37",
         "mspirkov/yii2-db": "^0.3",
         "yiisoft/yii2-mongodb": "^3.0",
