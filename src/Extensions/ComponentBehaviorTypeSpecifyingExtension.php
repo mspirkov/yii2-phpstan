@@ -77,7 +77,7 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
         MethodCall $node,
         TypeSpecifierContext $context
     ): bool {
-        // PHPStan specifies the types after a call made as a statement in the null context
+        // In the null context PHPStan specifies the types that hold after a call whatever it returns
         return $context->null() && in_array($methodReflection->getName(), self::METHODS, true);
     }
 
