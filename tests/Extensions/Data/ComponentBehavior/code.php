@@ -100,11 +100,9 @@ function detached(Post $post): void
     assertType(Post::class, $post);
 }
 
-function attachedInCondition(Post $post): void
+function attachedInExpression(Post $post): void
 {
-    if ($post->attachBehavior('counter', Counter::class) !== null) {
-        assertType(Post::class . '&behaviors(counter: ' . Counter::class . ')', $post);
-    }
+    $behavior = $post->attachBehavior('counter', Counter::class);
 
     assertType(Post::class . '&behaviors(counter: ' . Counter::class . ')', $post);
 }
