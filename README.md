@@ -1,4 +1,4 @@
-<img alt="PHPStan extension for Yii2" src="https://github.com/user-attachments/assets/68c7e795-c7f3-49c0-8298-d017d2920a00" />
+<img alt="PHPStan extension for Yii2" src="https://github.com/user-attachments/assets/efbfc659-10fe-4d00-9056-b38e170931e5" />
 
 # PHPStan extension for Yii2
 
