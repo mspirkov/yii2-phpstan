@@ -25,6 +25,9 @@ final class ActiveRecordRelationAnalyzer
     private const GENERIC_DEFAULT_CLASSES = [ActiveRecord::class, BaseActiveRecord::class];
     private const ACTIVE_QUERY_MODEL_TEMPLATE_NAME = 'T';
 
+    /** The pattern by which `ActiveQuery::joinWith()` splits `relation alias` and `relation AS alias` */
+    private const ALIASED_RELATION_PATTERN = '/^(.*?)(?:\s+AS\s+|\s+)(\w+)$/i';
+
     private BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer;
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
@@ -126,6 +129,14 @@ final class ActiveRecordRelationAnalyzer
             $propertyType,
             BaseActiveRecord::class
         );
+    }
+
+    /**
+     * Returns the name of the relation without the alias that `joinWith()` takes after it.
+     */
+    public function stripAlias(string $relationName): string
+    {
+        return preg_match(self::ALIASED_RELATION_PATTERN, $relationName, $matches) === 1 ? $matches[1] : $relationName;
     }
 
     private function getMethodReturnType(

@@ -1,0 +1,8 @@
+parameters:
+	mspirkovYii2:
+		applicationConfigs:
+			-
+				paths:
+					- tests/Extensions/Data/ActiveQueryAsArray
+				files:
+					- tests/Extensions/Data/ActiveQueryAsArray/config/main.php

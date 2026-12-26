@@ -354,7 +354,7 @@ Integers resolve to the type in which the connection returns them, from the driv
 
 The result of `emulateExecution()` is left out for a chain of Yii's own methods on `find()` that doesn't call it.
 
-The examples below use these connections and this model:
+The examples below use these connections and models:
 
 ```php
 'components' => [
@@ -374,8 +374,35 @@ The examples below use these connections and this model:
  * @property string $title
  * @property int $views
  * @property string $rating a decimal column
+ * @property-read Author|null $author
  */
-class Post extends ActiveRecord {}
+class Post extends ActiveRecord
+{
+    public function getAuthor(): ActiveQuery
+    {
+        return $this->hasOne(Author::class, ['id' => 'author_id']);
+    }
+}
+
+/**
+ * @property int $id
+ * @property string $name
+ */
+class Author extends ActiveRecord {}
+```
+
+#### `asArray()`
+
+`one()`, `all()`, `each()` and `batch()` resolve to the array shape of a row when `asArray()` is in the same chain of calls on `find()`. The keys come from `select()` or, without it, from the `@property` and `@property-read` tags of the model's columns, and from the relations in `with()`, `joinWith()` and `innerJoinWith()`. The rows of a relation resolve when its getter only returns `hasOne()` or `hasMany()`.
+
+```php
+Post::find()->select(['id', 'name' => 'title'])->asArray()->one(); // array{id: int, name: string}|null instead of array<string, mixed>|null
+Post::find()->select('id')->asArray()->all(Yii::$app->stats);      // array<array{id: numeric-string}>
+Post::find()->asArray()->one();                                    // array{id: int, title: string, views: int, rating: string}|null
+Post::find()->select('id')->with('author')->asArray()->one();      // array{id: int, author: array{id: int, name: string}|null}|null
+
+// Sub-relations like 'author.city' resolve inside their relation, and one with a callback is mixed
+Post::find()->select('id')->with(['author' => fn(ActiveQuery $query) => $query->select('id')])->asArray()->one(); // array{id: int, author: mixed}|null
 ```
 
 #### `count()`

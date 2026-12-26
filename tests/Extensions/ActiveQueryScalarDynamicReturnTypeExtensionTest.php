@@ -9,6 +9,7 @@ final class ActiveQueryScalarDynamicReturnTypeExtensionTest extends AbstractTest
     public static function dataFiles(): iterable
     {
         yield 'code' => [__DIR__ . '/Data/ActiveQueryScalar/code.php'];
+        yield 'join arguments' => [__DIR__ . '/Data/ActiveQueryScalar/join-arguments.php'];
     }
 
     protected static function getAdditionalConfigFile(): string

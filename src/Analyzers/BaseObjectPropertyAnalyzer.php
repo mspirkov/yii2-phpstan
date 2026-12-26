@@ -161,6 +161,20 @@ final class BaseObjectPropertyAnalyzer
         return !$this->hasProperty($classReflection, $attributeName);
     }
 
+    public function hasPropertySetter(ClassReflection $classReflection, string $propertyName): bool
+    {
+        $accessorName = ucfirst($propertyName);
+
+        return $classReflection->hasMethod('set' . $accessorName);
+    }
+
+    public function hasPropertyGetter(ClassReflection $classReflection, string $propertyName): bool
+    {
+        $accessorName = ucfirst($propertyName);
+
+        return $classReflection->hasMethod('get' . $accessorName);
+    }
+
     private function findPublicWritableProperty(
         ClassReflection $classReflection,
         string $propertyName,
@@ -178,19 +192,5 @@ final class BaseObjectPropertyAnalyzer
     private function isValidPropertyName(string $name): bool
     {
         return preg_match('/^[A-Za-z_]\w*$/', $name) === 1;
-    }
-
-    private function hasPropertySetter(ClassReflection $classReflection, string $propertyName): bool
-    {
-        $accessorName = ucfirst($propertyName);
-
-        return $classReflection->hasMethod('set' . $accessorName);
-    }
-
-    private function hasPropertyGetter(ClassReflection $classReflection, string $propertyName): bool
-    {
-        $accessorName = ucfirst($propertyName);
-
-        return $classReflection->hasMethod('get' . $accessorName);
     }
 }

@@ -31,11 +31,13 @@ final class QueryAnalyzer
         QueryInterface::class,
     ];
 
+    private const METHOD_AS_ARRAY = 'asarray';
     private const METHOD_EMULATE_EXECUTION = 'emulateexecution';
     private const METHOD_FIND = 'find';
     private const METHOD_JOIN_WITH = 'joinwith';
 
     private const JOIN_WITH_TYPE_ARG_POSITION = 2;
+    private const PARAMETER_JOIN_TYPE = 'joinType';
 
     /** @var list<string> the lowercase names of the methods that can add rows without a row of the model's own table */
     private const FOREIGN_ROW_METHODS = ['from', 'join', 'rightjoin', 'union', 'withquery'];
@@ -65,6 +67,42 @@ final class QueryAnalyzer
         $declaringClass = $queryClass->getMethod($methodName, $scope)->getDeclaringClass();
 
         return in_array($declaringClass->getName(), [ActiveQuery::class, Query::class], true);
+    }
+
+    /**
+     * Whether the chain of calls that builds the query surely ends up with `asArray()` on. A method of the user's query
+     * class may turn it off, so only Yii's own methods may follow the call.
+     */
+    public function isAsArray(Expr $query, Scope $scope): bool
+    {
+        while ($query instanceof MethodCall && $query->name instanceof Identifier) {
+            $methodName = $query->name->toLowerString();
+            if (!$this->isYiiMethod($scope->getType($query->var), $methodName, $scope)) {
+                return false;
+            }
+
+            if ($methodName === self::METHOD_AS_ARRAY) {
+                $arg = $query->getArgs()[0] ?? null;
+
+                return $arg === null || (!$arg->unpack && $scope->getType($arg->value)->isTrue()->yes());
+            }
+
+            $query = $query->var;
+        }
+
+        return false;
+    }
+
+    /**
+     * Returns the expression that the chain of calls starts with, e.g. `Post::find()`.
+     */
+    public function getChainRoot(Expr $query): Expr
+    {
+        while ($query instanceof MethodCall) {
+            $query = $query->var;
+        }
+
+        return $query;
     }
 
     /**
@@ -99,28 +137,13 @@ final class QueryAnalyzer
     }
 
     /**
-     * Whether the `joinWith()` call leaves out the join type, a left join by default.
-     */
-    private function isLeftJoinWith(MethodCall $call): bool
-    {
-        $args = $call->getArgs();
-        foreach ($args as $arg) {
-            // Such an argument may be the join type
-            if ($arg->unpack || $arg->name !== null) {
-                return false;
-            }
-        }
-
-        return count($args) <= self::JOIN_WITH_TYPE_ARG_POSITION;
-    }
-
-    /**
      * Returns the calls that follow `find()` of a model in the chain by their lowercase names, or `null` when the chain
-     * starts with anything else or has a method of the user's query class, which may set up the query in any way.
+     * starts with anything else or has a method of the user's query class, which may set up the query in any way. The
+     * last call of a method comes first.
      *
      * @return array<string, non-empty-list<MethodCall>>|null
      */
-    private function findCallsAfterFind(Expr $query, Scope $scope): ?array
+    public function findCallsAfterFind(Expr $query, Scope $scope): ?array
     {
         $calls = [];
         while ($query instanceof MethodCall && $query->name instanceof Identifier) {
@@ -134,6 +157,26 @@ final class QueryAnalyzer
         }
 
         return $this->isFindCall($query, $scope) ? $calls : null;
+    }
+
+    /**
+     * Whether the `joinWith()` call leaves out the join type, a left join by default.
+     */
+    private function isLeftJoinWith(MethodCall $call): bool
+    {
+        $args = $call->getArgs();
+        foreach ($args as $arg) {
+            // The unpacked arguments may include the join type
+            if ($arg->unpack) {
+                return false;
+            }
+
+            if ($arg->name !== null && $arg->name->toString() === self::PARAMETER_JOIN_TYPE) {
+                return false;
+            }
+        }
+
+        return count($args) <= self::JOIN_WITH_TYPE_ARG_POSITION;
     }
 
     private function isFindCall(Expr $expr, Scope $scope): bool
