@@ -31,17 +31,8 @@ final class DbConnectionAnalyzer
     private const DRIVER_PGSQL = 'pgsql';
     private const DRIVER_SQLITE = 'sqlite';
 
-    private const CLASS_KEY = 'class';
-
-    private const PROPERTY_ATTRIBUTES = 'attributes';
-    private const PROPERTY_DRIVER_NAME = 'driverName';
-    private const PROPERTY_DSN = 'dsn';
-    private const PROPERTY_EMULATE_PREPARE = 'emulatePrepare';
-    private const PROPERTY_ENABLE_SLAVES = 'enableSlaves';
     private const PROPERTY_MASTER_CONFIG = 'masterConfig';
     private const PROPERTY_MASTERS = 'masters';
-    private const PROPERTY_PDO = 'pdo';
-    private const PROPERTY_PDO_CLASS = 'pdoClass';
     private const PROPERTY_SLAVE_CONFIG = 'slaveConfig';
     private const PROPERTY_SLAVES = 'slaves';
 
@@ -60,14 +51,14 @@ final class DbConnectionAnalyzer
 
     /** @var list<string> the properties read from the config, whose defaults a subclass may change */
     private const CONNECTION_PROPERTIES = [
-        self::PROPERTY_ATTRIBUTES,
-        self::PROPERTY_DSN,
-        self::PROPERTY_EMULATE_PREPARE,
-        self::PROPERTY_ENABLE_SLAVES,
+        'attributes',
+        'dsn',
+        'emulatePrepare',
+        'enableSlaves',
         self::PROPERTY_MASTER_CONFIG,
         self::PROPERTY_MASTERS,
-        self::PROPERTY_PDO,
-        self::PROPERTY_PDO_CLASS,
+        'pdo',
+        'pdoClass',
         self::PROPERTY_SLAVE_CONFIG,
         self::PROPERTY_SLAVES,
     ];
@@ -76,8 +67,8 @@ final class DbConnectionAnalyzer
     private const OPAQUE_CONFIG_KEYS = [
         '__construct()',
         'on afterOpen',
-        self::PROPERTY_PDO,
-        self::PROPERTY_PDO_CLASS,
+        'pdo',
+        'pdoClass',
     ];
 
     private ApplicationConfigAnalyzer $applicationConfigAnalyzer;
@@ -135,7 +126,7 @@ final class DbConnectionAnalyzer
     {
         // A query reads from a slave, or from the master when it runs in a transaction or no slave is available
         $results = [$this->checkConnection($config, $phpVersionType)];
-        if ((bool) ($config[self::PROPERTY_ENABLE_SLAVES] ?? true)) {
+        if ((bool) ($config['enableSlaves'] ?? true)) {
             $slaveConfigs = $this->getPoolConfigs($config, self::PROPERTY_SLAVES, self::PROPERTY_SLAVE_CONFIG);
             foreach ($slaveConfigs as $slaveConfig) {
                 $results[] = $this->checkConnection($slaveConfig, $phpVersionType);
@@ -172,7 +163,7 @@ final class DbConnectionAnalyzer
      */
     private function checkPdo(array $config, Type $phpVersionType): TrinaryLogic
     {
-        $attributes = $config[self::PROPERTY_ATTRIBUTES] ?? null;
+        $attributes = $config['attributes'] ?? null;
         $attributes = is_array($attributes) ? $attributes : [];
 
         // PDO itself converts the values, whatever the driver
@@ -200,7 +191,7 @@ final class DbConnectionAnalyzer
     private function checkMysql(array $config, array $attributes, Type $phpVersionType): TrinaryLogic
     {
         // `Connection::$emulatePrepare` overrides the attribute, and the driver emulates by default
-        $isEmulated = $config[self::PROPERTY_EMULATE_PREPARE] ?? $attributes[self::PDO_ATTR_EMULATE_PREPARES] ?? true;
+        $isEmulated = $config['emulatePrepare'] ?? $attributes[self::PDO_ATTR_EMULATE_PREPARES] ?? true;
         if (!(bool) $isEmulated) {
             return TrinaryLogic::createYes();
         }
@@ -217,13 +208,13 @@ final class DbConnectionAnalyzer
     private function resolveDriverName(array $config): ?string
     {
         // Not a string e.g. when it comes from an environment variable that isn't set during the analysis
-        $dsn = $config[self::PROPERTY_DSN] ?? null;
+        $dsn = $config['dsn'] ?? null;
         if (!is_string($dsn)) {
             return null;
         }
 
         $dsnDriverName = strtolower(explode(':', $dsn, 2)[0]);
-        $driverName = $config[self::PROPERTY_DRIVER_NAME] ?? $dsnDriverName;
+        $driverName = $config['driverName'] ?? $dsnDriverName;
 
         // PDO goes by the DSN and Yii by the driver name, so it takes both to know the attributes
         return is_string($driverName) && strtolower($driverName) === $dsnDriverName ? $dsnDriverName : null;
@@ -286,7 +277,7 @@ final class DbConnectionAnalyzer
 
         $sharedConfig = $config[$sharedConfigKey] ?? null;
         $sharedConfig = is_array($sharedConfig) ? $sharedConfig : [];
-        $sharedConfig[self::CLASS_KEY] ??= $this->containerDefinitionAnalyzer->findConfigClassName($config);
+        $sharedConfig['class'] ??= $this->containerDefinitionAnalyzer->findConfigClassName($config);
 
         return array_map(
             static fn($serverConfig): array => is_array($serverConfig) ? array_merge($sharedConfig, $serverConfig) : [],
