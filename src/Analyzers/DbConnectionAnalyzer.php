@@ -31,6 +31,11 @@ final class DbConnectionAnalyzer
     private const DRIVER_PGSQL = 'pgsql';
     private const DRIVER_SQLITE = 'sqlite';
 
+    private const PROPERTY_MASTER_CONFIG = 'masterConfig';
+    private const PROPERTY_MASTERS = 'masters';
+    private const PROPERTY_SLAVE_CONFIG = 'slaveConfig';
+    private const PROPERTY_SLAVES = 'slaves';
+
     private const PHP_VERSION_WITH_NATIVE_EMULATED_FETCHES = 80100;
 
     /** @var list<string> the methods that open a connection and set its PDO attributes */
@@ -50,12 +55,12 @@ final class DbConnectionAnalyzer
         'dsn',
         'emulatePrepare',
         'enableSlaves',
-        'masterConfig',
-        'masters',
+        self::PROPERTY_MASTER_CONFIG,
+        self::PROPERTY_MASTERS,
         'pdo',
         'pdoClass',
-        'slaveConfig',
-        'slaves',
+        self::PROPERTY_SLAVE_CONFIG,
+        self::PROPERTY_SLAVES,
     ];
 
     /** @var list<string> the config keys that may change the PDO attributes in a way the config doesn't tell */
@@ -68,13 +73,17 @@ final class DbConnectionAnalyzer
 
     private ApplicationConfigAnalyzer $applicationConfigAnalyzer;
 
+    private ContainerDefinitionAnalyzer $containerDefinitionAnalyzer;
+
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
     public function __construct(
         ApplicationConfigAnalyzer $applicationConfigAnalyzer,
+        ContainerDefinitionAnalyzer $containerDefinitionAnalyzer,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer
     ) {
         $this->applicationConfigAnalyzer = $applicationConfigAnalyzer;
+        $this->containerDefinitionAnalyzer = $containerDefinitionAnalyzer;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
     }
 
@@ -104,7 +113,8 @@ final class DbConnectionAnalyzer
         // A query reads from a slave, or from the master when it runs in a transaction or no slave is available
         $results = [$this->checkConnection($config, $phpVersionType)];
         if ((bool) ($config['enableSlaves'] ?? true)) {
-            foreach ($this->getPoolConfigs($config, 'slaves', 'slaveConfig') as $slaveConfig) {
+            $slaveConfigs = $this->getPoolConfigs($config, self::PROPERTY_SLAVES, self::PROPERTY_SLAVE_CONFIG);
+            foreach ($slaveConfigs as $slaveConfig) {
                 $results[] = $this->checkConnection($slaveConfig, $phpVersionType);
             }
         }
@@ -124,7 +134,8 @@ final class DbConnectionAnalyzer
         }
 
         $results = [];
-        foreach ($this->getPoolConfigs($config, 'masters', 'masterConfig') as $masterConfig) {
+        $masterConfigs = $this->getPoolConfigs($config, self::PROPERTY_MASTERS, self::PROPERTY_MASTER_CONFIG);
+        foreach ($masterConfigs as $masterConfig) {
             $results[] = $this->checkConnection($masterConfig, $phpVersionType);
         }
 
@@ -208,8 +219,8 @@ final class DbConnectionAnalyzer
             }
         }
 
-        $class = $this->getClassName($config);
-        $classReflection = is_string($class) ? (new ObjectType($class))->getClassReflection() : null;
+        $class = $this->containerDefinitionAnalyzer->findConfigClassName($config);
+        $classReflection = $class === null ? null : (new ObjectType($class))->getClassReflection();
 
         return $classReflection !== null && $this->hasBaseInitialization($classReflection);
     }
@@ -252,22 +263,11 @@ final class DbConnectionAnalyzer
 
         $sharedConfig = $config[$sharedConfigKey] ?? null;
         $sharedConfig = is_array($sharedConfig) ? $sharedConfig : [];
-        $sharedConfig += ['class' => $this->getClassName($config)];
+        $sharedConfig['class'] ??= $this->containerDefinitionAnalyzer->findConfigClassName($config);
 
         return array_map(
             static fn($serverConfig): array => is_array($serverConfig) ? array_merge($sharedConfig, $serverConfig) : [],
             array_values($pool)
         );
-    }
-
-    /**
-     * @param array<mixed> $config
-     *
-     * @return mixed
-     */
-    private function getClassName(array $config)
-    {
-        // `__class` takes precedence over `class`, as in `Yii::createObject()`
-        return $config['__class'] ?? $config['class'] ?? null;
     }
 }

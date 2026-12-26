@@ -103,10 +103,16 @@ final class ApplicationConfigAnalyzer
         $componentConfigs = [];
         foreach ($this->applicationConfigProvider->findConfigs($scope->getFile()) as $config) {
             $definition = $this->getComponents($config)[$id] ?? null;
-            $class = is_array($definition) ? $definition['__class'] ?? $definition['class'] ?? null : null;
-            $isComplete = is_string($class) && !$this->containerDefinitionAnalyzer->hasDefinition($class, $config);
+            if (!is_array($definition)) {
+                $componentConfigs[] = null;
 
-            $componentConfigs[] = is_array($definition) && $isComplete ? $definition : null;
+                continue;
+            }
+
+            $class = $this->containerDefinitionAnalyzer->findConfigClassName($definition);
+            $isComplete = $class !== null && !$this->containerDefinitionAnalyzer->hasDefinition($class, $config);
+
+            $componentConfigs[] = $isComplete ? $definition : null;
         }
 
         return $componentConfigs;

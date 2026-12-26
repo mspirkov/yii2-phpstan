@@ -72,10 +72,23 @@ final class ContainerDefinitionAnalyzer
             return $this->resolveCallableType($type);
         }
 
-        // `__class` takes precedence over `class`, as in `Yii::createObject()`
-        $class = is_array($type) ? $type['__class'] ?? $type['class'] ?? null : null;
+        $class = is_array($type) ? $this->findConfigClassName($type) : null;
 
-        return is_string($class) ? $this->resolveNamedType($class, $this->getDefinitions($config), []) : null;
+        return $class === null ? null : $this->resolveNamedType($class, $this->getDefinitions($config), []);
+    }
+
+    /**
+     * Returns the class that `Yii::createObject()` takes from the object config, or `null` when the config has none or
+     * it isn't a string.
+     *
+     * @param array<mixed> $objectConfig
+     */
+    public function findConfigClassName(array $objectConfig): ?string
+    {
+        // `__class` takes precedence over `class`, as in `Yii::createObject()`
+        $class = $objectConfig['__class'] ?? $objectConfig['class'] ?? null;
+
+        return is_string($class) ? $class : null;
     }
 
     /**
@@ -165,7 +178,9 @@ final class ContainerDefinitionAnalyzer
             return null;
         }
 
-        return $this->resolveNamedType($class, $definitions, $visited + [$id => true]);
+        $visited[$id] = true;
+
+        return $this->resolveNamedType($class, $definitions, $visited);
     }
 
     /**

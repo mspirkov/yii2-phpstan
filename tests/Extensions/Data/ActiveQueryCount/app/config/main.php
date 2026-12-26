@@ -10,8 +10,8 @@ use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryCount\ReconnectingC
 use yii\db\Connection;
 
 $mysql = ['class' => Connection::class, 'dsn' => 'mysql:host=localhost'];
-$native = $mysql + ['emulatePrepare' => false];
-$stringify = $mysql + ['attributes' => [PDO::ATTR_STRINGIFY_FETCHES => true]];
+$native = array_merge($mysql, ['emulatePrepare' => false]);
+$stringify = array_merge($mysql, ['attributes' => [PDO::ATTR_STRINGIFY_FETCHES => true]]);
 $slave = ['dsn' => 'mysql:host=slave', 'emulatePrepare' => false];
 
 return [
@@ -23,31 +23,34 @@ return [
     'components' => [
         'db' => $native,
         'mysql' => $mysql,
-        'mysqlAttribute' => $mysql + ['attributes' => [PDO::ATTR_EMULATE_PREPARES => false]],
-        'mysqlOverriddenAttribute' => $mysql + [
+        'mysqlAttribute' => array_merge($mysql, ['attributes' => [PDO::ATTR_EMULATE_PREPARES => false]]),
+        'mysqlOverriddenAttribute' => array_merge($mysql, [
             'emulatePrepare' => true,
             'attributes' => [PDO::ATTR_EMULATE_PREPARES => false],
-        ],
+        ]),
         'stringify' => $stringify,
         'pgsql' => ['__class' => Connection::class, 'dsn' => 'pgsql:host=localhost', 'driverName' => 'PgSQL'],
         'sqlite' => ['class' => Connection::class, 'dsn' => 'sqlite::memory:'],
-        'reconnecting' => ['class' => ReconnectingConnection::class] + $native,
-        'slaves' => $native + ['slaveConfig' => ['emulatePrepare' => false], 'slaves' => [['dsn' => 'mysql:host=slave']]],
-        'mixedSlaves' => $stringify + ['slaves' => [$slave]],
-        'disabledSlaves' => $stringify + ['enableSlaves' => false, 'slaves' => [$slave]],
+        'reconnecting' => array_merge($native, ['class' => ReconnectingConnection::class]),
+        'slaves' => array_merge($native, [
+            'slaveConfig' => ['emulatePrepare' => false],
+            'slaves' => [['dsn' => 'mysql:host=slave']],
+        ]),
+        'mixedSlaves' => array_merge($stringify, ['slaves' => [$slave]]),
+        'disabledSlaves' => array_merge($stringify, ['enableSlaves' => false, 'slaves' => [$slave]]),
         'masters' => ['class' => Connection::class, 'masters' => [$slave, $slave]],
         'mixedMasters' => ['class' => Connection::class, 'masters' => [$slave, ['dsn' => 'sqlite::memory:']]],
-        'invalidSlave' => $native + ['slaves' => ['mysql:host=slave']],
+        'invalidSlave' => array_merge($native, ['slaves' => ['mysql:host=slave']]),
 
         'sqlsrv' => ['class' => Connection::class, 'dsn' => 'sqlsrv:Server=localhost'],
         'withoutDsn' => ['class' => Connection::class, 'dsn' => false],
-        'otherDriver' => $native + ['driverName' => 'pgsql'],
-        'afterOpen' => $native + ['on afterOpen' => static function (): void {}],
-        'initializing' => ['class' => InitializingConnection::class] + $native,
-        'configuring' => ['class' => ConfiguringConnection::class] + $native,
+        'otherDriver' => array_merge($native, ['driverName' => 'pgsql']),
+        'afterOpen' => array_merge($native, ['on afterOpen' => static function (): void {}]),
+        'initializing' => array_merge($native, ['class' => InitializingConnection::class]),
+        'configuring' => array_merge($native, ['class' => ConfiguringConnection::class]),
         'emulating' => ['class' => EmulatingConnection::class, 'dsn' => 'mysql:host=localhost'],
-        'container' => ['class' => ContainerConnection::class] + $native,
-        'undefinedClass' => ['class' => 'app\\db\\Undefined'] + $native,
+        'container' => array_merge($native, ['class' => ContainerConnection::class]),
+        'undefinedClass' => array_merge($native, ['class' => 'app\\db\\Undefined']),
         'closure' => static fn(): Connection => new Connection($native),
     ],
 ];
