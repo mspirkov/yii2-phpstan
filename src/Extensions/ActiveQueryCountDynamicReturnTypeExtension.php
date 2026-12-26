@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Extensions;
 
+use MSpirkov\Yii2\PHPStan\Analyzers\ActiveRecordRelationAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\DbConnectionAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Resolvers\DbConnectionComponentResolver;
@@ -32,6 +33,8 @@ final class ActiveQueryCountDynamicReturnTypeExtension implements DynamicMethodR
     /** @var list<string> the methods through which `count()` runs the query */
     private const QUERY_METHODS = ['createCommand', 'queryScalar'];
 
+    private ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer;
+
     private DbConnectionAnalyzer $dbConnectionAnalyzer;
 
     private DbConnectionComponentResolver $dbConnectionComponentResolver;
@@ -39,10 +42,12 @@ final class ActiveQueryCountDynamicReturnTypeExtension implements DynamicMethodR
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
     public function __construct(
+        ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer,
         DbConnectionAnalyzer $dbConnectionAnalyzer,
         DbConnectionComponentResolver $dbConnectionComponentResolver,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer
     ) {
+        $this->activeRecordRelationAnalyzer = $activeRecordRelationAnalyzer;
         $this->dbConnectionAnalyzer = $dbConnectionAnalyzer;
         $this->dbConnectionComponentResolver = $dbConnectionComponentResolver;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
@@ -124,7 +129,7 @@ final class ActiveQueryCountDynamicReturnTypeExtension implements DynamicMethodR
         }
 
         $ids = [];
-        $modelType = $queryType->getTemplateType(ActiveQuery::class, 'T');
+        $modelType = $this->activeRecordRelationAnalyzer->getQueryModelType($queryType);
         foreach ($modelType->getObjectClassReflections() as $modelClass) {
             $ids[] = $this->dbConnectionComponentResolver->resolveModel($modelClass);
         }
