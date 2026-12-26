@@ -22,7 +22,6 @@ use PHPStan\Reflection\ParametersAcceptorSelector;
 use PHPStan\Type\NullType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
-use PHPStan\Type\TypeUtils;
 use yii\base\Application;
 use yii\base\Model;
 
@@ -89,6 +88,42 @@ final class ArrayHelperValueResolver
         }
 
         return $this->resolveKey($arrayType, $keyType, $defaultType, $scope, $arrayExpr);
+    }
+
+    /**
+     * The type of a property that is read from outside the class of the object, or `null` when it can't be told.
+     *
+     * @param Expr|null $objectExpr The expression that `$objectType` is the type of, if there is one
+     */
+    public function resolveProperty(Type $objectType, string $name, Scope $scope, ?Expr $objectExpr): ?Type
+    {
+        $configuredType = $this->resolveConfiguredApplicationProperty($objectType, $name, $scope);
+        if ($configuredType !== null) {
+            return $configuredType;
+        }
+
+        // A declared property that isn't public is read through `__get()` from outside the class, but directly by
+        // `offsetGet()` of a model, so its type depends on how it's looked up
+        if ($this->baseObjectPropertyAnalyzer->hasNonPublicDeclaredProperty($objectType, $name)) {
+            return null;
+        }
+
+        if ($this->hasRuntimeAttributes($objectType, $name)) {
+            return null;
+        }
+
+        // `getValue()` reads the property from outside the class
+        $propertyType = $this->baseObjectPropertyAnalyzer->findPublicReadableType($objectType, $name, $scope);
+        if ($propertyType === null) {
+            return null;
+        }
+
+        // An identifier can't be empty, while a dynamic property's name can
+        $propertyFetch = $objectExpr !== null && $name !== ''
+            ? new PropertyFetch($objectExpr, new Identifier($name))
+            : null;
+
+        return $this->narrowToFetchedType($propertyType, $propertyFetch, $scope);
     }
 
     private function resolveKeyPath(
@@ -169,7 +204,7 @@ final class ArrayHelperValueResolver
             $types[] = $memberType->getIterableValueType();
         }
 
-        foreach ($this->getNonArrayMemberTypes($arrayType) as $memberType) {
+        foreach ($this->arrayHelperAnalyzer->getNonArrayMemberTypes($arrayType) as $memberType) {
             if (!$this->hasNoElements($memberType)) {
                 return null;
             }
@@ -199,7 +234,7 @@ final class ArrayHelperValueResolver
         }
 
         $types = [$arrayElementType];
-        foreach ($this->getNonArrayMemberTypes($arrayType) as $memberType) {
+        foreach ($this->arrayHelperAnalyzer->getNonArrayMemberTypes($arrayType) as $memberType) {
             $type = $this->resolveConstantKeyOfNonArray(
                 $memberType,
                 (string) $key,
@@ -333,37 +368,6 @@ final class ArrayHelperValueResolver
         return $this->resolveProperty($objectType, $name, $scope, $objectExpr);
     }
 
-    private function resolveProperty(Type $objectType, string $name, Scope $scope, ?Expr $objectExpr): ?Type
-    {
-        $configuredType = $this->resolveConfiguredApplicationProperty($objectType, $name, $scope);
-        if ($configuredType !== null) {
-            return $configuredType;
-        }
-
-        // A declared property that isn't public is read through `__get()` from outside the class, but directly by
-        // `offsetGet()` of a model, so its type depends on how it's looked up
-        if ($this->baseObjectPropertyAnalyzer->hasNonPublicDeclaredProperty($objectType, $name)) {
-            return null;
-        }
-
-        if ($this->hasRuntimeAttributes($objectType, $name)) {
-            return null;
-        }
-
-        // `getValue()` reads the property from outside the class
-        $propertyType = $this->baseObjectPropertyAnalyzer->findPublicReadableType($objectType, $name, $scope);
-        if ($propertyType === null) {
-            return null;
-        }
-
-        // An identifier can't be empty, while a dynamic property's name can
-        $propertyFetch = $objectExpr !== null && $name !== ''
-            ? new PropertyFetch($objectExpr, new Identifier($name))
-            : null;
-
-        return $this->narrowToFetchedType($propertyType, $propertyFetch, $scope);
-    }
-
     /**
      * Whether a model may have the property as an attribute defined at runtime, which `DynamicModel::__get()` reads
      * before a getter, and its elements before a dotted path. A declared property is read without `__get()`.
@@ -458,21 +462,6 @@ final class ArrayHelperValueResolver
     private function getArrayMemberTypes(Type $type): array
     {
         return $this->arrayHelperAnalyzer->keepArrays($type)->getArrays();
-    }
-
-    /**
-     * The members of a union other than arrays.
-     *
-     * @return list<Type>
-     */
-    private function getNonArrayMemberTypes(Type $type): array
-    {
-        $nonArrayType = $this->arrayHelperAnalyzer->removeArrays($type);
-
-        return array_values(array_filter(
-            TypeUtils::flattenTypes($nonArrayType),
-            fn(Type $memberType): bool => !$this->expressionTypeAnalyzer->isNever($memberType)
-        ));
     }
 
     /**
