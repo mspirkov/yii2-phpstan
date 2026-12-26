@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
+use MSpirkov\Yii2\PHPStan\Resolvers\DbConnectionComponentResolver;
+use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\TrinaryLogic;
@@ -11,6 +13,7 @@ use PHPStan\Type\IntegerRangeType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use yii\base\BaseObject;
+use yii\db\ActiveQuery;
 use yii\db\Connection;
 
 /**
@@ -75,26 +78,55 @@ final class DbConnectionAnalyzer
 
     private ContainerDefinitionAnalyzer $containerDefinitionAnalyzer;
 
+    private DbConnectionComponentResolver $dbConnectionComponentResolver;
+
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
     public function __construct(
         ApplicationConfigAnalyzer $applicationConfigAnalyzer,
         ContainerDefinitionAnalyzer $containerDefinitionAnalyzer,
+        DbConnectionComponentResolver $dbConnectionComponentResolver,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer
     ) {
         $this->applicationConfigAnalyzer = $applicationConfigAnalyzer;
         $this->containerDefinitionAnalyzer = $containerDefinitionAnalyzer;
+        $this->dbConnectionComponentResolver = $dbConnectionComponentResolver;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
     }
 
     /**
-     * Whether the connection components return integers as `int` (yes) or as strings (no) under the configs for the code
-     * in the scope's file. Maybe when a component is unknown, or the configs don't tell or differ.
+     * Whether the connection that a call like `count()` runs the `ActiveQuery` on returns integers as `int` (yes) or as
+     * strings (no) under the configs for the code in the scope's file. Maybe when the connection is unknown, or the
+     * configs don't tell or differ.
      *
-     * @param list<string|null> $componentIds with `null` for an unknown component
+     * @param list<string> $queryMethods the methods through which the call runs the query
+     *
+     * @return TrinaryLogic|null `null` when the query may be of several classes or its class overrides these methods,
+     * so that the call may return anything
      */
-    public function areIntegersNative(array $componentIds, Scope $scope): TrinaryLogic
-    {
+    public function areIntegersNative(
+        MethodCall $methodCall,
+        int $dbArgPosition,
+        array $queryMethods,
+        Scope $scope
+    ): ?TrinaryLogic {
+        $queryType = $scope->getType($methodCall->var);
+        $queryClass = $this->expressionTypeAnalyzer->getSingleClassReflectionOfType($queryType, ActiveQuery::class);
+        if ($queryClass === null) {
+            return null;
+        }
+
+        if (!$this->expressionTypeAnalyzer->hasMethodsOf($queryClass, ActiveQuery::class, $queryMethods)) {
+            return null;
+        }
+
+        $componentIds = $this->dbConnectionComponentResolver->resolveQueryCall(
+            $methodCall,
+            $dbArgPosition,
+            $queryType,
+            $scope
+        );
+
         $results = [];
         foreach ($componentIds as $componentId) {
             $results[] = $componentId === null

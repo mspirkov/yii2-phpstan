@@ -1,0 +1,8 @@
+parameters:
+	mspirkovYii2:
+		applicationConfigs:
+			-
+				paths:
+					- tests/Extensions/Data/ActiveQuerySumAverage
+				files:
+					- tests/Extensions/Data/ActiveQuerySumAverage/config/main.php
