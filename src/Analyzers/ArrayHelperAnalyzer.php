@@ -12,6 +12,7 @@ use PHPStan\Reflection\ClassReflection;
 use PHPStan\TrinaryLogic;
 use PHPStan\Type\Accessory\HasOffsetType;
 use PHPStan\Type\ArrayType;
+use PHPStan\Type\Constant\ConstantArrayType;
 use PHPStan\Type\Constant\ConstantIntegerType;
 use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\MixedType;
@@ -23,7 +24,8 @@ use yii\helpers\BaseArrayHelper;
 
 /**
  * Checks the calls of the `BaseArrayHelper` methods whose lookup rules the type extensions follow, separates the arrays
- * those methods look keys up in from the other values, and resolves the keys that `keyExists()` looks up.
+ * those methods look keys up in from the other values, tells what keys the arrays have, and resolves the keys that
+ * `keyExists()` looks up.
  *
  * @internal
  */
@@ -31,6 +33,7 @@ final class ArrayHelperAnalyzer
 {
     public const METHOD_GET_COLUMN = 'getColumn';
     public const METHOD_GET_VALUE = 'getValue';
+    public const METHOD_IS_INDEXED = 'isIndexed';
     public const METHOD_KEY_EXISTS = 'keyExists';
     public const METHOD_MAP = 'map';
     public const METHOD_MERGE = 'merge';
@@ -174,6 +177,30 @@ final class ArrayHelperAnalyzer
     }
 
     /**
+     * Whether the arrays of the type have a string key.
+     */
+    public function hasStringKey(Type $arrayType): TrinaryLogic
+    {
+        return $this->hasKeyMatching($arrayType, static fn(Type $keyType): TrinaryLogic => $keyType->isString());
+    }
+
+    /**
+     * Resolves a check of an array that returns `false` for a value that isn't an array.
+     *
+     * @param callable(Type): TrinaryLogic $check gets the arrays of the type
+     */
+    public function checkArrays(Type $type, callable $check): TrinaryLogic
+    {
+        if ($type->isArray()->no()) {
+            return TrinaryLogic::createNo();
+        }
+
+        $result = $check($this->keepArrays($type));
+
+        return $type->isArray()->yes() ? $result : TrinaryLogic::extremeIdentity($result, TrinaryLogic::createNo());
+    }
+
+    /**
      * The arrays of the type, without its other values. The arrays stay a single type, so what is known about the keys
      * of all of them, e.g. after `isset()`, isn't lost.
      */
@@ -218,6 +245,52 @@ final class ArrayHelperAnalyzer
         $offset = array_key_first([$key => null]);
 
         return is_int($offset) ? new ConstantIntegerType($offset) : new ConstantStringType($offset);
+    }
+
+    /**
+     * @param callable(Type): TrinaryLogic $matchKey
+     */
+    private function hasKeyMatching(Type $arrayType, callable $matchKey): TrinaryLogic
+    {
+        if ($arrayType->isIterableAtLeastOnce()->no()) {
+            return TrinaryLogic::createNo();
+        }
+
+        $matches = $matchKey($arrayType->getIterableKeyType());
+        if ($matches->no()) {
+            return TrinaryLogic::createNo();
+        }
+
+        if ($matches->yes()) {
+            return $arrayType->isIterableAtLeastOnce();
+        }
+
+        if (!$arrayType->isConstantArray()->yes()) {
+            return TrinaryLogic::createMaybe();
+        }
+
+        // Keys of both types: every shape needs a required key that matches
+        foreach ($arrayType->getConstantArrays() as $shape) {
+            if (!$this->hasRequiredKeyMatching($shape, $matchKey)) {
+                return TrinaryLogic::createMaybe();
+            }
+        }
+
+        return TrinaryLogic::createYes();
+    }
+
+    /**
+     * @param callable(Type): TrinaryLogic $matchKey
+     */
+    private function hasRequiredKeyMatching(ConstantArrayType $shape, callable $matchKey): bool
+    {
+        foreach ($shape->getKeyTypes() as $index => $keyType) {
+            if (!$shape->isOptionalKey($index) && $matchKey($keyType)->yes()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -378,6 +378,18 @@ ArrayHelper::getValue($post, 'author.name');            // string|null for a nul
 ArrayHelper::getValue($app, 'db');                      // the class of the db component in the config
 ```
 
+### `ArrayHelper::isIndexed()` return type
+
+Resolves to `true` or `false` when the array type tells what keys the array has.
+
+```php
+/** @var array{id: int, name: string} $row */
+ArrayHelper::isIndexed($row);       // false instead of bool
+
+/** @var list<int> $ids */
+ArrayHelper::isIndexed($ids, true); // true instead of bool
+```
+
 ### `ArrayHelper::keyExists()`
 
 Resolves to `true` or `false` when the array type tells whether the key exists, and narrows the array after the check, like `array_key_exists()`. A case-insensitive check, with `$caseSensitive` set to `false`, stays `bool` and doesn't narrow the array, since the key it finds may differ in case from the one passed.
