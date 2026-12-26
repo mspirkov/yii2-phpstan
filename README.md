@@ -392,6 +392,19 @@ if (ArrayHelper::keyExists('email', $row)) {
 }
 ```
 
+### `ArrayHelper::map()` return type
+
+Resolves the keys, the values and the groups of the map.
+
+```php
+/** @var list<array{id: int, name: string, type: string}> $rows */
+ArrayHelper::map($rows, 'id', 'name');         // array<int, string> instead of array
+ArrayHelper::map($rows, 'id', 'name', 'type'); // array<string, non-empty-array<int, string>> instead of array
+
+/** @var list<Post> $posts */
+ArrayHelper::map($posts, 'id', 'author.name'); // array<int, string|null> for a nullable `author` relation
+```
+
 ### Attached behaviors
 
 Makes the behaviors attached by `attachBehavior()` / `attachBehaviors()` available on the component, through their methods and properties and through `getBehavior()`, until `detachBehavior()` / `detachBehaviors()`.

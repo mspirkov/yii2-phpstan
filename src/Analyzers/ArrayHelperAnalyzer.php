@@ -18,6 +18,7 @@ use PHPStan\Type\MixedType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
+use PHPStan\Type\TypeUtils;
 use yii\helpers\BaseArrayHelper;
 
 /**
@@ -31,6 +32,7 @@ final class ArrayHelperAnalyzer
     public const METHOD_GET_COLUMN = 'getColumn';
     public const METHOD_GET_VALUE = 'getValue';
     public const METHOD_KEY_EXISTS = 'keyExists';
+    public const METHOD_MAP = 'map';
     public const METHOD_MERGE = 'merge';
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
@@ -41,14 +43,14 @@ final class ArrayHelperAnalyzer
     }
 
     /**
-     * Whether the call passes the two or three arguments that `getValue()`, `getColumn()` and `keyExists()` take,
-     * without unpacking them.
+     * Whether the call passes as many arguments as the method takes, without unpacking them. `getValue()`,
+     * `getColumn()` and `keyExists()` take two or three.
      */
-    public function hasPlainArguments(StaticCall $methodCall): bool
+    public function hasPlainArguments(StaticCall $methodCall, int $minCount = 2, int $maxCount = 3): bool
     {
         $args = $methodCall->getArgs();
         $count = count($args);
-        if ($count < 2 || $count > 3) {
+        if ($count < $minCount || $count > $maxCount) {
             return false;
         }
 
@@ -186,6 +188,21 @@ final class ArrayHelperAnalyzer
     public function removeArrays(Type $type): Type
     {
         return TypeCombinator::remove($type, $this->createAnyArrayType());
+    }
+
+    /**
+     * The members of a union other than arrays.
+     *
+     * @return list<Type>
+     */
+    public function getNonArrayMemberTypes(Type $type): array
+    {
+        $nonArrayType = $this->removeArrays($type);
+
+        return array_values(array_filter(
+            TypeUtils::flattenTypes($nonArrayType),
+            fn(Type $memberType): bool => !$this->expressionTypeAnalyzer->isNever($memberType)
+        ));
     }
 
     /**
