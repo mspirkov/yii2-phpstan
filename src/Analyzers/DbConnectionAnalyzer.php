@@ -191,8 +191,8 @@ final class DbConnectionAnalyzer
     private function checkMysql(array $config, array $attributes, Type $phpVersionType): TrinaryLogic
     {
         // `Connection::$emulatePrepare` overrides the attribute, and the driver emulates by default
-        $isEmulated = $config['emulatePrepare'] ?? $attributes[self::PDO_ATTR_EMULATE_PREPARES] ?? true;
-        if (!(bool) $isEmulated) {
+        $isEmulated = (bool) ($config['emulatePrepare'] ?? $attributes[self::PDO_ATTR_EMULATE_PREPARES] ?? true);
+        if (!$isEmulated) {
             return TrinaryLogic::createYes();
         }
 
