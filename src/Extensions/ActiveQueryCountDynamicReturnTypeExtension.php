@@ -63,9 +63,12 @@ final class ActiveQueryCountDynamicReturnTypeExtension implements DynamicMethodR
 
     public function isMethodSupported(MethodReflection $methodReflection): bool
     {
+        if ($methodReflection->getName() !== self::METHOD_COUNT) {
+            return false;
+        }
+
         // A query class that overrides the method, or declares its type in a `@method` tag, keeps its own type
-        return $methodReflection->getName() === self::METHOD_COUNT
-            && $methodReflection->getDeclaringClass()->getName() === Query::class;
+        return $methodReflection->getDeclaringClass()->getName() === Query::class;
     }
 
     public function getTypeFromMethodCall(

@@ -142,7 +142,10 @@ final class QueryAnalyzer
             return false;
         }
 
-        return $expr->name->toLowerString() === self::METHOD_FIND
-            && $this->expressionTypeAnalyzer->isClassNameOf($scope->resolveName($expr->class), ActiveRecord::class);
+        if ($expr->name->toLowerString() !== self::METHOD_FIND) {
+            return false;
+        }
+
+        return $this->expressionTypeAnalyzer->isClassNameOf($scope->resolveName($expr->class), ActiveRecord::class);
     }
 }

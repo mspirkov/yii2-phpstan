@@ -81,9 +81,12 @@ final class ActiveQueryScalarDynamicReturnTypeExtension implements DynamicMethod
 
     public function isMethodSupported(MethodReflection $methodReflection): bool
     {
+        if ($methodReflection->getName() !== self::METHOD_SCALAR) {
+            return false;
+        }
+
         // A query class that overrides the method, or declares its type in a `@method` tag, keeps its own type
-        return $methodReflection->getName() === self::METHOD_SCALAR
-            && $methodReflection->getDeclaringClass()->getName() === Query::class;
+        return $methodReflection->getDeclaringClass()->getName() === Query::class;
     }
 
     public function getTypeFromMethodCall(
@@ -134,8 +137,11 @@ final class ActiveQueryScalarDynamicReturnTypeExtension implements DynamicMethod
         }
 
         // `emulateExecution()` makes the result `null` whatever the column
-        return $this->queryAnalyzer->canEmulateExecution($query, $scope)
-            || $this->queryAnalyzer->canHaveForeignRows($query, $scope);
+        if ($this->queryAnalyzer->canEmulateExecution($query, $scope)) {
+            return true;
+        }
+
+        return $this->queryAnalyzer->canHaveForeignRows($query, $scope);
     }
 
     /**
