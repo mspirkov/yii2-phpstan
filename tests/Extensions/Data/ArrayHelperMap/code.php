@@ -16,8 +16,8 @@ use function PHPStan\Testing\assertType;
 /**
  * Names without a dot are read through `array_column()`.
  *
- * @param list<array{id: int, code: string, name: string|null, email?: float, 5: bool}> $rows
- * @param non-empty-list<array{id: int, name: string, email?: float}> $nonEmpty
+ * @param list<array{id: int, code: string, name: string|null, email?: string, 5: bool}> $rows
+ * @param non-empty-list<array{id: int, name: string, email?: string}> $nonEmpty
  * @param list<array{id: int, name: string}|null> $nullableRows
  * @param array<int, array<string, int>> $maps
  * @param 'id'|'code' $unionName
@@ -33,12 +33,12 @@ function arrayColumns(array $rows, array $nonEmpty, array $nullableRows, array $
     assertType('array<int, int>', ArrayHelper::map($maps, 'id', 'count'));
 
     // A row without the value is skipped, and one without the key gets the next integer
-    assertType('array<int, float>', ArrayHelper::map($rows, 'id', 'email'));
+    assertType('array<int, string>', ArrayHelper::map($rows, 'id', 'email'));
     assertType('array<int, int>', ArrayHelper::map($rows, 'missing', 'id'));
     assertType('array{}', ArrayHelper::map($rows, 'id', 'missing'));
 
     assertType('non-empty-array<int, string>', ArrayHelper::map($nonEmpty, 'id', 'name'));
-    assertType('array<int, float>', ArrayHelper::map($nonEmpty, 'id', 'email'));
+    assertType('array<int, string>', ArrayHelper::map($nonEmpty, 'id', 'email'));
     assertType('array{}', ArrayHelper::map([], 'id', 'name'));
 }
 
