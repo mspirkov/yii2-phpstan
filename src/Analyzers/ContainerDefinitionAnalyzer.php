@@ -79,6 +79,16 @@ final class ContainerDefinitionAnalyzer
     }
 
     /**
+     * Whether the container of the config has a definition for the ID, e.g. default property values of a class.
+     *
+     * @param array<mixed> $config
+     */
+    public function hasDefinition(string $id, array $config): bool
+    {
+        return array_key_exists($id, $this->getDefinitions($config));
+    }
+
+    /**
      * Returns the definitions and singletons of the config's `container` by ID, without the constructor parameters
      * that `Container::setDefinitions()` takes in a list of a definition and its parameters.
      *

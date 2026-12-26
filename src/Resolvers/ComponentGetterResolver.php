@@ -11,7 +11,6 @@ use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
-use PhpParser\Node\Stmt\Return_;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\InitializerExprContext;
 use PHPStan\Reflection\InitializerExprTypeResolver;
@@ -68,18 +67,8 @@ final class ComponentGetterResolver
      */
     private function resolveDeclaration(ClassReflection $declaringClass, string $methodName): ?array
     {
-        $method = $this->classNodeFinder->findMethod($declaringClass, $methodName);
-        if ($method === null) {
-            return null;
-        }
-
         // A body that does more than return the component may return something else
-        $stmts = $method->stmts ?? [];
-        if (count($stmts) !== 1 || !$stmts[0] instanceof Return_) {
-            return null;
-        }
-
-        $call = $stmts[0]->expr;
+        $call = $this->classNodeFinder->findSingleReturnExpression($declaringClass, $methodName);
         if (!$this->isGetCallOnThis($call)) {
             return null;
         }
