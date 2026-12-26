@@ -33,9 +33,9 @@ function models(): void
     assertType('int<0, max>', Post::find()->count());
     assertType('int<0, max>', Post::find()->where(['id' => 1])->count('DISTINCT id'));
     assertType('int<0, max>', Post::find()->count('*', null));
-    assertType('0|numeric-string', PropertyPost::find()->count());
-    assertType('0|numeric-string', GetPost::find()->count());
-    assertType('0|numeric-string', InheritedPost::find()->count());
+    assertType('numeric-string', PropertyPost::find()->count());
+    assertType('numeric-string', GetPost::find()->count());
+    assertType('numeric-string', InheritedPost::find()->count());
 }
 
 /**
@@ -50,9 +50,9 @@ function unions(ActiveQuery $sameType, ActiveQuery $differentTypes): void
 
 function connections(): void
 {
-    assertType('0|numeric-string', Post::find()->count('*', Yii::$app->get('stringify')));
-    assertType('0|numeric-string', Post::find()->count('*', GetPost::getDb()));
-    assertType('0|numeric-string', Post::find()->count(db: Yii::$app->stringify));
+    assertType('numeric-string', Post::find()->count('*', Yii::$app->get('stringify')));
+    assertType('numeric-string', Post::find()->count('*', GetPost::getDb()));
+    assertType('numeric-string', Post::find()->count(db: Yii::$app->stringify));
     assertType('int<0, max>', GetPost::find()->count('*', Yii::$app->getDb()));
     assertType('int<0, max>', GetPost::find()->count('*', Post::getDb()));
 }

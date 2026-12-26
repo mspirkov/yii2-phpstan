@@ -1,0 +1,8 @@
+parameters:
+	mspirkovYii2:
+		applicationConfigs:
+			-
+				paths:
+					- tests/Extensions/Data/ActiveQueryScalar
+				files:
+					- tests/Extensions/Data/ActiveQueryScalar/config/main.php

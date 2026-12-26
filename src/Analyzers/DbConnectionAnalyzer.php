@@ -88,10 +88,24 @@ final class DbConnectionAnalyzer
     }
 
     /**
-     * Whether the connection component returns integers as `int` (yes) or as strings (no) under the configs for the code
-     * in the scope's file. Maybe when the configs don't tell or differ.
+     * Whether the connection components return integers as `int` (yes) or as strings (no) under the configs for the code
+     * in the scope's file. Maybe when a component is unknown, or the configs don't tell or differ.
+     *
+     * @param list<string|null> $componentIds with `null` for an unknown component
      */
-    public function areIntegersNative(string $componentId, Scope $scope): TrinaryLogic
+    public function areIntegersNative(array $componentIds, Scope $scope): TrinaryLogic
+    {
+        $results = [];
+        foreach ($componentIds as $componentId) {
+            $results[] = $componentId === null
+                ? TrinaryLogic::createMaybe()
+                : $this->checkComponentId($componentId, $scope);
+        }
+
+        return $results === [] ? TrinaryLogic::createMaybe() : TrinaryLogic::extremeIdentity(...$results);
+    }
+
+    private function checkComponentId(string $componentId, Scope $scope): TrinaryLogic
     {
         $phpVersionType = $scope->getPhpVersion()->getType();
 
