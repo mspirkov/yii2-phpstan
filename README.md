@@ -372,6 +372,8 @@ The examples below use these connections and this model:
 /**
  * @property int $id
  * @property string $title
+ * @property int $views
+ * @property string $rating a decimal column
  */
 class Post extends ActiveRecord {}
 ```
@@ -406,6 +408,18 @@ Post::find()->select('id')->scalar();                 // int|false
 Post::find()->select('id')->scalar(Yii::$app->stats); // numeric-string|false
 $query->select('id')->scalar();                       // int|false|null, where null comes from emulateExecution()
 Post::find()->select('MAX(id)')->scalar();            // int|string|false|null, not a plain attribute
+```
+
+#### `sum()` and `average()`
+
+Resolve by the `@property` type of the attribute to the types in which the drivers return the result, with `null` for no rows.
+
+```php
+Post::find()->sum('views');                   // int|numeric-string|null instead of mixed
+Post::find()->average('views');               // numeric-string|null
+Post::find()->sum('views', Yii::$app->stats); // numeric-string|null
+Post::find()->average('rating');              // float|string|null, also for a float attribute
+Post::find()->sum('LENGTH(title)');           // mixed, not a plain attribute
 ```
 
 ### `ArrayHelper::getColumn()` return type
