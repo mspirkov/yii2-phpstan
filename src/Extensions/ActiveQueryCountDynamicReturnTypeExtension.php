@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Extensions;
 
 use MSpirkov\Yii2\PHPStan\Analyzers\DbConnectionAnalyzer;
-use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer;
-use MSpirkov\Yii2\PHPStan\Resolvers\DbConnectionComponentResolver;
 use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
@@ -38,21 +36,13 @@ final class ActiveQueryCountDynamicReturnTypeExtension implements DynamicMethodR
 
     private DbConnectionAnalyzer $dbConnectionAnalyzer;
 
-    private DbConnectionComponentResolver $dbConnectionComponentResolver;
-
-    private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
-
     private QueryAnalyzer $queryAnalyzer;
 
     public function __construct(
         DbConnectionAnalyzer $dbConnectionAnalyzer,
-        DbConnectionComponentResolver $dbConnectionComponentResolver,
-        ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         QueryAnalyzer $queryAnalyzer
     ) {
         $this->dbConnectionAnalyzer = $dbConnectionAnalyzer;
-        $this->dbConnectionComponentResolver = $dbConnectionComponentResolver;
-        $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->queryAnalyzer = $queryAnalyzer;
     }
 
@@ -76,24 +66,16 @@ final class ActiveQueryCountDynamicReturnTypeExtension implements DynamicMethodR
         MethodCall $methodCall,
         Scope $scope
     ): ?Type {
-        $queryType = $scope->getType($methodCall->var);
-        $queryClass = $this->expressionTypeAnalyzer->getSingleClassReflectionOfType($queryType, ActiveQuery::class);
-        if ($queryClass === null) {
-            return null;
-        }
-
-        if (!$this->expressionTypeAnalyzer->hasMethodsOf($queryClass, ActiveQuery::class, self::QUERY_METHODS)) {
-            return null;
-        }
-
-        $connectionIds = $this->dbConnectionComponentResolver->resolveQueryCall(
+        $areIntegersNative = $this->dbConnectionAnalyzer->areIntegersNative(
             $methodCall,
             self::DB_ARG_POSITION,
-            $queryType,
+            self::QUERY_METHODS,
             $scope
         );
 
-        $areIntegersNative = $this->dbConnectionAnalyzer->areIntegersNative($connectionIds, $scope);
+        if ($areIntegersNative === null) {
+            return null;
+        }
 
         $types = [];
         if (!$areIntegersNative->no()) {
