@@ -1,0 +1,17 @@
+parameters:
+	phpVersion:
+		min: 70400
+		max: 80699
+	mspirkovYii2:
+		applicationConfigs:
+			-
+				paths:
+					- tests/Extensions/Data/ActiveQueryCount/app
+					- tests/Extensions/Data/ActiveQueryCount/shared
+				files:
+					- tests/Extensions/Data/ActiveQueryCount/app/config/main.php
+			-
+				paths:
+					- tests/Extensions/Data/ActiveQueryCount/shared
+				files:
+					- tests/Extensions/Data/ActiveQueryCount/other/config/main.php

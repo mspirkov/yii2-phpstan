@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Finders;
 
 use PhpParser\Node;
+use PhpParser\Node\Expr;
 use PhpParser\Node\PropertyItem;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
+use PhpParser\Node\Stmt\Return_;
 use PhpParser\NodeFinder;
 use PHPStan\Parser\Parser;
 use PHPStan\Reflection\ClassReflection;
@@ -35,6 +37,17 @@ final class ClassNodeFinder
         $classNode = $this->findClass($classReflection);
 
         return $classNode === null ? null : $classNode->getMethod($methodName);
+    }
+
+    /**
+     * Returns the expression that the method returns when its body, found as in `findMethod()`, does nothing else.
+     */
+    public function findSingleReturnExpression(ClassReflection $classReflection, string $methodName): ?Expr
+    {
+        $method = $this->findMethod($classReflection, $methodName);
+        $stmts = $method === null ? [] : $method->stmts ?? [];
+
+        return count($stmts) === 1 && $stmts[0] instanceof Return_ ? $stmts[0]->expr : null;
     }
 
     /**

@@ -348,6 +348,28 @@ Yii::$app->params;             // array{adminEmail: string, pageSize: int}
 Yii::$app->params['pageSzie']; // ✗ Offset 'pageSzie' does not exist
 ```
 
+### `ActiveQuery::count()` return type
+
+Resolves to the type in which the connection returns integers, from the driver in `dsn`, `attributes` and `emulatePrepare` of its component and the PHP version. The connection is the one passed to `count()` or returned by `getDb()` of the model.
+
+```php
+'components' => [
+    'db' => [
+        'class' => Connection::class,
+        'dsn' => 'pgsql:host=localhost;dbname=app',
+    ],
+    'stats' => [
+        'class' => Connection::class,
+        'dsn' => 'mysql:host=localhost;dbname=stats',
+        'attributes' => [PDO::ATTR_STRINGIFY_FETCHES => true],
+    ],
+],
+
+Post::find()->count();                      // int<0, max> instead of int|string|null
+Post::find()->count('*', Yii::$app->stats); // 0|numeric-string, where 0 comes from emulateExecution()
+Post::find()->count('*', $db);              // int<0, max>|numeric-string for an unknown connection
+```
+
 ### `ArrayHelper::getColumn()` return type
 
 Resolves the column the way [`ArrayHelper::getValue()`](#arrayhelpergetvalue-return-type) resolves a value, and keeps the keys of the array or makes a list when `$keepKeys` is `false`.

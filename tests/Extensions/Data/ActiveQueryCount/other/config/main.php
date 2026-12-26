@@ -1,0 +1,12 @@
+<?php
+
+declare(strict_types=1);
+
+use yii\db\Connection;
+
+return [
+    'components' => [
+        'db' => ['class' => Connection::class, 'dsn' => 'pgsql:host=localhost'],
+        'stringify' => ['class' => Connection::class, 'dsn' => 'pgsql:host=localhost'],
+    ],
+];

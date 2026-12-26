@@ -93,6 +93,26 @@ final class ApplicationConfigAnalyzer
     }
 
     /**
+     * Returns the config array of the component in each of the configs for the code in the scope's file, with `null`
+     * when it isn't an array or the container adds its own config for the class.
+     *
+     * @return list<array<mixed>|null>
+     */
+    public function findComponentConfigs(string $id, Scope $scope): array
+    {
+        $componentConfigs = [];
+        foreach ($this->applicationConfigProvider->findConfigs($scope->getFile()) as $config) {
+            $definition = $this->getComponents($config)[$id] ?? null;
+            $class = is_array($definition) ? $definition['__class'] ?? $definition['class'] ?? null : null;
+            $isComplete = is_string($class) && !$this->containerDefinitionAnalyzer->hasDefinition($class, $config);
+
+            $componentConfigs[] = is_array($definition) && $isComplete ? $definition : null;
+        }
+
+        return $componentConfigs;
+    }
+
+    /**
      * @param string $id A module ID or an ID path of a nested module, e.g. `admin/content`
      */
     public function resolveModuleType(string $id, Scope $scope): ?Type

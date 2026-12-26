@@ -10,6 +10,9 @@ use ShipMonk\ComposerDependencyAnalyser\Config\ErrorType;
 Phar::loadPhar(__DIR__ . '/vendor/phpstan/phpstan/phpstan.phar', 'phpstan.phar');
 require_once 'phar://phpstan.phar/preload.php';
 
+// The Composer autoloader doesn't know the `Yii` class
+require_once __DIR__ . '/vendor/yiisoft/yii2/Yii.php';
+
 return (new Configuration())
     // Test fixtures: PHPStan analyses them, but they are never executed.
     ->addPathRegexToExclude('~^' . preg_quote(__DIR__, '~') . '/tests/[^/]+/Data/~')
