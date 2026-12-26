@@ -28,6 +28,7 @@ use yii\helpers\BaseArrayHelper;
  */
 final class ArrayHelperAnalyzer
 {
+    public const METHOD_GET_COLUMN = 'getColumn';
     public const METHOD_GET_VALUE = 'getValue';
     public const METHOD_KEY_EXISTS = 'keyExists';
     public const METHOD_MERGE = 'merge';
@@ -40,8 +41,8 @@ final class ArrayHelperAnalyzer
     }
 
     /**
-     * Whether the call passes the two or three arguments that `getValue()` and `keyExists()` take, without unpacking
-     * them.
+     * Whether the call passes the two or three arguments that `getValue()`, `getColumn()` and `keyExists()` take,
+     * without unpacking them.
      */
     public function hasPlainArguments(StaticCall $methodCall): bool
     {

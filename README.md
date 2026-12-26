@@ -348,6 +348,20 @@ Yii::$app->params;             // array{adminEmail: string, pageSize: int}
 Yii::$app->params['pageSzie']; // ✗ Offset 'pageSzie' does not exist
 ```
 
+### `ArrayHelper::getColumn()` return type
+
+Resolves the column the way [`ArrayHelper::getValue()`](#arrayhelpergetvalue-return-type) resolves a value, and keeps the keys of the array or makes a list when `$keepKeys` is `false`.
+
+```php
+/** @var array<string, array{id: int, email?: string}> $rows */
+ArrayHelper::getColumn($rows, 'id');           // array<string, int> instead of array
+ArrayHelper::getColumn($rows, 'id', false);    // list<int> instead of array
+ArrayHelper::getColumn($rows, 'email');        // array<string, string|null> instead of array
+
+/** @var list<Post> $posts */
+ArrayHelper::getColumn($posts, 'author.name'); // list<string|null> for a nullable `author` relation
+```
+
 ### `ArrayHelper::getValue()` return type
 
 Resolves the value at a key, a dotted path or a key path in arrays and object properties, with the default value for a key that may be missing.

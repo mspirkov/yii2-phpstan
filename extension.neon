@@ -459,6 +459,10 @@ services:
 		tags:
 			- phpstan.broker.expressionTypeResolverExtension
 	-
+		class: MSpirkov\Yii2\PHPStan\Extensions\ArrayHelperGetColumnDynamicReturnTypeExtension
+		tags:
+			- phpstan.broker.dynamicStaticMethodReturnTypeExtension
+	-
 		class: MSpirkov\Yii2\PHPStan\Extensions\ArrayHelperGetValueDynamicReturnTypeExtension
 		tags:
 			- phpstan.broker.dynamicStaticMethodReturnTypeExtension
@@ -571,6 +575,8 @@ services:
 		class: MSpirkov\Yii2\PHPStan\Resolvers\AliasResolver
 		arguments:
 			aliases: %mspirkovYii2.aliases%
+	-
+		class: MSpirkov\Yii2\PHPStan\Resolvers\ArrayHelperValueResolver
 	-
 		class: MSpirkov\Yii2\PHPStan\Resolvers\ComponentGetterResolver
 	-
