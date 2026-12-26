@@ -1,0 +1,8 @@
+parameters:
+	mspirkovYii2:
+		applicationConfigs:
+			-
+				paths:
+					- tests/Extensions/Data/ActiveQueryMinMax
+				files:
+					- tests/Extensions/Data/ActiveQueryMinMax/config/main.php

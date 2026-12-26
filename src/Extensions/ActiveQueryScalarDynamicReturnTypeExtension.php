@@ -4,24 +4,19 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Extensions;
 
-use MSpirkov\Yii2\PHPStan\Analyzers\ActiveRecordRelationAnalyzer;
-use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\DbConnectionAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer;
 use MSpirkov\Yii2\PHPStan\Resolvers\DbConnectionComponentResolver;
+use MSpirkov\Yii2\PHPStan\Resolvers\QueryAttributeTypeResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\QueryColumnResolver;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
-use PHPStan\TrinaryLogic;
-use PHPStan\Type\Accessory\AccessoryNumericStringType;
 use PHPStan\Type\Constant\ConstantBooleanType;
 use PHPStan\Type\DynamicMethodReturnTypeExtension;
 use PHPStan\Type\NullType;
-use PHPStan\Type\ObjectType;
-use PHPStan\Type\StringType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use yii\db\ActiveQuery;
@@ -42,10 +37,6 @@ final class ActiveQueryScalarDynamicReturnTypeExtension implements DynamicMethod
 
     private const DB_ARG_POSITION = 0;
 
-    private ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer;
-
-    private BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer;
-
     private DbConnectionAnalyzer $dbConnectionAnalyzer;
 
     private DbConnectionComponentResolver $dbConnectionComponentResolver;
@@ -54,23 +45,23 @@ final class ActiveQueryScalarDynamicReturnTypeExtension implements DynamicMethod
 
     private QueryAnalyzer $queryAnalyzer;
 
+    private QueryAttributeTypeResolver $queryAttributeTypeResolver;
+
     private QueryColumnResolver $queryColumnResolver;
 
     public function __construct(
-        ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer,
-        BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer,
         DbConnectionAnalyzer $dbConnectionAnalyzer,
         DbConnectionComponentResolver $dbConnectionComponentResolver,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         QueryAnalyzer $queryAnalyzer,
+        QueryAttributeTypeResolver $queryAttributeTypeResolver,
         QueryColumnResolver $queryColumnResolver
     ) {
-        $this->activeRecordRelationAnalyzer = $activeRecordRelationAnalyzer;
-        $this->baseObjectPropertyAnalyzer = $baseObjectPropertyAnalyzer;
         $this->dbConnectionAnalyzer = $dbConnectionAnalyzer;
         $this->dbConnectionComponentResolver = $dbConnectionComponentResolver;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->queryAnalyzer = $queryAnalyzer;
+        $this->queryAttributeTypeResolver = $queryAttributeTypeResolver;
         $this->queryColumnResolver = $queryColumnResolver;
     }
 
@@ -111,9 +102,10 @@ final class ActiveQueryScalarDynamicReturnTypeExtension implements DynamicMethod
             $scope
         );
 
-        $attributeType = $this->findAttributeType($methodCall, $queryType, $scope);
-        $valueType = $this->resolveValueType(
-            $attributeType === null ? null : TypeCombinator::removeNull($attributeType),
+        $column = $this->queryColumnResolver->resolveFirstColumn($methodCall->var, $scope);
+        $attributeType = $this->queryAttributeTypeResolver->findAttributeType($queryType, $column, $scope);
+        $valueType = $this->queryAttributeTypeResolver->resolveValueType(
+            $attributeType,
             $this->dbConnectionAnalyzer->areIntegersNative($connectionIds, $scope)
         );
 
@@ -142,50 +134,5 @@ final class ActiveQueryScalarDynamicReturnTypeExtension implements DynamicMethod
         }
 
         return $this->queryAnalyzer->canHaveForeignRows($query, $scope);
-    }
-
-    /**
-     * Returns the type of the selected attribute, or `null` when the attribute is unknown.
-     */
-    private function findAttributeType(MethodCall $methodCall, Type $queryType, Scope $scope): ?Type
-    {
-        $modelClass = $this->activeRecordRelationAnalyzer->resolveQueryModelClass($queryType);
-        $column = $this->queryColumnResolver->resolveFirstColumn($methodCall->var, $scope);
-        if ($modelClass === null || $column === null) {
-            return null;
-        }
-
-        // A property that the class itself declares isn't an attribute
-        $modelType = new ObjectType($modelClass->getName());
-        if ($this->baseObjectPropertyAnalyzer->hasDeclaredProperty($modelType, $column)) {
-            return null;
-        }
-
-        return $this->baseObjectPropertyAnalyzer->findPublicReadableType($modelType, $column, $scope);
-    }
-
-    /**
-     * Returns the type in which the connection returns a value of the attribute other than `NULL`, or `null` when it's
-     * unknown.
-     */
-    private function resolveValueType(?Type $attributeType, TrinaryLogic $areIntegersNative): ?Type
-    {
-        if ($attributeType !== null && $attributeType->isString()->yes()) {
-            return $attributeType;
-        }
-
-        if ($attributeType !== null && $attributeType->isInteger()->yes()) {
-            $numericStringType = TypeCombinator::intersect(new StringType(), new AccessoryNumericStringType());
-            if ($areIntegersNative->no()) {
-                return $numericStringType;
-            }
-
-            return $areIntegersNative->yes()
-                ? $attributeType
-                : TypeCombinator::union($attributeType, $numericStringType);
-        }
-
-        // The drivers differ in how they return the other types, e.g. booleans, but not in this case
-        return $areIntegersNative->no() ? new StringType() : null;
     }
 }

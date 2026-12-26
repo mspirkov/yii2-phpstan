@@ -385,6 +385,17 @@ Post::find()->count('*', $db);              // int<0, max>|numeric-string for an
 $query->count('*', Yii::$app->stats);       // 0|numeric-string, where 0 comes from emulateExecution()
 ```
 
+#### `min()` and `max()`
+
+Resolve to the `@property` type of the attribute, with `null` for no rows.
+
+```php
+Post::find()->max('id');                   // int|null instead of mixed
+Post::find()->min('title');                // string|null
+Post::find()->max('id', Yii::$app->stats); // numeric-string|null
+Post::find()->max('LENGTH(title)');        // mixed, not a plain attribute
+```
+
 #### `scalar()`
 
 Resolves to the `@property` type of the attribute that `select()` in the same chain of calls names first.
