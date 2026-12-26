@@ -15,7 +15,6 @@ use PHPStan\Type\DynamicMethodReturnTypeExtension;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\TypeUtils;
-use yii\base\Behavior;
 use yii\base\Component;
 
 /**
@@ -104,6 +103,6 @@ final class ComponentGetBehaviorDynamicReturnTypeExtension implements DynamicMet
     {
         $returnType = $componentType->getMethod($methodName, $scope)->getOnlyVariant()->getReturnType();
 
-        return TypeCombinator::removeNull($returnType)->getTemplateType(Behavior::class, 'T');
+        return $this->componentBehaviorAnalyzer->getOwnerType(TypeCombinator::removeNull($returnType));
     }
 }

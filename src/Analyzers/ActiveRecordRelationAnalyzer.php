@@ -38,14 +38,19 @@ final class ActiveRecordRelationAnalyzer
     }
 
     /**
+     * Returns the `T` of `ActiveQuery<T>`, which may also be an array type or an unresolved template type.
+     */
+    public function getQueryModelType(Type $queryType): Type
+    {
+        return $queryType->getTemplateType(ActiveQuery::class, self::ACTIVE_QUERY_MODEL_TEMPLATE_NAME);
+    }
+
+    /**
      * Returns the model class from the `T` of `ActiveQuery<T>`, or `null` when it isn't a single known model.
      */
     public function resolveQueryModelClass(Type $queryType): ?ClassReflection
     {
-        $templateType = $queryType->getTemplateType(
-            ActiveQuery::class,
-            self::ACTIVE_QUERY_MODEL_TEMPLATE_NAME
-        );
+        $templateType = $this->getQueryModelType($queryType);
 
         // An unresolved template type stands for any subclass of its bound, not the bound itself.
         if ($templateType->hasTemplateOrLateResolvableType()) {

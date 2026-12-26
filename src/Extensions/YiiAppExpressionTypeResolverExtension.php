@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Extensions;
 
-use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\YiiAppAnalyzer;
 use MSpirkov\Yii2\PHPStan\Matchers\PathMatcher;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Expr\StaticPropertyFetch;
-use PhpParser\Node\Name;
-use PhpParser\Node\VarLikeIdentifier;
 use PHPStan\Analyser\Scope;
 use PHPStan\PhpDoc\TypeStringResolver;
 use PHPStan\Type\ExpressionTypeResolverExtension;
@@ -18,7 +15,6 @@ use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use yii\base\Application;
 use yii\base\InvalidConfigException;
-use yii\BaseYii;
 
 /**
  * Resolves `Yii::$app` to the type that `yiiAppTypes` sets for the code of the file.
@@ -37,9 +33,9 @@ final class YiiAppExpressionTypeResolverExtension implements ExpressionTypeResol
 
     private PathMatcher $pathMatcher;
 
-    private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
-
     private TypeStringResolver $typeStringResolver;
+
+    private YiiAppAnalyzer $yiiAppAnalyzer;
 
     /** @var array<string, list<int>> */
     private array $fileTypeIndexes = [];
@@ -53,8 +49,8 @@ final class YiiAppExpressionTypeResolverExtension implements ExpressionTypeResol
     public function __construct(
         array $yiiAppTypes,
         PathMatcher $pathMatcher,
-        ExpressionTypeAnalyzer $expressionTypeAnalyzer,
-        TypeStringResolver $typeStringResolver
+        TypeStringResolver $typeStringResolver,
+        YiiAppAnalyzer $yiiAppAnalyzer
     ) {
         foreach ($yiiAppTypes as $yiiAppType) {
             $this->paths[] = $pathMatcher->resolveRealPaths($yiiAppType['paths'], self::PARAMETER);
@@ -65,26 +61,20 @@ final class YiiAppExpressionTypeResolverExtension implements ExpressionTypeResol
         }
 
         $this->pathMatcher = $pathMatcher;
-        $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->typeStringResolver = $typeStringResolver;
+        $this->yiiAppAnalyzer = $yiiAppAnalyzer;
     }
 
     public function getType(Expr $expr, Scope $scope): ?Type
     {
-        // The extensions run before the types the scope keeps, e.g. after an assignment or `instanceof`,
-        // which are left to it
-        if (
-            !$expr instanceof StaticPropertyFetch
-            || !$expr->class instanceof Name
-            || !$expr->name instanceof VarLikeIdentifier
-            || $expr->name->toString() !== 'app'
-            || $scope->hasExpressionType($expr)->yes()
-        ) {
+        $className = $this->yiiAppAnalyzer->findYiiClassName($expr, $scope);
+        if ($className === null) {
             return null;
         }
 
-        $className = $scope->resolveName($expr->class);
-        if (!$this->expressionTypeAnalyzer->isClassNameOf($className, BaseYii::class)) {
+        // The extensions run before the types the scope keeps, e.g. after an assignment or `instanceof`,
+        // which are left to it
+        if ($scope->hasExpressionType($expr)->yes()) {
             return null;
         }
 

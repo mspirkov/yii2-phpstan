@@ -20,6 +20,8 @@ use yii\base\Behavior;
  */
 final class ComponentBehaviorAnalyzer
 {
+    private const BEHAVIOR_OWNER_TEMPLATE_NAME = 'T';
+
     private ConfigMethodArrayResolver $configMethodArrayResolver;
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
@@ -93,6 +95,14 @@ final class ComponentBehaviorAnalyzer
         return TypeCombinator::union(...$types);
     }
 
+    /**
+     * Returns the owner of the behavior type, the `T` of `Behavior<T>`.
+     */
+    public function getOwnerType(Type $behaviorType): Type
+    {
+        return $behaviorType->getTemplateType(Behavior::class, self::BEHAVIOR_OWNER_TEMPLATE_NAME);
+    }
+
     private function findTypeWithOwner(Type $behaviorType, Type $ownerType): ?Type
     {
         $classReflections = $behaviorType->getObjectClassReflections();
@@ -108,7 +118,7 @@ final class ComponentBehaviorAnalyzer
 
         // `T` of `Behavior` in terms of the class's own template types, so that they're inferred from the owner
         $templateTypes = array_values($classReflections[0]->getTemplateTypeMap()->getTypes());
-        $ownerTemplateType = (new GenericObjectType($className, $templateTypes))->getTemplateType(Behavior::class, 'T');
+        $ownerTemplateType = $this->getOwnerType(new GenericObjectType($className, $templateTypes));
         $inferredTypes = $ownerTemplateType->inferTemplateTypes($ownerType);
         if ($inferredTypes->isEmpty()) {
             return null;
