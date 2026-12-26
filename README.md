@@ -348,9 +348,13 @@ Yii::$app->params;             // array{adminEmail: string, pageSize: int}
 Yii::$app->params['pageSzie']; // ✗ Offset 'pageSzie' does not exist
 ```
 
-### `ActiveQuery::count()` return type
+### `ActiveQuery` return types
 
-Resolves to the type in which the connection returns integers, from the driver in `dsn`, `attributes` and `emulatePrepare` of its component and the PHP version. The connection is the one passed to `count()` or returned by `getDb()` of the model.
+Integers resolve to the type in which the connection returns them, from the driver in `dsn`, `attributes` and `emulatePrepare` of its component and the PHP version. The connection is the one passed to the method or returned by `getDb()` of the model.
+
+The result of `emulateExecution()` is left out for a chain of Yii's own methods on `find()` that doesn't call it.
+
+The examples below use these connections and this model:
 
 ```php
 'components' => [
@@ -365,9 +369,32 @@ Resolves to the type in which the connection returns integers, from the driver i
     ],
 ],
 
+/**
+ * @property int $id
+ * @property string $title
+ */
+class Post extends ActiveRecord {}
+```
+
+#### `count()`
+
+```php
 Post::find()->count();                      // int<0, max> instead of int|string|null
-Post::find()->count('*', Yii::$app->stats); // 0|numeric-string, where 0 comes from emulateExecution()
+Post::find()->count('*', Yii::$app->stats); // numeric-string
 Post::find()->count('*', $db);              // int<0, max>|numeric-string for an unknown connection
+$query->count('*', Yii::$app->stats);       // 0|numeric-string, where 0 comes from emulateExecution()
+```
+
+#### `scalar()`
+
+Resolves to the `@property` type of the attribute that `select()` in the same chain of calls names first.
+
+```php
+Post::find()->select('title')->scalar();              // string|false instead of int|string|false|null
+Post::find()->select('id')->scalar();                 // int|false
+Post::find()->select('id')->scalar(Yii::$app->stats); // numeric-string|false
+$query->select('id')->scalar();                       // int|false|null, where null comes from emulateExecution()
+Post::find()->select('MAX(id)')->scalar();            // int|string|false|null, not a plain attribute
 ```
 
 ### `ArrayHelper::getColumn()` return type

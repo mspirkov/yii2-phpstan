@@ -21,9 +21,9 @@ function native(): void
 
 function strings(): void
 {
-    assertType('0|numeric-string', Post::find()->count('*', Yii::$app->stringify));
-    assertType('0|numeric-string', Post::find()->count('*', Yii::$app->sqlite));
-    assertType('0|numeric-string', Post::find()->count('*', Yii::$app->disabledSlaves));
+    assertType('numeric-string', Post::find()->count('*', Yii::$app->stringify));
+    assertType('numeric-string', Post::find()->count('*', Yii::$app->sqlite));
+    assertType('numeric-string', Post::find()->count('*', Yii::$app->disabledSlaves));
 }
 
 function emulatedPrepares(): void
@@ -34,8 +34,8 @@ function emulatedPrepares(): void
         assertType('int<0, max>', Post::find()->count('*', Yii::$app->mysql));
         assertType('int<0, max>', Post::find()->count('*', Yii::$app->mysqlOverriddenAttribute));
     } else {
-        assertType('0|numeric-string', Post::find()->count('*', Yii::$app->mysql));
-        assertType('0|numeric-string', Post::find()->count('*', Yii::$app->mysqlOverriddenAttribute));
+        assertType('numeric-string', Post::find()->count('*', Yii::$app->mysql));
+        assertType('numeric-string', Post::find()->count('*', Yii::$app->mysqlOverriddenAttribute));
     }
 }
 

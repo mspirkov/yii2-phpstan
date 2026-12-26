@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
 use Closure;
+use MSpirkov\Yii2\PHPStan\Analyzers\ActiveRecordRelationAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\YiiAppAnalyzer;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
@@ -18,18 +19,23 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\InitializerExprContext;
 use PHPStan\Reflection\ReflectionProvider;
+use PHPStan\Type\Type;
 use yii\base\Application;
 use yii\db\ActiveRecord;
 
 /**
- * Resolves the ID of the application component that a DB connection is, from an expression like `Yii::$app->db` or from
- * `getDb()` of an Active Record model. The ID is `null` when the code doesn't tell it.
+ * Resolves the ID of the application component that a DB connection is, from an expression like `Yii::$app->db`, from
+ * `getDb()` of an Active Record model or from a call that runs an `ActiveQuery`. The ID is `null` when the code doesn't
+ * tell it.
  *
  * @internal
  */
 final class DbConnectionComponentResolver
 {
+    private const METHOD_GET = 'get';
     private const METHOD_GET_DB = 'getDb';
+
+    private ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer;
 
     private ClassNodeFinder $classNodeFinder;
 
@@ -47,6 +53,7 @@ final class DbConnectionComponentResolver
     private array $resolvedDeclarations = [];
 
     public function __construct(
+        ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer,
         ClassNodeFinder $classNodeFinder,
         ComponentGetterResolver $componentGetterResolver,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
@@ -54,12 +61,43 @@ final class DbConnectionComponentResolver
         ReflectionProvider $reflectionProvider,
         YiiAppAnalyzer $yiiAppAnalyzer
     ) {
+        $this->activeRecordRelationAnalyzer = $activeRecordRelationAnalyzer;
         $this->classNodeFinder = $classNodeFinder;
         $this->componentGetterResolver = $componentGetterResolver;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
         $this->reflectionProvider = $reflectionProvider;
         $this->yiiAppAnalyzer = $yiiAppAnalyzer;
+    }
+
+    /**
+     * Returns the component IDs of the connections that a call like `count()` may run the `ActiveQuery` on: the one
+     * passed at the position, or else those of its models. Empty when nothing is known about them.
+     *
+     * @return list<string|null>
+     */
+    public function resolveQueryCall(MethodCall $methodCall, int $dbArgPosition, Type $queryType, Scope $scope): array
+    {
+        $args = $methodCall->getArgs();
+        foreach ($args as $arg) {
+            // The unpacked arguments may include the connection
+            if ($arg->unpack) {
+                return [];
+            }
+        }
+
+        $dbArg = $args[$dbArgPosition] ?? null;
+        if ($dbArg !== null && !$scope->getType($dbArg->value)->isNull()->yes()) {
+            return [$this->resolveExpression($dbArg->value, $scope)];
+        }
+
+        $ids = [];
+        $modelType = $this->activeRecordRelationAnalyzer->getQueryModelType($queryType);
+        foreach ($modelType->getObjectClassReflections() as $modelClass) {
+            $ids[] = $this->resolveModel($modelClass);
+        }
+
+        return $ids;
     }
 
     public function resolveExpression(Expr $expr, Scope $scope): ?string
@@ -150,7 +188,7 @@ final class DbConnectionComponentResolver
             return $expr->name->toString();
         }
 
-        if ($expr->name->toLowerString() !== 'get') {
+        if ($expr->name->toLowerString() !== self::METHOD_GET) {
             return $this->resolveApplicationGetter($expr->name->toString());
         }
 
