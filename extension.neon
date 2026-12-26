@@ -467,6 +467,10 @@ services:
 		tags:
 			- phpstan.broker.dynamicStaticMethodReturnTypeExtension
 	-
+		class: MSpirkov\Yii2\PHPStan\Extensions\ArrayHelperIsIndexedDynamicReturnTypeExtension
+		tags:
+			- phpstan.broker.dynamicStaticMethodReturnTypeExtension
+	-
 		class: MSpirkov\Yii2\PHPStan\Extensions\ArrayHelperKeyExistsDynamicReturnTypeExtension
 		tags:
 			- phpstan.broker.dynamicStaticMethodReturnTypeExtension

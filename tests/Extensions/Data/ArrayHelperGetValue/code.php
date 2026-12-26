@@ -229,7 +229,7 @@ function skipped(
     assertType('mixed', $finalHelper::getValue($shape, 'a'));
     assertType('mixed', $magicHelper::getValue($shape, 'a'));
     assertType('mixed', $docFinalHelper::getValue($shape, 'a'));
-    assertType('bool', ArrayHelper::isIndexed($shape));
+    assertType('bool', ArrayHelper::isIn('a', $shape));
 
     assertType('mixed', ArrayHelper::getValue($shape, $never));
     assertType('mixed', ArrayHelper::getValue($never, 'a'));
