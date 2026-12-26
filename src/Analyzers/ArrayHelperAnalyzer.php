@@ -33,6 +33,7 @@ final class ArrayHelperAnalyzer
 {
     public const METHOD_GET_COLUMN = 'getColumn';
     public const METHOD_GET_VALUE = 'getValue';
+    public const METHOD_IS_ASSOCIATIVE = 'isAssociative';
     public const METHOD_IS_INDEXED = 'isIndexed';
     public const METHOD_KEY_EXISTS = 'keyExists';
     public const METHOD_MAP = 'map';
@@ -174,6 +175,14 @@ final class ArrayHelperAnalyzer
             TypeCombinator::remove($this->keepArrays($type), new HasOffsetType($offsetType)),
             $this->removeArrays($type)
         );
+    }
+
+    /**
+     * Whether the arrays of the type have an integer key.
+     */
+    public function hasIntegerKey(Type $arrayType): TrinaryLogic
+    {
+        return $this->hasKeyMatching($arrayType, static fn(Type $keyType): TrinaryLogic => $keyType->isInteger());
     }
 
     /**
