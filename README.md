@@ -378,16 +378,18 @@ ArrayHelper::getValue($post, 'author.name');            // string|null for a nul
 ArrayHelper::getValue($app, 'db');                      // the class of the db component in the config
 ```
 
-### `ArrayHelper::isIndexed()` return type
+### `ArrayHelper::isAssociative()` and `ArrayHelper::isIndexed()` return types
 
-Resolves to `true` or `false` when the array type tells what keys the array has.
+Resolve to `true` or `false` when the array type tells what keys the array has.
 
 ```php
 /** @var array{id: int, name: string} $row */
-ArrayHelper::isIndexed($row);       // false instead of bool
+ArrayHelper::isAssociative($row);     // true instead of bool
+ArrayHelper::isIndexed($row);         // false instead of bool
 
 /** @var list<int> $ids */
-ArrayHelper::isIndexed($ids, true); // true instead of bool
+ArrayHelper::isAssociative($ids);     // false instead of bool
+ArrayHelper::isIndexed($ids, true);   // true instead of bool
 ```
 
 ### `ArrayHelper::keyExists()`
