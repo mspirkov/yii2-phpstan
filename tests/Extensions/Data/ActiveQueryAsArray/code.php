@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace app\asarray;
 
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\CustomAttributesPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\CustomFindPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\CustomFindPostQuery;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\OnePostQuery;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\PopulatePostQuery;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\Post;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\UndocumentedPost;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\User;
 use Yii;
 use yii\db\ActiveQuery;
 use yii\db\ActiveRecord;
@@ -33,6 +35,13 @@ function allColumns(): void
     assertType('array{title: string|null, is_pinned: mixed, status: string, id: int}|null', Post::find()->select([])->asArray()->one());
     assertType('array{title: string|null, is_pinned: mixed, status: string, id: int}|null', Post::find()->select('')->asArray()->one());
     assertType('array{title: string|null, is_pinned: mixed, status: string, id: int}|null', Post::find()->leftJoin('author')->asArray()->one());
+}
+
+function virtualProperties(): void
+{
+    assertType('array{id: int, created_at: int}|null', User::find()->asArray()->one());
+    assertType('array<string, mixed>|null', CustomAttributesPost::find()->asArray()->one());
+    assertType('array{id: int}|null', CustomAttributesPost::find()->select('id')->asArray()->one());
 }
 
 function selectedColumns(): void

@@ -64,7 +64,10 @@ vendor/bin/rector process --dry-run                     # no leftover simplifica
 
 Coverage is expected to stay at 100% (`tests/coverage/`, tracked via Codecov) — a new rule needs fixture cases hitting every early-return branch, not just the "fires" case. When unsure whether a branch is covered, generate the clover report and grep for `count="0"` lines in the new file rather than guessing from the fixture alone. Type extension tests (`TypeInferenceTestCase`) call `gatherAssertTypes()` inside the test method, with the data provider yielding only file paths: data providers run before coverage is collected, so analysing there leaves the extension reported as uncovered. In `assertType()`, name classes with `::class` (imported, concatenated where the type has more around it, e.g. `Foo::class . '|null'`), not as FQCN strings.
 
-A case that needs its own configuration (e.g. `stubFiles`) gets its own test class and its own `.neon` beside the existing one (`YiiAppExpressionTypeResolverExtensionStubsTest` with `Config/YiiApp/stubs.neon`). A case under the existing configuration gets its own data file and joins the existing test class: a test method in a rule test (`ControllerBehaviorActionsValidationRuleTest`), a `yield` in the data provider of a type extension test. Existing test configs and fixtures stay as they are, so the cases they cover keep checking the same thing.
+A case that needs its own configuration (e.g. `stubFiles`) gets its own test class and its own `.neon` beside the existing one (`YiiAppExpressionTypeResolverExtensionStubsTest` with `Config/YiiApp/stubs.neon`). A case under the existing configuration joins the existing test class, and where it goes depends on whether the fixture is in the latest release tag (`git ls-tree -r --name-only $(git describe --tags --abbrev=0) tests`):
+
+- **A fixture added since the release** is still in development: extend it, putting the case next to similar ones in its `Data` file and `Source` classes.
+- **A released fixture** or test config records the behavior of that version, so keep it as it is where possible. The case gets its own data file: a test method in a rule test (`ControllerBehaviorActionsValidationRuleTest`), a `yield` in the data provider of a type extension test.
 
 ## Conventions worth knowing
 

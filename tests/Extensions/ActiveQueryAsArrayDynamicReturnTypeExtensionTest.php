@@ -12,7 +12,6 @@ final class ActiveQueryAsArrayDynamicReturnTypeExtensionTest extends AbstractTes
         yield 'joins' => [__DIR__ . '/Data/ActiveQueryAsArray/joins.php'];
         yield 'relations' => [__DIR__ . '/Data/ActiveQueryAsArray/relations.php'];
         yield 'relation callbacks' => [__DIR__ . '/Data/ActiveQueryAsArray/relation-callbacks.php'];
-        yield 'virtual properties' => [__DIR__ . '/Data/ActiveQueryAsArray/virtual-properties.php'];
     }
 
     protected static function getAdditionalConfigFile(): string

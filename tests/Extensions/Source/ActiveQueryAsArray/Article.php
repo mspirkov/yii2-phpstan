@@ -88,6 +88,11 @@ final class Article extends BasePost
         return Tag::find();
     }
 
+    public function getForeign(): ActiveQuery
+    {
+        return (new Author())->hasOne(Tag::class, ['id' => 'id']);
+    }
+
     public function getOther(): ActiveQuery
     {
         return $this->getTags();
