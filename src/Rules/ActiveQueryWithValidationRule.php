@@ -74,7 +74,7 @@ final class ActiveQueryWithValidationRule implements Rule
 
         $errors = [];
         foreach ($this->collectRelationEntries($node->args, $scope, $isVariadic) as $entry) {
-            $path = $isAliased ? $this->stripAlias($entry['name']) : $entry['name'];
+            $path = $isAliased ? $this->relationAnalyzer->stripAlias($entry['name']) : $entry['name'];
 
             $errors = array_merge(
                 $errors,
@@ -156,12 +156,6 @@ final class ActiveQueryWithValidationRule implements Rule
         }
 
         return $entries;
-    }
-
-    private function stripAlias(string $name): string
-    {
-        // `ActiveQuery::joinWith()` splits `relation alias` and `relation AS alias` with the same pattern
-        return preg_match('/^(.*?)(?:\s+AS\s+|\s+)(\w+)$/i', $name, $matches) === 1 ? $matches[1] : $name;
     }
 
     /**

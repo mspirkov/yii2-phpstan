@@ -72,7 +72,10 @@ function emulatedExecution(ActiveQuery $query, string $class): void
     assertType('int|false|null', Finder::find()->select('id')->scalar());
 }
 
-function joins(): void
+/**
+ * @param array{'author'} $args
+ */
+function joins(array $args): void
 {
     assertType('int|false', Post::find()->leftJoin('author')->innerJoin('tag')->select('id')->scalar());
     assertType('int|false', Post::find()->joinWith('author')->joinWith('tags', false)->select('id')->scalar());
@@ -80,6 +83,8 @@ function joins(): void
     assertType('int|false|null', Post::find()->joinWith('author', joinType: 'RIGHT JOIN')->select('id')->scalar());
     assertType('int|false|null', Post::find()->rightJoin('author')->select('id')->scalar());
     assertType('int|false|null', Post::find()->join('FULL JOIN', 'author')->select('id')->scalar());
+    assertType('int|false', Post::find()->joinWith('author', eagerLoading: false)->select('id')->scalar());
+    assertType('int|false|null', Post::find()->joinWith(...$args)->select('id')->scalar());
 }
 
 function unknownColumnsOfStrings(): void

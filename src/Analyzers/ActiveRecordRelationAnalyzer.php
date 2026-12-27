@@ -25,6 +25,12 @@ final class ActiveRecordRelationAnalyzer
     private const GENERIC_DEFAULT_CLASSES = [ActiveRecord::class, BaseActiveRecord::class];
     private const ACTIVE_QUERY_MODEL_TEMPLATE_NAME = 'T';
 
+    /** @var list<string> the methods by which a getter declares a relation */
+    private const RELATION_METHODS = ['hasMany', 'hasOne'];
+
+    /** The pattern by which `ActiveQuery::joinWith()` splits `relation alias` and `relation AS alias` */
+    private const ALIASED_RELATION_PATTERN = '/^(.*?)(?:\s+AS\s+|\s+)(\w+)$/i';
+
     private BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer;
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
@@ -74,6 +80,22 @@ final class ActiveRecordRelationAnalyzer
     }
 
     /**
+     * Whether the method, named in any case, is `hasOne()` or `hasMany()`.
+     */
+    public function isRelationMethodName(string $methodName): bool
+    {
+        return in_array(strtolower($methodName), array_map('strtolower', self::RELATION_METHODS), true);
+    }
+
+    /**
+     * Whether the model declares its relations through Yii's own `hasOne()` and `hasMany()`, without overriding them.
+     */
+    public function hasYiiRelationMethods(ClassReflection $modelClass): bool
+    {
+        return $this->expressionTypeAnalyzer->hasMethodsOf($modelClass, ActiveRecord::class, self::RELATION_METHODS);
+    }
+
+    /**
      * Checks whether the model has a `get<Relation>()` getter that may return a query.
      */
     public function hasRelation(
@@ -81,7 +103,7 @@ final class ActiveRecordRelationAnalyzer
         string $relationName,
         Scope $scope
     ): bool {
-        $methodName = 'get' . ucfirst($relationName);
+        $methodName = $this->baseObjectPropertyAnalyzer->getGetterName($relationName);
         if (!$classReflection->hasMethod($methodName)) {
             return false;
         }
@@ -100,7 +122,8 @@ final class ActiveRecordRelationAnalyzer
         string $relationName,
         Scope $scope
     ): ?ClassReflection {
-        $returnType = $this->getMethodReturnType($classReflection, 'get' . ucfirst($relationName), $scope);
+        $methodName = $this->baseObjectPropertyAnalyzer->getGetterName($relationName);
+        $returnType = $this->getMethodReturnType($classReflection, $methodName, $scope);
         $relatedClass = $this->resolveQueryModelClass($returnType);
         if ($relatedClass !== null) {
             return $relatedClass;
@@ -126,6 +149,14 @@ final class ActiveRecordRelationAnalyzer
             $propertyType,
             BaseActiveRecord::class
         );
+    }
+
+    /**
+     * Returns the name of the relation without the alias that `joinWith()` takes after it.
+     */
+    public function stripAlias(string $relationName): string
+    {
+        return preg_match(self::ALIASED_RELATION_PATTERN, $relationName, $matches) === 1 ? $matches[1] : $relationName;
     }
 
     private function getMethodReturnType(

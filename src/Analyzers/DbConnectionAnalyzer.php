@@ -100,6 +100,8 @@ final class DbConnectionAnalyzer
      * configs don't tell or differ.
      *
      * @param list<string> $queryMethods the methods through which the call runs the query
+     * @param Type|null $modelQueryType the type of the query that tells the model, when the query of the call itself no
+     * longer does, e.g. after `asArray()`
      *
      * @return TrinaryLogic|null `null` when the query may be of several classes or its class overrides these methods,
      * so that the call may return anything
@@ -108,7 +110,8 @@ final class DbConnectionAnalyzer
         MethodCall $methodCall,
         int $dbArgPosition,
         array $queryMethods,
-        Scope $scope
+        Scope $scope,
+        ?Type $modelQueryType = null
     ): ?TrinaryLogic {
         $queryType = $scope->getType($methodCall->var);
         $queryClass = $this->expressionTypeAnalyzer->getSingleClassReflectionOfType($queryType, ActiveQuery::class);
@@ -123,7 +126,7 @@ final class DbConnectionAnalyzer
         $componentIds = $this->dbConnectionComponentResolver->resolveQueryCall(
             $methodCall,
             $dbArgPosition,
-            $queryType,
+            $modelQueryType ?? $queryType,
             $scope
         );
 
@@ -135,6 +138,16 @@ final class DbConnectionAnalyzer
         }
 
         return $results === [] ? TrinaryLogic::createMaybe() : TrinaryLogic::extremeIdentity(...$results);
+    }
+
+    /**
+     * Whether the connection that `getDb()` of the model returns gives integers as `int`, like `areIntegersNative()`.
+     */
+    public function areModelIntegersNative(ClassReflection $modelClass, Scope $scope): TrinaryLogic
+    {
+        $componentId = $this->dbConnectionComponentResolver->resolveModel($modelClass);
+
+        return $componentId === null ? TrinaryLogic::createMaybe() : $this->checkComponentId($componentId, $scope);
     }
 
     private function checkComponentId(string $componentId, Scope $scope): TrinaryLogic

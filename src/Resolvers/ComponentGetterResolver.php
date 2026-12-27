@@ -9,7 +9,6 @@ use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
-use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\InitializerExprContext;
@@ -114,8 +113,7 @@ final class ComponentGetterResolver
     private function isGetCallOnThis(?Expr $expr): bool
     {
         return $expr instanceof MethodCall
-            && $expr->var instanceof Variable
-            && $expr->var->name === 'this'
+            && $this->expressionValueResolver->isThisExpression($expr->var)
             && $expr->name instanceof Identifier
             && $expr->name->toLowerString() === 'get';
     }

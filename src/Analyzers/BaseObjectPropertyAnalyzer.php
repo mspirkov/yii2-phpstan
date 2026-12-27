@@ -64,7 +64,7 @@ final class BaseObjectPropertyAnalyzer
         }
 
         $parameters = ParametersAcceptorSelector::combineAcceptors(
-            $classReflection->getMethod('set' . ucfirst($propertyName), $scope)->getVariants()
+            $classReflection->getMethod($this->getSetterName($propertyName), $scope)->getVariants()
         )->getParameters();
 
         return $parameters === [] ? null : $parameters[0]->getType();
@@ -161,6 +161,24 @@ final class BaseObjectPropertyAnalyzer
         return !$this->hasProperty($classReflection, $attributeName);
     }
 
+    public function hasPropertySetter(ClassReflection $classReflection, string $propertyName): bool
+    {
+        return $classReflection->hasMethod($this->getSetterName($propertyName));
+    }
+
+    public function hasPropertyGetter(ClassReflection $classReflection, string $propertyName): bool
+    {
+        return $classReflection->hasMethod($this->getGetterName($propertyName));
+    }
+
+    /**
+     * Returns the name of the method that Yii calls to read the property, also when it's a relation of a model.
+     */
+    public function getGetterName(string $propertyName): string
+    {
+        return 'get' . ucfirst($propertyName);
+    }
+
     private function findPublicWritableProperty(
         ClassReflection $classReflection,
         string $propertyName,
@@ -175,22 +193,13 @@ final class BaseObjectPropertyAnalyzer
         return $instanceProperty;
     }
 
+    private function getSetterName(string $propertyName): string
+    {
+        return 'set' . ucfirst($propertyName);
+    }
+
     private function isValidPropertyName(string $name): bool
     {
         return preg_match('/^[A-Za-z_]\w*$/', $name) === 1;
-    }
-
-    private function hasPropertySetter(ClassReflection $classReflection, string $propertyName): bool
-    {
-        $accessorName = ucfirst($propertyName);
-
-        return $classReflection->hasMethod('set' . $accessorName);
-    }
-
-    private function hasPropertyGetter(ClassReflection $classReflection, string $propertyName): bool
-    {
-        $accessorName = ucfirst($propertyName);
-
-        return $classReflection->hasMethod('get' . $accessorName);
     }
 }
