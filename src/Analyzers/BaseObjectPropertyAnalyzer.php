@@ -64,7 +64,7 @@ final class BaseObjectPropertyAnalyzer
         }
 
         $parameters = ParametersAcceptorSelector::combineAcceptors(
-            $classReflection->getMethod('set' . ucfirst($propertyName), $scope)->getVariants()
+            $classReflection->getMethod($this->getSetterName($propertyName), $scope)->getVariants()
         )->getParameters();
 
         return $parameters === [] ? null : $parameters[0]->getType();
@@ -163,16 +163,20 @@ final class BaseObjectPropertyAnalyzer
 
     public function hasPropertySetter(ClassReflection $classReflection, string $propertyName): bool
     {
-        $accessorName = ucfirst($propertyName);
-
-        return $classReflection->hasMethod('set' . $accessorName);
+        return $classReflection->hasMethod($this->getSetterName($propertyName));
     }
 
     public function hasPropertyGetter(ClassReflection $classReflection, string $propertyName): bool
     {
-        $accessorName = ucfirst($propertyName);
+        return $classReflection->hasMethod($this->getGetterName($propertyName));
+    }
 
-        return $classReflection->hasMethod('get' . $accessorName);
+    /**
+     * Returns the name of the method that Yii calls to read the property, also when it's a relation of a model.
+     */
+    public function getGetterName(string $propertyName): string
+    {
+        return 'get' . ucfirst($propertyName);
     }
 
     private function findPublicWritableProperty(
@@ -187,6 +191,11 @@ final class BaseObjectPropertyAnalyzer
         }
 
         return $instanceProperty;
+    }
+
+    private function getSetterName(string $propertyName): string
+    {
+        return 'set' . ucfirst($propertyName);
     }
 
     private function isValidPropertyName(string $name): bool

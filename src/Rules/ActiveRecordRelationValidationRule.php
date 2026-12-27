@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
+use MSpirkov\Yii2\PHPStan\Analyzers\ActiveRecordRelationAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
@@ -30,11 +31,7 @@ use yii\db\BaseActiveRecord;
  */
 final class ActiveRecordRelationValidationRule implements Rule
 {
-    /** @var list<string> */
-    private const RELATION_METHODS = [
-        'hasmany',
-        'hasone',
-    ];
+    private ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer;
 
     private BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer;
 
@@ -45,11 +42,13 @@ final class ActiveRecordRelationValidationRule implements Rule
     private ReflectionProvider $reflectionProvider;
 
     public function __construct(
+        ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer,
         BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
         ReflectionProvider $reflectionProvider
     ) {
+        $this->activeRecordRelationAnalyzer = $activeRecordRelationAnalyzer;
         $this->baseObjectPropertyAnalyzer = $baseObjectPropertyAnalyzer;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
@@ -70,8 +69,7 @@ final class ActiveRecordRelationValidationRule implements Rule
             return [];
         }
 
-        $methodName = strtolower($node->name->name);
-        if (!in_array($methodName, self::RELATION_METHODS, true)) {
+        if (!$this->activeRecordRelationAnalyzer->isRelationMethodName($node->name->name)) {
             return [];
         }
 

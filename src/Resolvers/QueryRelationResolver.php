@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
 use MSpirkov\Yii2\PHPStan\Analyzers\ActiveRecordRelationAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
@@ -35,8 +36,7 @@ use yii\db\ActiveRecord;
 final class QueryRelationResolver
 {
     private const METHOD_FIND = 'find';
-    private const METHOD_HAS_MANY = 'hasMany';
-    private const METHOD_HAS_ONE = 'hasOne';
+    private const METHOD_HAS_MANY = 'hasmany';
     private const METHOD_VIA = 'via';
     private const METHOD_WITH = 'with';
 
@@ -67,6 +67,8 @@ final class QueryRelationResolver
 
     private ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer;
 
+    private BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer;
+
     private ClassNodeFinder $classNodeFinder;
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
@@ -79,6 +81,7 @@ final class QueryRelationResolver
 
     public function __construct(
         ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer,
+        BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer,
         ClassNodeFinder $classNodeFinder,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
@@ -86,6 +89,7 @@ final class QueryRelationResolver
         ReflectionProvider $reflectionProvider
     ) {
         $this->activeRecordRelationAnalyzer = $activeRecordRelationAnalyzer;
+        $this->baseObjectPropertyAnalyzer = $baseObjectPropertyAnalyzer;
         $this->classNodeFinder = $classNodeFinder;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
@@ -149,13 +153,12 @@ final class QueryRelationResolver
      */
     public function resolveGetter(ClassReflection $modelClass, string $relationName, Scope $scope): ?array
     {
-        $getterName = 'get' . ucfirst($relationName);
+        $getterName = $this->baseObjectPropertyAnalyzer->getGetterName($relationName);
         if (!$modelClass->hasNativeMethod($getterName)) {
             return null;
         }
 
-        $relationMethods = [self::METHOD_HAS_MANY, self::METHOD_HAS_ONE];
-        if (!$this->expressionTypeAnalyzer->hasMethodsOf($modelClass, ActiveRecord::class, $relationMethods)) {
+        if (!$this->activeRecordRelationAnalyzer->hasYiiRelationMethods($modelClass)) {
             return null;
         }
 
@@ -177,7 +180,7 @@ final class QueryRelationResolver
         }
 
         $relationMethod = $expr->name->toLowerString();
-        if (!in_array($relationMethod, array_map('strtolower', $relationMethods), true)) {
+        if (!$this->activeRecordRelationAnalyzer->isRelationMethodName($relationMethod)) {
             return null;
         }
 
@@ -188,7 +191,7 @@ final class QueryRelationResolver
 
         return [
             'modelClass' => $relatedClass,
-            'isMultiple' => $relationMethod === strtolower(self::METHOD_HAS_MANY),
+            'isMultiple' => $relationMethod === self::METHOD_HAS_MANY,
             'hasPlainRows' => array_intersect(self::ROW_METHODS, $methodNames) === [],
             'hasVia' => in_array(self::METHOD_VIA, $methodNames, true),
         ];
