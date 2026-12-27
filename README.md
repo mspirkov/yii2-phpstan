@@ -467,6 +467,31 @@ Post::find()->select(['x' => 'SUM(COALESCE(rating, 0))'])->asArray()->one();   /
 Post::find()->select(['x' => 'SIGN(views)'])->asArray()->one();                // array{x: mixed}|null, not supported
 ```
 
+### `ActiveRecord::attributes()` return type
+
+Resolves the attribute names from the `@property` and `@property-read` tags of the model's columns or, when the model overrides `attributes()`, e.g. for Redis or MongoDB, from the array it returns.
+
+```php
+/**
+ * @property int $id
+ * @property string|null $title
+ * @property-read Author $author
+ */
+class Post extends ActiveRecord { /* ... */ }
+
+$post->attributes(); // non-empty-list<'id'|'title'> instead of array
+
+class Session extends \yii\redis\ActiveRecord
+{
+    public function attributes(): array
+    {
+        return ['id', 'token'];
+    }
+}
+
+$session->attributes(); // non-empty-list<'id'|'token'> instead of array
+```
+
 ### `ActiveRecord::getAttribute()` return type
 
 Resolves the attribute to the type in its `@property` or `@property-read` tag, for any `yii\db\BaseActiveRecord` model.

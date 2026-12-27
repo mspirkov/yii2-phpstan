@@ -7,7 +7,6 @@ namespace MSpirkov\Yii2\PHPStan\Resolvers;
 use MSpirkov\Yii2\PHPStan\Analyzers\ActiveRecordRelationAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\DbConnectionAnalyzer;
-use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Factories\TypeFactory;
 use PHPStan\Analyser\Scope;
 use PHPStan\TrinaryLogic;
@@ -17,7 +16,6 @@ use PHPStan\Type\ObjectType;
 use PHPStan\Type\StringType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
-use yii\db\ActiveRecord;
 
 /**
  * Resolves the type of a model attribute whose value a query returns directly, without populating the model.
@@ -28,26 +26,20 @@ use yii\db\ActiveRecord;
  */
 final class QueryAttributeTypeResolver
 {
-    private const METHOD_ATTRIBUTES = 'attributes';
-
     private ActiveRecordAttributeTypeResolver $activeRecordAttributeTypeResolver;
 
     private ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer;
 
     private BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer;
 
-    private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
-
     public function __construct(
         ActiveRecordAttributeTypeResolver $activeRecordAttributeTypeResolver,
         ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer,
-        BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer,
-        ExpressionTypeAnalyzer $expressionTypeAnalyzer
+        BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer
     ) {
         $this->activeRecordAttributeTypeResolver = $activeRecordAttributeTypeResolver;
         $this->activeRecordRelationAnalyzer = $activeRecordRelationAnalyzer;
         $this->baseObjectPropertyAnalyzer = $baseObjectPropertyAnalyzer;
-        $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
     }
 
     /**
@@ -79,31 +71,8 @@ final class QueryAttributeTypeResolver
     public function findAttributeNames(Type $queryType, Scope $scope): array
     {
         $modelClass = $this->activeRecordRelationAnalyzer->resolveQueryModelClass($queryType);
-        if ($modelClass === null) {
-            return [];
-        }
 
-        $hasYiiAttributes = $this->expressionTypeAnalyzer->hasMethodsOf(
-            $modelClass,
-            ActiveRecord::class,
-            [self::METHOD_ATTRIBUTES]
-        );
-
-        // Such a model may have attributes that aren't columns of the table
-        if (!$hasYiiAttributes) {
-            return [];
-        }
-
-        $names = [];
-        foreach ($modelClass->getAncestors() as $class) {
-            foreach (array_keys($class->getPropertyTags()) as $name) {
-                if ($this->activeRecordAttributeTypeResolver->findType($modelClass, $name, $scope) !== null) {
-                    $names[$name] = $name;
-                }
-            }
-        }
-
-        return array_values($names);
+        return $modelClass === null ? [] : $this->activeRecordAttributeTypeResolver->findNames($modelClass, $scope);
     }
 
     /**
