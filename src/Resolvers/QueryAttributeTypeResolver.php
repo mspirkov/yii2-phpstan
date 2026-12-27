@@ -10,7 +10,6 @@ use MSpirkov\Yii2\PHPStan\Analyzers\DbConnectionAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Factories\TypeFactory;
 use PHPStan\Analyser\Scope;
-use PHPStan\Reflection\ClassReflection;
 use PHPStan\TrinaryLogic;
 use PHPStan\Type\FloatType;
 use PHPStan\Type\IntegerType;
@@ -31,6 +30,8 @@ final class QueryAttributeTypeResolver
 {
     private const METHOD_ATTRIBUTES = 'attributes';
 
+    private ActiveRecordAttributeTypeResolver $activeRecordAttributeTypeResolver;
+
     private ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer;
 
     private BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer;
@@ -38,10 +39,12 @@ final class QueryAttributeTypeResolver
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
     public function __construct(
+        ActiveRecordAttributeTypeResolver $activeRecordAttributeTypeResolver,
         ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer,
         BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer
     ) {
+        $this->activeRecordAttributeTypeResolver = $activeRecordAttributeTypeResolver;
         $this->activeRecordRelationAnalyzer = $activeRecordRelationAnalyzer;
         $this->baseObjectPropertyAnalyzer = $baseObjectPropertyAnalyzer;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
@@ -88,13 +91,8 @@ final class QueryAttributeTypeResolver
 
         $names = [];
         foreach ($modelClass->getAncestors() as $class) {
-            foreach ($class->getPropertyTags() as $name => $tag) {
-                $type = $this->findAttributeType($queryType, $name, $scope);
-                if ($type === null || !$tag->isReadable()) {
-                    continue;
-                }
-
-                if (!$this->isAccessorProperty($modelClass, $name, $type, $tag->isWritable())) {
+            foreach (array_keys($class->getPropertyTags()) as $name) {
+                if ($this->activeRecordAttributeTypeResolver->findType($modelClass, $name, $scope) !== null) {
                     $names[$name] = $name;
                 }
             }
@@ -203,27 +201,5 @@ final class QueryAttributeTypeResolver
         return $numberType->isSuperTypeOf(TypeCombinator::removeNull($attributeType))->yes()
             ? TypeCombinator::union(new FloatType(), new StringType())
             : null;
-    }
-
-    /**
-     * Whether the property comes from a getter, e.g. of a relation, or a setter rather than from a column.
-     */
-    private function isAccessorProperty(
-        ClassReflection $modelClass,
-        string $name,
-        Type $type,
-        bool $isWritable
-    ): bool {
-        // `BaseActiveRecord::__set()` never calls a setter for a column
-        if ($this->baseObjectPropertyAnalyzer->hasPropertySetter($modelClass, $name)) {
-            return true;
-        }
-
-        if (!$this->baseObjectPropertyAnalyzer->hasPropertyGetter($modelClass, $name)) {
-            return false;
-        }
-
-        // A writable scalar without a setter is a column, whose getter `BaseActiveRecord::__get()` never calls
-        return !$isWritable || !TypeCombinator::removeNull($type)->isScalar()->yes();
     }
 }

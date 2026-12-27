@@ -388,7 +388,7 @@ class Post extends ActiveRecord
  * @property int $id
  * @property string $name
  */
-class Author extends ActiveRecord {}
+class Author extends ActiveRecord { /* ... */ }
 ```
 
 #### `asArray()`
@@ -465,6 +465,23 @@ Post::find()->select(['x' => 'UPPER(title)'])->asArray()->one();               /
 Post::find()->select(['x' => 'ROUND(AVG(views), 2)'])->asArray()->one();       // array{x: numeric-string|null}|null
 Post::find()->select(['x' => 'SUM(COALESCE(rating, 0))'])->asArray()->one();   // array{x: float|string|null}|null
 Post::find()->select(['x' => 'SIGN(views)'])->asArray()->one();                // array{x: mixed}|null, not supported
+```
+
+### `ActiveRecord::getAttribute()` return type
+
+Resolves the attribute to the type in its `@property` or `@property-read` tag, for any `yii\db\BaseActiveRecord` model.
+
+```php
+/**
+ * @property int $id
+ * @property string|null $title
+ * @property-read Author $author
+ */
+class Post extends ActiveRecord { /* ... */ }
+
+$post->getAttribute('id');     // int instead of mixed
+$post->getAttribute('title');  // string|null instead of mixed
+$post->getAttribute('author'); // mixed, since a relation isn't an attribute
 ```
 
 ### `ArrayHelper::getColumn()` return type
