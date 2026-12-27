@@ -40,7 +40,7 @@ See [UPGRADE.md](UPGRADE.md) to upgrade between versions or from `mspirkov/yii2-
 
 ## Supported extensions
 
-The classes of [yiisoft/yii2-mongodb](https://github.com/yiisoft/yii2-mongodb) and [yiisoft/yii2-redis](https://github.com/yiisoft/yii2-redis) are treated like those of `yii\db`, except by `activeQueryWithValidation`, which skips them. `behaviorAttributesValidation` also checks `DateTimeBehavior` from [mspirkov/yii2-db](https://github.com/mspirkov/yii2-db).
+The classes of [yiisoft/yii2-mongodb](https://github.com/yiisoft/yii2-mongodb) and [yiisoft/yii2-redis](https://github.com/yiisoft/yii2-redis) are treated like those of `yii\db`, except by `activeQueryWithValidation` and the [`ActiveQuery` return types](#activequery-return-types), which skip them. `behaviorAttributesValidation` also checks `DateTimeBehavior` from [mspirkov/yii2-db](https://github.com/mspirkov/yii2-db).
 
 ## Configuration
 
