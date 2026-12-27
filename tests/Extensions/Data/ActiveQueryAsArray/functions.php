@@ -7,6 +7,7 @@ namespace app\asarray\functions;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\Post;
 use Yii;
 use yii\db\Connection;
+use yii\db\Expression;
 
 use function PHPStan\Testing\assertType;
 
@@ -25,6 +26,9 @@ function aggregates(): void
     assertType('array{x: mixed}|null', Post::find()->select(['x' => 'MAX(id, 5)'])->asArray()->one());
     assertType('array{x: mixed}|null', Post::find()->select(['x' => 'SUM(is_pinned)'])->asArray()->one());
     assertType('array{x: mixed}|null', Post::find()->select(['x' => 'MAX(author.id)'])->asArray()->one());
+    assertType('array{x: float|string|null}|null', Post::find()->select(['x' => 'SUM(COALESCE(status, 0))'])->asArray()->one());
+    assertType('array{x: float|string|null}|null', Post::find()->select(['x' => 'AVG(IF(id > 5, status, 0))'])->asArray()->one());
+    assertType('array{x: mixed}|null', Post::find()->select(['x' => 'SUM(COALESCE(is_pinned, 0))'])->asArray()->one());
 }
 
 function groups(): void
@@ -40,6 +44,14 @@ function groups(): void
     assertType('array{x: int<0, max>}|null', Post::find()->select(['x' => 'COUNT(id)'])->groupBy('status')->rightJoin('author')->asArray()->one());
     assertType('array{x: int|null}|null', Post::find()->select(['x' => 'MAX(id)'])->groupBy('')->asArray()->one());
     assertType('array{x: int|null}|null', Post::find()->select(['x' => 'MAX(id)'])->groupBy([])->asArray()->one());
+    assertType('array{x: int}|null', Post::find()->select(['x' => 'MAX(id)'])->groupBy('DATE(status)')->asArray()->one());
+    assertType('array{x: int}|null', Post::find()->select(['x' => 'MAX(id)'])->addGroupBy('status')->asArray()->one());
+    assertType('array{x: int}|null', Post::find()->select(['x' => 'MAX(id)'])->groupBy('status')->addGroupBy(['title'])->asArray()->one());
+    assertType('array{x: int|null}|null', Post::find()->select(['x' => 'MAX(id)'])->groupBy('ROLLUP(status)')->asArray()->one());
+    assertType('array{x: int|null}|null', Post::find()->select(['x' => 'MAX(id)'])->groupBy(['CUBE(status)'])->asArray()->one());
+    assertType('array{x: int|null}|null', Post::find()->select(['x' => 'MAX(id)'])->groupBy('status')->addGroupBy('title WITH ROLLUP')->asArray()->one());
+    assertType('array{x: int|null}|null', Post::find()->select(['x' => 'MAX(id)'])->groupBy([new Expression('status WITH ROLLUP')])->asArray()->one());
+    assertType('array{x: int|null}|null', Post::find()->select(['x' => 'MAX(id)'])->addGroupBy('status')->groupBy(null)->asArray()->one());
 }
 
 function strings(): void
@@ -57,6 +69,11 @@ function strings(): void
     assertType('array{x: int<0, max>|null}|null', Post::find()->select(['x' => 'CHAR_LENGTH(title)'])->asArray()->one());
     assertType('array{x: int<0, max>}|null', Post::find()->select(['x' => 'LENGTH([[status]])'])->asArray()->one());
     assertType('array{x: int<0, max>}|null', Post::find()->select(['x' => 'LENGTH(`status`)'])->asArray()->one());
+    assertType('array{x: string}|null', Post::find()->select(['x' => 'SUBSTRING(status, id)'])->asArray()->one());
+    assertType('array{x: string|null}|null', Post::find()->select(['x' => 'SUBSTRING(title, 1, 3)'])->asArray()->one());
+    assertType('array{x: string|null}|null', Post::find()->select(['x' => "SUBSTRING(status, '^[a-z]+')"])->asArray()->one());
+    assertType('array{x: string|null}|null', Post::find()->select(['x' => 'SUBSTRING(status FROM 2)'])->asArray()->one());
+    assertType('array{x: string}|null', Post::find()->select(['x' => 'SUBSTR(status, 2)'])->asArray()->one());
 }
 
 function dates(): void
@@ -112,6 +129,7 @@ function connections(Connection $db): void
     assertType('array{x: string|null}|null', Post::find()->select(['x' => 'SIGN(id)'])->asArray()->one(Yii::$app->stringify));
     assertType('array{x: int<0, max>|numeric-string}|null', Post::find()->select(['x' => 'COUNT(*)'])->asArray()->one($db));
     assertType('array{x: int|numeric-string|null}|null', Post::find()->select(['x' => 'AVG(id)'])->asArray()->one($db));
+    assertType('array{x: string|null}|null', Post::find()->select(['x' => 'SUM(COALESCE(status, 0))'])->asArray()->one(Yii::$app->stringify));
 }
 
 function sumsInMysql(): void
@@ -164,4 +182,6 @@ function roundingInOtherConnections(Connection $db): void
     assertType('array{x: string}|null', Post::find()->select(['x' => 'ROUND(is_pinned)'])->asArray()->one(Yii::$app->stringify));
     assertType('array{x: mixed}|null', Post::find()->select(['x' => 'ROUND(id)'])->asArray()->one(Yii::$app->sqlsrv));
     assertType('array{x: mixed}|null', Post::find()->select(['x' => 'ROUND(id)'])->asArray()->one($db));
+    assertType('array{x: numeric-string|null}|null', Post::find()->select(['x' => 'ROUND(AVG(id), 2)'])->asArray()->one(Yii::$app->stringify));
+    assertType('array{x: numeric-string}|null', Post::find()->select(['x' => 'COALESCE(ROUND(AVG(id), 2), 0)'])->asArray()->one(Yii::$app->stringify));
 }

@@ -8,10 +8,10 @@ use MSpirkov\Yii2\PHPStan\Analyzers\ActiveRecordRelationAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\DbConnectionAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\TypeFactory;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\TrinaryLogic;
-use PHPStan\Type\Accessory\AccessoryNumericStringType;
 use PHPStan\Type\FloatType;
 use PHPStan\Type\IntegerType;
 use PHPStan\Type\ObjectType;
@@ -117,7 +117,7 @@ final class QueryAttributeTypeResolver
         }
 
         if ($attributeType !== null && $attributeType->isInteger()->yes()) {
-            $numericStringType = TypeCombinator::intersect(new StringType(), new AccessoryNumericStringType());
+            $numericStringType = TypeFactory::createNumericString();
             if ($areIntegersNative->no()) {
                 return $numericStringType;
             }
@@ -144,7 +144,7 @@ final class QueryAttributeTypeResolver
             return $this->resolveDecimalAggregateType($attributeType, $connection['areIntegersNative']);
         }
 
-        $numericStringType = TypeCombinator::intersect(new StringType(), new AccessoryNumericStringType());
+        $numericStringType = TypeFactory::createNumericString();
 
         // MySQL sums integers to a decimal, returned as a string, and PostgreSQL to an integer or a decimal by the size
         // of the column
@@ -167,7 +167,7 @@ final class QueryAttributeTypeResolver
             return $this->resolveDecimalAggregateType($attributeType, $connection['areIntegersNative']);
         }
 
-        $numericStringType = TypeCombinator::intersect(new StringType(), new AccessoryNumericStringType());
+        $numericStringType = TypeFactory::createNumericString();
 
         // MySQL and PostgreSQL, the drivers with native integers, average integers to a decimal, returned as a string
         $isDecimal = $connection['driverName'] === DbConnectionAnalyzer::DRIVER_MYSQL;
@@ -183,7 +183,7 @@ final class QueryAttributeTypeResolver
     }
 
     /**
-     * Returns the type of the sum and the average of values other than integers.
+     * Returns the type of the sum and the average of values that aren't all integers.
      */
     private function resolveDecimalAggregateType(?Type $attributeType, TrinaryLogic $areIntegersNative): ?Type
     {
@@ -198,9 +198,9 @@ final class QueryAttributeTypeResolver
 
         // A string attribute is most often a decimal, returned as a string, but MySQL sums the numbers in a text column
         // as floats. The string isn't always numeric, e.g. for `interval` and `NaN` in PostgreSQL
-        $attributeType = TypeCombinator::removeNull($attributeType);
+        $numberType = TypeCombinator::union(new FloatType(), new IntegerType(), new StringType());
 
-        return $attributeType->isString()->or($attributeType->isFloat())->yes()
+        return $numberType->isSuperTypeOf(TypeCombinator::removeNull($attributeType))->yes()
             ? TypeCombinator::union(new FloatType(), new StringType())
             : null;
     }

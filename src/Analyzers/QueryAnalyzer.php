@@ -40,12 +40,16 @@ final class QueryAnalyzer
         QueryInterface::class,
     ];
 
+    private const METHOD_ADD_GROUP_BY = 'addgroupby';
     private const METHOD_AS_ARRAY = 'asarray';
     private const METHOD_CREATE_OBJECT = 'createobject';
     private const METHOD_EMULATE_EXECUTION = 'emulateexecution';
     private const METHOD_FIND = 'find';
     private const METHOD_GROUP_BY = 'groupby';
     private const METHOD_JOIN_WITH = 'joinwith';
+
+    /** The groupings that add a row with the totals, also when the table has no rows */
+    private const TOTALS_PATTERN = '/\b(?:cube|grouping\s+sets|rollup)\b/i';
 
     private const JOIN_WITH_TYPE_ARG_POSITION = 2;
     private const PARAMETER_JOIN_TYPE = 'joinType';
@@ -267,19 +271,21 @@ final class QueryAnalyzer
      */
     public function isGrouped(Expr $query, Scope $scope): bool
     {
-        $calls = $this->findCallsAfterFind($query, $scope);
-        $arg = isset($calls[self::METHOD_GROUP_BY]) ? $calls[self::METHOD_GROUP_BY][0]->getArgs()[0] ?? null : null;
-        if ($arg === null || $arg->unpack) {
-            return false;
+        $calls = $this->findCallsAfterFind($query, $scope) ?? [];
+
+        // `groupBy()` replaces the columns, and `addGroupBy()` adds more of them
+        $groupCalls = array_merge(
+            array_slice($calls[self::METHOD_GROUP_BY] ?? [], 0, 1),
+            $calls[self::METHOD_ADD_GROUP_BY] ?? []
+        );
+
+        foreach ($groupCalls as $call) {
+            if (!$this->hasPlainGroups($call, $scope)) {
+                return false;
+            }
         }
 
-        $columnsType = $scope->getType($arg->value);
-        $strings = $columnsType->getConstantStrings();
-        if (count($strings) === 1 && $columnsType->isString()->yes()) {
-            return trim($strings[0]->getValue()) !== '';
-        }
-
-        return $columnsType->isIterableAtLeastOnce()->yes();
+        return $groupCalls !== [];
     }
 
     /**
@@ -305,6 +311,36 @@ final class QueryAnalyzer
         $modelClass = $this->resolveFindClass($query, $scope);
 
         return $modelClass !== null && $this->hasPlainFind($modelClass, $scope) ? $calls : null;
+    }
+
+    /**
+     * Whether the call surely groups by at least one column or expression, and without rows for the totals.
+     */
+    private function hasPlainGroups(MethodCall $call, Scope $scope): bool
+    {
+        $arg = $call->getArgs()[0] ?? null;
+        if ($arg === null || $arg->unpack) {
+            return false;
+        }
+
+        $columnsType = $scope->getType($arg->value);
+        if ($columnsType->isIterableAtLeastOnce()->yes()) {
+            $columnsType = $columnsType->getIterableValueType();
+        }
+
+        // An `Expression` or an unknown string may contain anything, e.g. `WITH ROLLUP`
+        $columns = $columnsType->getConstantStrings();
+        if ($columns === [] || !$columnsType->isString()->yes()) {
+            return false;
+        }
+
+        foreach ($columns as $column) {
+            if (trim($column->getValue()) === '' || preg_match(self::TOTALS_PATTERN, $column->getValue()) === 1) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

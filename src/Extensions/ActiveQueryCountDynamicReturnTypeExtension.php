@@ -7,13 +7,11 @@ namespace MSpirkov\Yii2\PHPStan\Extensions;
 use MSpirkov\Yii2\PHPStan\Analyzers\DbConnectionAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer;
 use PhpParser\Node\Expr\MethodCall;
+use MSpirkov\Yii2\PHPStan\Factories\TypeFactory;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
-use PHPStan\Type\Accessory\AccessoryNumericStringType;
 use PHPStan\Type\Constant\ConstantIntegerType;
 use PHPStan\Type\DynamicMethodReturnTypeExtension;
-use PHPStan\Type\IntegerRangeType;
-use PHPStan\Type\StringType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use yii\db\ActiveQuery;
@@ -79,11 +77,11 @@ final class ActiveQueryCountDynamicReturnTypeExtension implements DynamicMethodR
 
         $types = [];
         if (!$areIntegersNative->no()) {
-            $types[] = IntegerRangeType::fromInterval(0, null);
+            $types[] = TypeFactory::createNonNegativeInteger();
         }
 
         if (!$areIntegersNative->yes()) {
-            $types[] = TypeCombinator::intersect(new StringType(), new AccessoryNumericStringType());
+            $types[] = TypeFactory::createNumericString();
         }
 
         // `emulateExecution()` makes the count an integer `0` on any connection

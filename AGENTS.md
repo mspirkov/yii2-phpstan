@@ -17,6 +17,7 @@ src/
   Extensions/  PHPStan type extensions (e.g. `ContainerGetDynamicReturnTypeExtension`), wired in extension.neon
   Reflections/ PHPStan reflection implementations the extensions return (e.g. `ApplicationComponentPropertyReflection`)
   Types/       PHPStan type implementations the extensions narrow to (e.g. `ComponentWithBehaviorsType`)
+  Factories/   Static methods that create values several classes need, e.g. the composite PHPStan types (`TypeFactory`)
   Providers/   Loading of the user's Yii application configs (`ApplicationConfigProvider`)
 tests/
   Rules/*Test.php        one test class per rule, extends AbstractTestCase

@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
 use MSpirkov\Yii2\PHPStan\Analyzers\DbConnectionAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\TypeFactory;
 use PHPStan\Analyser\Scope;
 use PHPStan\TrinaryLogic;
-use PHPStan\Type\Accessory\AccessoryNumericStringType;
 use PHPStan\Type\Constant\ConstantIntegerType;
 use PHPStan\Type\FloatType;
-use PHPStan\Type\IntegerRangeType;
 use PHPStan\Type\IntegerType;
 use PHPStan\Type\StringType;
 use PHPStan\Type\Type;
@@ -55,6 +54,26 @@ final class QueryExpressionTypeResolver
 
     private const DISTINCT_PATTERN = '/^(?:all|distinct)\s+/i';
     private const CONCAT_OPTIONS_PATTERN = '/\s+(?:order\s+by|separator)\s.*$/is';
+
+    private const FUNCTION_ABS = 'abs';
+    private const FUNCTION_AVG = 'avg';
+    private const FUNCTION_CEIL = 'ceil';
+    private const FUNCTION_CEILING = 'ceiling';
+    private const FUNCTION_COALESCE = 'coalesce';
+    private const FUNCTION_CONCAT_WS = 'concat_ws';
+    private const FUNCTION_COUNT = 'count';
+    private const FUNCTION_FLOOR = 'floor';
+    private const FUNCTION_GREATEST = 'greatest';
+    private const FUNCTION_GROUP_CONCAT = 'group_concat';
+    private const FUNCTION_IF = 'if';
+    private const FUNCTION_IFNULL = 'ifnull';
+    private const FUNCTION_LEAST = 'least';
+    private const FUNCTION_MAX = 'max';
+    private const FUNCTION_MIN = 'min';
+    private const FUNCTION_ROUND = 'round';
+    private const FUNCTION_STRING_AGG = 'string_agg';
+    private const FUNCTION_SUBSTRING = 'substring';
+    private const FUNCTION_SUM = 'sum';
 
     /** @var list<string> the functions that return an integer, or `NULL` only for `NULL` in an argument */
     private const INTEGER_FUNCTIONS = [
@@ -105,7 +124,6 @@ final class QueryExpressionTypeResolver
         'rtrim',
         'sha1',
         'substr',
-        'substring',
         'trim',
         'ucase',
         'upper',
@@ -184,45 +202,55 @@ final class QueryExpressionTypeResolver
     private function resolveCall(string $function, array $args, array $context, Scope $scope): array
     {
         switch ($function) {
-            case 'count':
-                return $this->create(IntegerRangeType::fromInterval(0, null), false, $context);
-            case 'avg':
-            case 'max':
-            case 'min':
-            case 'sum':
+            case self::FUNCTION_COUNT:
+                return $this->create(TypeFactory::createNonNegativeInteger(), false, $context);
+            case self::FUNCTION_AVG:
+            case self::FUNCTION_MAX:
+            case self::FUNCTION_MIN:
+            case self::FUNCTION_SUM:
                 return $this->resolveAggregate($function, $args, $context, $scope);
-            case 'group_concat':
-            case 'string_agg':
+            case self::FUNCTION_GROUP_CONCAT:
+            case self::FUNCTION_STRING_AGG:
                 $args = preg_replace([self::DISTINCT_PATTERN, self::CONCAT_OPTIONS_PATTERN], '', $args);
                 $isNullable = !$context['isGrouped'] || $this->hasNullable($this->resolveArgs($args, $context, $scope));
 
                 return $this->create(new StringType(), $isNullable, $context);
-            case 'concat_ws':
+            case self::FUNCTION_CONCAT_WS:
                 // Skips `NULL` in any argument but the separator
                 $separator = $this->resolveArgs(array_slice($args, 0, 1), $context, $scope);
 
                 return $this->create(new StringType(), $this->hasNullable($separator), $context);
-            case 'coalesce':
-            case 'ifnull':
+            case self::FUNCTION_COALESCE:
+            case self::FUNCTION_IFNULL:
                 $values = $this->resolveArgs($args, $context, $scope);
 
                 return $this->combine($values, !in_array(false, array_column($values, 'isNullable'), true), $context);
-            case 'greatest':
-            case 'least':
+            case self::FUNCTION_GREATEST:
+            case self::FUNCTION_LEAST:
                 $values = $this->resolveArgs($args, $context, $scope);
 
                 return $this->combine($values, $this->hasNullable($values), $context);
-            case 'if':
+            case self::FUNCTION_IF:
                 // The first argument is the condition
                 $values = $this->resolveArgs(array_slice($args, 1), $context, $scope);
 
                 return $this->combine($values, $this->hasNullable($values), $context);
-            case 'ceil':
-            case 'ceiling':
-            case 'floor':
-            case 'round':
+            case self::FUNCTION_CEIL:
+            case self::FUNCTION_CEILING:
+            case self::FUNCTION_FLOOR:
+            case self::FUNCTION_ROUND:
                 return $this->resolveRounding($function, $this->resolveArgs($args, $context, $scope), $context);
-            case 'abs':
+            case self::FUNCTION_SUBSTRING:
+                $values = $this->resolveArgs($args, $context, $scope);
+
+                // `SUBSTRING(a, 'pattern')` of PostgreSQL returns `NULL` when nothing matches the pattern
+                $hasPosition = $this->areAllDeclared(
+                    array_slice($values, 1, 1),
+                    static fn(Type $type): TrinaryLogic => $type->isInteger()
+                );
+
+                return $this->create(new StringType(), !$hasPosition || $this->hasNullable($values), $context);
+            case self::FUNCTION_ABS:
                 $values = $this->resolveArgs($args, $context, $scope);
 
                 return $this->create(
@@ -244,7 +272,7 @@ final class QueryExpressionTypeResolver
 
         $isNullable = $this->hasNullable($this->resolveArgs($args, $context, $scope));
         if (in_array($function, self::INTEGER_FUNCTIONS, true)) {
-            return $this->create(IntegerRangeType::fromInterval(0, null), $isNullable, $context);
+            return $this->create(TypeFactory::createNonNegativeInteger(), $isNullable, $context);
         }
 
         return in_array($function, self::STRING_FUNCTIONS, true)
@@ -269,12 +297,12 @@ final class QueryExpressionTypeResolver
 
         // Without `GROUP BY`, an aggregate returns `NULL` when there are no rows, while a group always has one
         $value['isNullable'] = $value['isNullable'] || !$context['isGrouped'];
-        if ($function === 'max' || $function === 'min') {
+        if ($function === self::FUNCTION_MAX || $function === self::FUNCTION_MIN) {
             return $value;
         }
 
         $connection = $context['connection'];
-        $value['valueType'] = $function === 'sum'
+        $value['valueType'] = $function === self::FUNCTION_SUM
             ? $this->queryAttributeTypeResolver->resolveSumType($value['declaredType'], $connection)
             : $this->queryAttributeTypeResolver->resolveAverageType($value['declaredType'], $connection);
         $value['declaredType'] = null;
@@ -304,9 +332,8 @@ final class QueryExpressionTypeResolver
             static fn(Type $type): TrinaryLogic => $type->isFloat()
         );
 
-        $numericStringType = TypeCombinator::intersect(new StringType(), new AccessoryNumericStringType());
         if ($context['connection']['areIntegersNative']->no()) {
-            $type = $isInteger ? $numericStringType : new StringType();
+            $type = $this->isExactNumber($value['valueType']) ? TypeFactory::createNumericString() : new StringType();
         } elseif ($isKnown && $context['connection']['driverName'] === DbConnectionAnalyzer::DRIVER_MYSQL) {
             // Rounds an integer to an integer
             if ($isInteger) {
@@ -329,8 +356,8 @@ final class QueryExpressionTypeResolver
      */
     private function resolveMysqlRoundingType(string $function, ?Type $valueType): Type
     {
-        $types = [TypeCombinator::intersect(new StringType(), new AccessoryNumericStringType())];
-        if ($function !== 'round') {
+        $types = [TypeFactory::createNumericString()];
+        if ($function !== self::FUNCTION_ROUND) {
             $types[] = new IntegerType();
         }
 
@@ -356,7 +383,7 @@ final class QueryExpressionTypeResolver
         // Only a value that doesn't come from integers may be `NaN`
         $isExactNumber = $this->isExactNumber($valueType);
         $decimalType = $isExactNumber
-            ? TypeCombinator::intersect(new StringType(), new AccessoryNumericStringType())
+            ? TypeFactory::createNumericString()
             : new StringType();
 
         // An aggregate of integers that is never an integer, e.g. `AVG(id)`, is a decimal
@@ -380,10 +407,7 @@ final class QueryExpressionTypeResolver
      */
     private function isExactNumber(?Type $valueType): bool
     {
-        $exactType = TypeCombinator::union(
-            new IntegerType(),
-            TypeCombinator::intersect(new StringType(), new AccessoryNumericStringType())
-        );
+        $exactType = TypeCombinator::union(new IntegerType(), TypeFactory::createNumericString());
 
         return $valueType !== null && $exactType->isSuperTypeOf($valueType)->yes();
     }
@@ -441,34 +465,45 @@ final class QueryExpressionTypeResolver
             return $this->create(TypeCombinator::union(...$declaredTypes), $isNullable, $context);
         }
 
+        // Tells `SUM(COALESCE(price, 0))` that the values are numbers or strings, even when they differ in type
+        $declaredType = count($declaredTypes) === count($values) && $values !== []
+            ? TypeCombinator::union(...$declaredTypes)
+            : null;
+
+        return [
+            'declaredType' => $declaredType,
+            'valueType' => $this->combineValueTypes($values, $context),
+            'isNullable' => $isNullable,
+        ];
+    }
+
+    /**
+     * Returns the type in which the connection returns one of the values of different types, or `null` when it's unknown.
+     *
+     * @param list<ResolvedExpression> $values
+     * @param QueryContext $context
+     */
+    private function combineValueTypes(array $values, array $context): ?Type
+    {
         $valueTypes = array_filter(array_column($values, 'valueType'));
         if ($valueTypes === [] || count($valueTypes) !== count($values)) {
-            return $this->createUnknown($context, $isNullable);
+            return $this->createUnknown($context)['valueType'];
         }
 
         // An integer becomes a decimal when another value is one, e.g. `0` in `COALESCE(AVG(id), 0)`
-        $valueType = TypeCombinator::union(...$valueTypes);
         $stringTypes = array_filter($valueTypes, static fn(Type $type): bool => $type->isString()->yes());
-        if ($stringTypes !== [] && $this->isExactNumber($valueType)) {
-            return [
-                'declaredType' => null,
-                'valueType' => TypeCombinator::intersect(new StringType(), new AccessoryNumericStringType()),
-                'isNullable' => $isNullable,
-            ];
+        if ($stringTypes !== [] && $this->isExactNumber(TypeCombinator::union(...$valueTypes))) {
+            return TypeFactory::createNumericString();
         }
 
         // MySQL converts a number to a string when another value is a string
-        foreach ($declaredTypes as $declaredType) {
+        foreach (array_filter(array_column($values, 'declaredType')) as $declaredType) {
             if ($declaredType->isString()->yes()) {
                 $valueTypes[] = new StringType();
             }
         }
 
-        return [
-            'declaredType' => null,
-            'valueType' => TypeCombinator::union(...$valueTypes),
-            'isNullable' => $isNullable,
-        ];
+        return TypeCombinator::union(...$valueTypes);
     }
 
     /**

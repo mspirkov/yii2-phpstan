@@ -26,6 +26,8 @@ function attributes(): void
     assertType('float|string|null', Post::find()->average('rating'));
     assertType('int|numeric-string|null', Post::find()->sum('LENGTH(title)'));
     assertType('numeric-string|null', Post::find()->average('LENGTH(title)'));
+    assertType('float|string|null', Post::find()->sum('COALESCE(price, 0)'));
+    assertType('float|string|null', Post::find()->average('COALESCE(rating, 0)'));
 }
 
 /**
