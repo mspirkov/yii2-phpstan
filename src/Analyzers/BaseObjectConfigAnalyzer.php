@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
 use MSpirkov\Yii2\PHPStan\Matchers\SkippedClassesMatcher;
-use MSpirkov\Yii2\PHPStan\Rules\ErrorBuilder;
+use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Rules\Identifiers;
 use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr\Array_;

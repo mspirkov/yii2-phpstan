@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace MSpirkov\Yii2\PHPStan\Rules;
+namespace MSpirkov\Yii2\PHPStan\Builders;
 
+use MSpirkov\Yii2\PHPStan\Rules\Identifiers;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\RuleErrorBuilder;
 
