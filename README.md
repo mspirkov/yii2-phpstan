@@ -475,11 +475,12 @@ Resolves the attribute names from the `@property` and `@property-read` tags of t
 /**
  * @property int $id
  * @property string|null $title
- * @property-read Author $author
+ * @property-read string $created_at a column filled by the database
+ * @property-read Author $author a relation, declared by getAuthor()
  */
 class Post extends ActiveRecord { /* ... */ }
 
-$post->attributes(); // non-empty-list<'id'|'title'> instead of array
+$post->attributes(); // non-empty-list<'created_at'|'id'|'title'> instead of array
 
 class Session extends \yii\redis\ActiveRecord
 {
@@ -500,13 +501,15 @@ Resolves the attribute to the type in its `@property` or `@property-read` tag, f
 /**
  * @property int $id
  * @property string|null $title
- * @property-read Author $author
+ * @property-read string $created_at a column filled by the database
+ * @property-read Author $author a relation, declared by getAuthor()
  */
 class Post extends ActiveRecord { /* ... */ }
 
-$post->getAttribute('id');     // int instead of mixed
-$post->getAttribute('title');  // string|null instead of mixed
-$post->getAttribute('author'); // mixed, since a relation isn't an attribute
+$post->getAttribute('id');         // int instead of mixed
+$post->getAttribute('title');      // string|null instead of mixed
+$post->getAttribute('created_at'); // string instead of mixed
+$post->getAttribute('author');     // mixed, since a relation isn't an attribute
 ```
 
 ### `ArrayHelper::getColumn()` return type
