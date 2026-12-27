@@ -5,26 +5,66 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use PHPStan\Analyser\Scope;
 use PHPStan\PhpDoc\Tag\PropertyTag;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
+use yii\db\ActiveRecord;
 
 /**
- * Resolves the type of an attribute that an ActiveRecord class declares in a `@property` or `@property-read` tag,
- * telling it apart from the other properties in such tags, e.g. relations.
+ * Resolves the names and the types of the attributes that an ActiveRecord class declares in `@property` and
+ * `@property-read` tags, telling them apart from the other properties in such tags, e.g. relations.
  *
  * @internal
  */
 final class ActiveRecordAttributeTypeResolver
 {
+    public const METHOD_ATTRIBUTES = 'attributes';
+
     private BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer;
 
-    public function __construct(BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer)
-    {
+    private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
+
+    public function __construct(
+        BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer,
+        ExpressionTypeAnalyzer $expressionTypeAnalyzer
+    ) {
         $this->baseObjectPropertyAnalyzer = $baseObjectPropertyAnalyzer;
+        $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
+    }
+
+    /**
+     * Returns the names of the declared attributes, which stand for the columns of the model's table. Empty when the
+     * columns are unknown.
+     *
+     * @return list<string>
+     */
+    public function findNames(ClassReflection $modelClass, Scope $scope): array
+    {
+        $hasYiiAttributes = $this->expressionTypeAnalyzer->hasMethodsOf(
+            $modelClass,
+            ActiveRecord::class,
+            [self::METHOD_ATTRIBUTES]
+        );
+
+        // Such a model may have attributes that aren't columns of the table
+        if (!$hasYiiAttributes) {
+            return [];
+        }
+
+        $names = [];
+        foreach ($modelClass->getAncestors() as $class) {
+            foreach (array_keys($class->getPropertyTags()) as $name) {
+                if ($this->findType($modelClass, $name, $scope) !== null) {
+                    $names[$name] = $name;
+                }
+            }
+        }
+
+        return array_values($names);
     }
 
     /**

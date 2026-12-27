@@ -393,7 +393,7 @@ class Author extends ActiveRecord { /* ... */ }
 
 #### `asArray()`
 
-`one()`, `all()`, `each()` and `batch()` resolve to the array shape of a row when `asArray()` is in the same chain of calls on `find()`. The keys come from `select()` or, without it, from the `@property` and `@property-read` tags of the model's columns, and from the relations in `with()`, `joinWith()` and `innerJoinWith()`. The rows of a relation resolve when its getter only returns `hasOne()` or `hasMany()`.
+`one()`, `all()`, `each()` and `batch()` resolve to the array shape of a row when `asArray()` is in the same chain of calls on `find()`. The keys come from `select()` or, without it, from the `@property` tags of the model's columns, and from the relations in `with()`, `joinWith()` and `innerJoinWith()`. The rows of a relation resolve when its getter only returns `hasOne()` or `hasMany()`.
 
 ```php
 Post::find()->select(['id', 'name' => 'title'])->asArray()->one(); // array{id: int, name: string}|null instead of array<string, mixed>|null
@@ -467,9 +467,34 @@ Post::find()->select(['x' => 'SUM(COALESCE(rating, 0))'])->asArray()->one();   /
 Post::find()->select(['x' => 'SIGN(views)'])->asArray()->one();                // array{x: mixed}|null, not supported
 ```
 
+### `ActiveRecord::attributes()` return type
+
+Resolves the attribute names from the `@property` tags of the model's columns or, when the model overrides `attributes()`, e.g. for Redis or MongoDB, from the array it returns.
+
+```php
+/**
+ * @property int $id
+ * @property string|null $title
+ * @property-read Author $author
+ */
+class Post extends ActiveRecord { /* ... */ }
+
+$post->attributes(); // non-empty-list<'id'|'title'> instead of array
+
+class Session extends \yii\redis\ActiveRecord
+{
+    public function attributes(): array
+    {
+        return ['id', 'token'];
+    }
+}
+
+$session->attributes(); // non-empty-list<'id'|'token'> instead of array
+```
+
 ### `ActiveRecord::getAttribute()` return type
 
-Resolves the attribute to the type in its `@property` or `@property-read` tag, for any `yii\db\BaseActiveRecord` model.
+Resolves the attribute to the type in its `@property` tag, for any `yii\db\BaseActiveRecord` model.
 
 ```php
 /**

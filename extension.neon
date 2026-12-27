@@ -459,6 +459,10 @@ services:
 		tags:
 			- phpstan.broker.dynamicMethodReturnTypeExtension
 	-
+		class: MSpirkov\Yii2\PHPStan\Extensions\ActiveRecordAttributesDynamicReturnTypeExtension
+		tags:
+			- phpstan.broker.dynamicMethodReturnTypeExtension
+	-
 		class: MSpirkov\Yii2\PHPStan\Extensions\ActiveRecordGetAttributeDynamicReturnTypeExtension
 		tags:
 			- phpstan.broker.dynamicMethodReturnTypeExtension

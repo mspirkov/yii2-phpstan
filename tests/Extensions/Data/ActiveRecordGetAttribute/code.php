@@ -8,8 +8,11 @@ use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveRecordGetAttribute\Artic
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveRecordGetAttribute\Bag;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveRecordGetAttribute\CounterBehavior;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveRecordGetAttribute\Document;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveRecordGetAttribute\LogEntry;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveRecordGetAttribute\OverridingPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveRecordGetAttribute\Post;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveRecordGetAttribute\Session;
+use MongoDB\BSON\ObjectId;
 use yii\db\ActiveRecord;
 
 use function PHPStan\Testing\assertType;
@@ -24,6 +27,17 @@ function attributes(Post $post, Document $document): void
     assertType('string', $post->getAttribute('slug'));
     assertType('int', $post->getAttribute(name: 'id'));
     assertType('int', $document->getAttribute('number'));
+}
+
+function otherDatabases(Session $session, LogEntry $logEntry): void
+{
+    assertType('int', $session->getAttribute('id'));
+    assertType('string|null', $session->getAttribute('token'));
+    assertType('mixed', $session->getAttribute('article'));
+
+    assertType(ObjectId::class, $logEntry->getAttribute('_id'));
+    assertType('array<string, mixed>', $logEntry->getAttribute('context'));
+    assertType('mixed', $logEntry->getAttribute('article'));
 }
 
 /**
