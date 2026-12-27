@@ -11,12 +11,10 @@ use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\NullsafeMethodCall;
-use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
@@ -170,7 +168,11 @@ final class QueryRelationResolver
             $expr = $expr->var;
         }
 
-        if (!$expr instanceof MethodCall || !$expr->name instanceof Identifier || !$this->isThis($expr->var)) {
+        if (!$expr instanceof MethodCall || !$expr->name instanceof Identifier) {
+            return null;
+        }
+
+        if (!$this->expressionValueResolver->isThisExpression($expr->var)) {
             return null;
         }
 
@@ -306,10 +308,11 @@ final class QueryRelationResolver
             $key = $keyType->getValue();
             if (is_string($key)) {
                 // The value is a callback that customizes the query
+                $callback = $this->expressionValueResolver->findArrayItemValue($arrayExpr, $key, $scope);
                 $entries[] = [
                     'name' => $key,
                     'isPlain' => false,
-                    'hasVia' => $this->canCallVia($this->findArrayItem($arrayExpr, $key, $scope)),
+                    'hasVia' => $this->canCallVia($callback),
                 ];
             } else {
                 $plainTypes[] = $array->getValueTypes()[$i];
@@ -339,25 +342,6 @@ final class QueryRelationResolver
         }
 
         return $entries;
-    }
-
-    /**
-     * Returns the value by the key, or `null` when the array isn't written in place.
-     */
-    private function findArrayItem(Expr $arrayExpr, string $key, Scope $scope): ?Expr
-    {
-        $value = null;
-        foreach ($arrayExpr instanceof Array_ ? $arrayExpr->items : [] as $item) {
-            if ($item->key === null) {
-                continue;
-            }
-
-            if ($this->expressionValueResolver->getSingleStringValue($item->key, $scope) === $key) {
-                $value = $item->value;
-            }
-        }
-
-        return $value;
     }
 
     /**
@@ -423,10 +407,5 @@ final class QueryRelationResolver
         }
 
         return true;
-    }
-
-    private function isThis(Expr $expr): bool
-    {
-        return $expr instanceof Variable && $expr->name === 'this';
     }
 }

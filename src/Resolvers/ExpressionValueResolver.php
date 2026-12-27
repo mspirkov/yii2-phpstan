@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
 use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\BinaryOp\Concat;
 use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\MagicConst\Dir;
 use PhpParser\Node\Scalar\String_;
@@ -113,6 +115,27 @@ final class ExpressionValueResolver
     }
 
     /**
+     * Returns the value that the array literal has by the string key, or `null` when the key isn't found or the
+     * expression isn't an array literal.
+     */
+    public function findArrayItemValue(Expr $arrayExpr, string $key, Scope $scope): ?Expr
+    {
+        $value = null;
+        foreach ($arrayExpr instanceof Array_ ? $arrayExpr->items : [] as $item) {
+            if ($item->key === null) {
+                continue;
+            }
+
+            // As in PHP, a repeated key keeps the last item
+            if ($this->getSingleStringValue($item->key, $scope) === $key) {
+                $value = $item->value;
+            }
+        }
+
+        return $value;
+    }
+
+    /**
      * Returns whether the function called has the name, which is given in lowercase.
      */
     public function isFunctionCallNamed(FuncCall $funcCall, string $name): bool
@@ -134,6 +157,14 @@ final class ExpressionValueResolver
     public function isFalseExpression(Expr $expr): bool
     {
         return $this->isConstantNamed($expr, 'false');
+    }
+
+    /**
+     * Returns whether the expression is the `$this` variable itself, not just an expression of its type.
+     */
+    public function isThisExpression(Expr $expr): bool
+    {
+        return $expr instanceof Variable && $expr->name === 'this';
     }
 
     private function isConstantNamed(Expr $expr, string $name): bool
