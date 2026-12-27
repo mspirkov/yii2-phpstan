@@ -85,8 +85,13 @@ final class ActiveRecordGetAttributeDynamicReturnTypeExtension implements Dynami
         }
 
         // An overriding method may return something else than the attribute
-        $methods = [self::METHOD_GET_ATTRIBUTE];
-        if (!$this->expressionTypeAnalyzer->hasMethodsOf($modelClass, BaseActiveRecord::class, $methods)) {
+        $hasBaseMethod = $this->expressionTypeAnalyzer->hasMethodsOf(
+            $modelClass,
+            BaseActiveRecord::class,
+            [self::METHOD_GET_ATTRIBUTE]
+        );
+
+        if (!$hasBaseMethod) {
             return null;
         }
 

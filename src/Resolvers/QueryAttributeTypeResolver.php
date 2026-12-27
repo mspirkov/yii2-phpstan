@@ -83,9 +83,14 @@ final class QueryAttributeTypeResolver
             return [];
         }
 
+        $hasYiiAttributes = $this->expressionTypeAnalyzer->hasMethodsOf(
+            $modelClass,
+            ActiveRecord::class,
+            [self::METHOD_ATTRIBUTES]
+        );
+
         // Such a model may have attributes that aren't columns of the table
-        $attributeMethods = [self::METHOD_ATTRIBUTES];
-        if (!$this->expressionTypeAnalyzer->hasMethodsOf($modelClass, ActiveRecord::class, $attributeMethods)) {
+        if (!$hasYiiAttributes) {
             return [];
         }
 
