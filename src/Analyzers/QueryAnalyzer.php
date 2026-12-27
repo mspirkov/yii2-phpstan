@@ -44,6 +44,7 @@ final class QueryAnalyzer
     private const METHOD_CREATE_OBJECT = 'createobject';
     private const METHOD_EMULATE_EXECUTION = 'emulateexecution';
     private const METHOD_FIND = 'find';
+    private const METHOD_GROUP_BY = 'groupby';
     private const METHOD_JOIN_WITH = 'joinwith';
 
     private const JOIN_WITH_TYPE_ARG_POSITION = 2;
@@ -259,6 +260,26 @@ final class QueryAnalyzer
         }
 
         return false;
+    }
+
+    /**
+     * Whether the query surely has a `GROUP BY`, so that each of its rows stands for at least one row of the table.
+     */
+    public function isGrouped(Expr $query, Scope $scope): bool
+    {
+        $calls = $this->findCallsAfterFind($query, $scope);
+        $arg = isset($calls[self::METHOD_GROUP_BY]) ? $calls[self::METHOD_GROUP_BY][0]->getArgs()[0] ?? null : null;
+        if ($arg === null || $arg->unpack) {
+            return false;
+        }
+
+        $columnsType = $scope->getType($arg->value);
+        $strings = $columnsType->getConstantStrings();
+        if (count($strings) === 1 && $columnsType->isString()->yes()) {
+            return trim($strings[0]->getValue()) !== '';
+        }
+
+        return $columnsType->isIterableAtLeastOnce()->yes();
     }
 
     /**

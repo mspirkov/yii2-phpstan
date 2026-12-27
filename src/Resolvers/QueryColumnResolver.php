@@ -22,10 +22,8 @@ final class QueryColumnResolver
 {
     private const METHOD_SELECT = 'select';
 
-    /** `Query::normalizeSelect()` splits a string by commas, but not the items of an array */
-    private const FIRST_COLUMN_OF_STRING_PATTERN = '/^\s*([a-z_]\w*)\s*(?:,|$)/iD';
-    private const COLUMN_PATTERN = '/^([a-z_]\w*)$/iD';
-    private const TABLE_COLUMN_PATTERN = '/^\w+\.([a-z_]\w*)$/iD';
+    /** A column with or without a table, whose key in a row is the name of the column */
+    private const COLUMN_PATTERN = '/^(?:\w+\.)?([a-z_]\w*)$/iD';
 
     /** The patterns by which `Query::normalizeSelect()` splits a string and finds the alias of a column */
     private const COLUMN_SEPARATOR_PATTERN = '/\s*,\s*/';
@@ -81,8 +79,8 @@ final class QueryColumnResolver
     }
 
     /**
-     * Returns the name of the column, or `null` when the chain doesn't tell it or selects anything but a plain column
-     * name, e.g. `MAX(id)` or `post.id`.
+     * Returns the definition of the column without its alias, e.g. `id` or `MAX(id)`, or `null` when the chain doesn't
+     * tell it.
      */
     public function resolveFirstColumn(Expr $query, Scope $scope): ?string
     {
@@ -109,8 +107,8 @@ final class QueryColumnResolver
     }
 
     /**
-     * Returns the name of the column in the argument, or `null` when it's missing, unknown or anything but a plain
-     * column name.
+     * Returns the definition of the column in the argument, e.g. `id` or `LENGTH(title)`, or `null` when it's missing
+     * or unknown.
      */
     public function resolveArgument(?Arg $arg, Scope $scope): ?string
     {
@@ -118,13 +116,12 @@ final class QueryColumnResolver
             return null;
         }
 
-        return $this->findColumnName($scope->getType($arg->value), self::COLUMN_PATTERN);
+        return $this->findString($scope->getType($arg->value));
     }
 
     /**
-     * Returns the columns of the `select()` call by their keys in a row, with `null` for anything but a plain column
-     * name of the model's table, e.g. `MAX(id)` or `author.id`. Empty when the call selects all columns, and `null`
-     * when the keys are unknown.
+     * Returns the definitions of the columns of the `select()` call, e.g. `id` or `MAX(id)`, by their keys in a row, with
+     * `null` for an unknown one. Empty when the call selects all columns, and `null` when the keys are unknown.
      *
      * @return array<string, string|null>|null
      */
@@ -138,10 +135,7 @@ final class QueryColumnResolver
         $columnsType = $scope->getType($arg->value);
         $strings = $columnsType->getConstantStrings();
         if (count($strings) === 1 && $columnsType->isString()->yes()) {
-            $columns = trim($strings[0]->getValue());
-            $definitions = preg_split(self::COLUMN_SEPARATOR_PATTERN, $columns, -1, PREG_SPLIT_NO_EMPTY);
-
-            return $definitions === false ? null : $this->resolveDefinitions($definitions);
+            return $this->resolveDefinitions($this->splitColumns($strings[0]->getValue()));
         }
 
         $constantArrays = $columnsType->getConstantArrays();
@@ -156,9 +150,7 @@ final class QueryColumnResolver
         $definitions = [];
         $valueTypes = $constantArrays[0]->getValueTypes();
         foreach ($constantArrays[0]->getKeyTypes() as $i => $keyType) {
-            $valueStrings = $valueTypes[$i]->getConstantStrings();
-            $isSingleString = count($valueStrings) === 1 && $valueTypes[$i]->isString()->yes();
-            $definitions[$keyType->getValue()] = $isSingleString ? $valueStrings[0]->getValue() : null;
+            $definitions[$keyType->getValue()] = $this->findString($valueTypes[$i]);
         }
 
         return $this->resolveDefinitions($definitions);
@@ -174,7 +166,7 @@ final class QueryColumnResolver
         $columns = [];
         foreach ($definitions as $alias => $definition) {
             if (is_string($alias)) {
-                $columns[$alias] = $definition === null ? null : $this->matchColumnName($definition, self::COLUMN_PATTERN);
+                $columns[$alias] = $definition;
 
                 continue;
             }
@@ -185,18 +177,16 @@ final class QueryColumnResolver
             }
 
             if (preg_match(self::ALIASED_COLUMN_PATTERN, $definition, $matches) === 1) {
-                $columns[$matches[2]] = $this->matchColumnName($matches[1], self::COLUMN_PATTERN);
+                $columns[$matches[2]] = $matches[1];
 
                 continue;
             }
 
-            $column = $this->matchColumnName($definition, self::COLUMN_PATTERN);
-            $key = $column ?? $this->matchColumnName($definition, self::TABLE_COLUMN_PATTERN);
-            if ($key === null) {
+            if (preg_match(self::COLUMN_PATTERN, $definition, $matches) !== 1) {
                 return null;
             }
 
-            $columns[$key] = $column;
+            $columns[$matches[1]] = $definition;
         }
 
         return $columns;
@@ -218,25 +208,41 @@ final class QueryColumnResolver
             }
 
             $columnType = $constantArrays[0]->getValueTypes()[0] ?? null;
+            $definition = $columnType === null ? null : $this->findString($columnType);
 
-            return $columnType === null ? null : $this->findColumnName($columnType, self::COLUMN_PATTERN);
+            // The key of an item is its alias, and Yii looks for one in the definition only without it
+            return $definition === null || is_string($constantArrays[0]->getKeyTypes()[0]->getValue())
+                ? $definition
+                : $this->stripAlias($definition);
         }
 
-        return $this->findColumnName($columnsType, self::FIRST_COLUMN_OF_STRING_PATTERN);
+        $columns = $this->findString($columnsType);
+        $definition = $columns === null ? null : $this->splitColumns($columns)[0] ?? null;
+
+        return $definition === null ? null : $this->stripAlias($definition);
     }
 
-    private function findColumnName(Type $type, string $pattern): ?string
+    /**
+     * Splits the columns the way `Query::normalizeSelect()` splits a string, also by the commas inside a function.
+     *
+     * @return list<string>
+     */
+    private function splitColumns(string $columns): array
+    {
+        $definitions = preg_split(self::COLUMN_SEPARATOR_PATTERN, trim($columns), -1, PREG_SPLIT_NO_EMPTY);
+
+        return $definitions === false ? [] : $definitions;
+    }
+
+    private function stripAlias(string $definition): string
+    {
+        return preg_match(self::ALIASED_COLUMN_PATTERN, $definition, $matches) === 1 ? $matches[1] : $definition;
+    }
+
+    private function findString(Type $type): ?string
     {
         $strings = $type->getConstantStrings();
-        if (count($strings) !== 1 || !$type->isString()->yes()) {
-            return null;
-        }
 
-        return $this->matchColumnName($strings[0]->getValue(), $pattern);
-    }
-
-    private function matchColumnName(string $definition, string $pattern): ?string
-    {
-        return preg_match($pattern, $definition, $matches) === 1 ? $matches[1] : null;
+        return count($strings) === 1 && $type->isString()->yes() ? $strings[0]->getValue() : null;
     }
 }

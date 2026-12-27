@@ -35,8 +35,20 @@ function selects(array $optionalSecond): void
     assertType('int|false', Post::find()->select(['id', 'title'])->scalar());
     assertType('int|false', Post::find()->select(['name' => 'id'])->scalar());
     assertType('int|false', Post::find()->select('id', 'DISTINCT')->scalar());
+    assertType('int|false', Post::find()->select('id title')->scalar());
     assertType('int|false', Post::find()->select('title')->select('id')->scalar());
     assertType('int|false', Post::find()->select($optionalSecond)->scalar());
+}
+
+function functions(): void
+{
+    assertType('int|false|null', Post::find()->select('MAX(id)')->scalar());
+    assertType('int|false|null', Post::find()->select(['MAX(id) AS max'])->scalar());
+    assertType('int|false', Post::find()->select('MAX(id)')->groupBy('title')->scalar());
+    assertType('int<0, max>|false', Post::find()->select('COUNT(*) total, title')->scalar());
+    assertType('int<0, max>|false|null', Post::find()->select('COUNT(*)')->emulateExecution()->scalar());
+    assertType('numeric-string|false', Post::find()->select('COUNT(*)')->scalar(Yii::$app->stringify));
+    assertType('int|numeric-string|false', Post::find()->select(['total' => 'COALESCE(SUM(id), 0)'])->scalar());
 }
 
 function chains(Post $post, PostQuery $query): void
@@ -90,7 +102,7 @@ function joins(array $args): void
 function unknownColumnsOfStrings(): void
 {
     assertType('string|false|null', Post::find()->scalar(Yii::$app->stringify));
-    assertType('string|false|null', Post::find()->select('MAX(id)')->scalar(Yii::$app->stringify));
+    assertType('string|false|null', Post::find()->select('SIGN(id)')->scalar(Yii::$app->stringify));
     assertType('string|false', Post::find()->select('is_pinned')->scalar(Yii::$app->stringify));
 }
 
@@ -113,9 +125,8 @@ function unknownColumns(
     assertType('int|string|false|null', $post->hasMany(Post::class, ['author_id' => 'id'])->scalar());
     assertType('int|string|false|null', Post::find()->select('')->scalar());
     assertType('int|string|false|null', Post::find()->select([])->scalar());
-    assertType('int|string|false|null', Post::find()->select('MAX(id)')->scalar());
+    assertType('int|string|false|null', Post::find()->select('SIGN(id)')->scalar());
     assertType('int|string|false|null', Post::find()->select('post.id')->scalar());
-    assertType('int|string|false|null', Post::find()->select('id title')->scalar());
     assertType('int|string|false|null', Post::find()->select(['id, title'])->scalar());
     assertType('int|string|false|null', Post::find()->select(new Expression('id'))->scalar());
     assertType('int|string|false|null', Post::find()->select(['id' => new Expression('1')])->scalar());

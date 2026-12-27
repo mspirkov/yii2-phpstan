@@ -20,18 +20,28 @@ use yii\db\Connection;
  * Resolves how the DB connections of the application configs return the values they fetch, which depends on the driver,
  * the PDO attributes and the PHP version.
  *
+ * `driverName` of a connection is `null` when it's unknown or differs between the configs. `areIntegersNative` and
+ * `areFloatsNative` tell whether the connection returns them as `int` and `float` (yes) or as strings (no).
+ *
  * @internal
+ *
+ * @phpstan-type DbConnection array{
+ *     driverName: string|null,
+ *     areIntegersNative: TrinaryLogic,
+ *     areFloatsNative: TrinaryLogic,
+ * }
  */
 final class DbConnectionAnalyzer
 {
+    public const DRIVER_MYSQL = 'mysql';
+    public const DRIVER_PGSQL = 'pgsql';
+
     /**
      * The values of the `PDO` constants, since PHPStan may run without the PDO extension.
      */
     private const PDO_ATTR_STRINGIFY_FETCHES = 17;
     private const PDO_ATTR_EMULATE_PREPARES = 20;
 
-    private const DRIVER_MYSQL = 'mysql';
-    private const DRIVER_PGSQL = 'pgsql';
     private const DRIVER_SQLITE = 'sqlite';
 
     private const PROPERTY_MASTER_CONFIG = 'masterConfig';
@@ -40,6 +50,7 @@ final class DbConnectionAnalyzer
     private const PROPERTY_SLAVES = 'slaves';
 
     private const PHP_VERSION_WITH_NATIVE_EMULATED_FETCHES = 80100;
+    private const PHP_VERSION_WITH_NATIVE_PGSQL_FLOATS = 80400;
 
     /** @var list<string> the methods that open a connection and set its PDO attributes */
     private const CONNECTION_METHODS = [
@@ -96,23 +107,39 @@ final class DbConnectionAnalyzer
 
     /**
      * Whether the connection that a call like `count()` runs the `ActiveQuery` on returns integers as `int` (yes) or as
-     * strings (no) under the configs for the code in the scope's file. Maybe when the connection is unknown, or the
-     * configs don't tell or differ.
+     * strings (no), or `null` as for `resolveConnection()`.
      *
      * @param list<string> $queryMethods the methods through which the call runs the query
-     * @param Type|null $modelQueryType the type of the query that tells the model, when the query of the call itself no
-     * longer does, e.g. after `asArray()`
-     *
-     * @return TrinaryLogic|null `null` when the query may be of several classes or its class overrides these methods,
-     * so that the call may return anything
      */
     public function areIntegersNative(
         MethodCall $methodCall,
         int $dbArgPosition,
         array $queryMethods,
+        Scope $scope
+    ): ?TrinaryLogic {
+        $connection = $this->resolveConnection($methodCall, $dbArgPosition, $queryMethods, $scope);
+
+        return $connection === null ? null : $connection['areIntegersNative'];
+    }
+
+    /**
+     * Resolves the connection that a call like `count()` runs the `ActiveQuery` on under the configs for the code in the
+     * scope's file. Its facts are maybe when the connection is unknown, or the configs don't tell or differ.
+     *
+     * @param list<string> $queryMethods the methods through which the call runs the query
+     * @param Type|null $modelQueryType the type of the query that tells the model, when the query of the call itself no
+     * longer does, e.g. after `asArray()`
+     *
+     * @return DbConnection|null `null` when the query may be of several classes or its class overrides these methods,
+     * so that the call may return anything
+     */
+    public function resolveConnection(
+        MethodCall $methodCall,
+        int $dbArgPosition,
+        array $queryMethods,
         Scope $scope,
         ?Type $modelQueryType = null
-    ): ?TrinaryLogic {
+    ): ?array {
         $queryType = $scope->getType($methodCall->var);
         $queryClass = $this->expressionTypeAnalyzer->getSingleClassReflectionOfType($queryType, ActiveQuery::class);
         if ($queryClass === null) {
@@ -130,106 +157,124 @@ final class DbConnectionAnalyzer
             $scope
         );
 
-        $results = [];
+        $connections = [];
         foreach ($componentIds as $componentId) {
-            $results[] = $componentId === null
-                ? TrinaryLogic::createMaybe()
-                : $this->checkComponentId($componentId, $scope);
+            $connections[] = $this->resolveComponentId($componentId, $scope);
         }
 
-        return $results === [] ? TrinaryLogic::createMaybe() : TrinaryLogic::extremeIdentity(...$results);
+        return $this->mergeConnections($connections);
     }
 
     /**
-     * Whether the connection that `getDb()` of the model returns gives integers as `int`, like `areIntegersNative()`.
+     * Resolves the connection that `getDb()` of the model returns, like `resolveConnection()`.
+     *
+     * @return DbConnection
      */
-    public function areModelIntegersNative(ClassReflection $modelClass, Scope $scope): TrinaryLogic
+    public function resolveModelConnection(ClassReflection $modelClass, Scope $scope): array
     {
-        $componentId = $this->dbConnectionComponentResolver->resolveModel($modelClass);
-
-        return $componentId === null ? TrinaryLogic::createMaybe() : $this->checkComponentId($componentId, $scope);
+        return $this->resolveComponentId($this->dbConnectionComponentResolver->resolveModel($modelClass), $scope);
     }
 
-    private function checkComponentId(string $componentId, Scope $scope): TrinaryLogic
+    /**
+     * @return DbConnection
+     */
+    private function resolveComponentId(?string $componentId, Scope $scope): array
     {
-        $phpVersionType = $scope->getPhpVersion()->getType();
-
-        $results = [];
-        foreach ($this->applicationConfigAnalyzer->findComponentConfigs($componentId, $scope) as $config) {
-            $results[] = $config === null
-                ? TrinaryLogic::createMaybe()
-                : $this->checkComponent($config, $phpVersionType);
+        if ($componentId === null) {
+            return $this->createConnection(null, TrinaryLogic::createMaybe());
         }
 
-        return $results === [] ? TrinaryLogic::createMaybe() : TrinaryLogic::extremeIdentity(...$results);
+        $phpVersionType = $scope->getPhpVersion()->getType();
+
+        $connections = [];
+        foreach ($this->applicationConfigAnalyzer->findComponentConfigs($componentId, $scope) as $config) {
+            $connections[] = $config === null
+                ? $this->createConnection(null, TrinaryLogic::createMaybe())
+                : $this->resolveComponent($config, $phpVersionType);
+        }
+
+        return $this->mergeConnections($connections);
     }
 
     /**
      * @param array<mixed> $config
+     *
+     * @return DbConnection
      */
-    private function checkComponent(array $config, Type $phpVersionType): TrinaryLogic
+    private function resolveComponent(array $config, Type $phpVersionType): array
     {
         // A query reads from a slave, or from the master when it runs in a transaction or no slave is available
-        $results = [$this->checkConnection($config, $phpVersionType)];
+        $connections = [$this->resolveServer($config, $phpVersionType)];
         if ((bool) ($config['enableSlaves'] ?? true)) {
             $slaveConfigs = $this->getPoolConfigs($config, self::PROPERTY_SLAVES, self::PROPERTY_SLAVE_CONFIG);
             foreach ($slaveConfigs as $slaveConfig) {
-                $results[] = $this->checkConnection($slaveConfig, $phpVersionType);
+                $connections[] = $this->resolveServer($slaveConfig, $phpVersionType);
             }
         }
 
-        return TrinaryLogic::extremeIdentity(...$results);
+        return $this->mergeConnections($connections);
     }
 
     /**
-     * Checks the PDO instance that `Connection::open()` creates, by itself or through one of the masters.
+     * Resolves the PDO instance that `Connection::open()` creates, by itself or through one of the masters.
      *
      * @param array<mixed> $config
+     *
+     * @return DbConnection
      */
-    private function checkConnection(array $config, Type $phpVersionType): TrinaryLogic
+    private function resolveServer(array $config, Type $phpVersionType): array
     {
         if (!$this->isTransparent($config)) {
-            return TrinaryLogic::createMaybe();
+            return $this->createConnection(null, TrinaryLogic::createMaybe());
         }
 
-        $results = [];
+        $connections = [];
         $masterConfigs = $this->getPoolConfigs($config, self::PROPERTY_MASTERS, self::PROPERTY_MASTER_CONFIG);
         foreach ($masterConfigs as $masterConfig) {
-            $results[] = $this->checkConnection($masterConfig, $phpVersionType);
+            $connections[] = $this->resolveServer($masterConfig, $phpVersionType);
         }
 
-        return $results === []
-            ? $this->checkPdo($config, $phpVersionType)
-            : TrinaryLogic::extremeIdentity(...$results);
+        return $connections === []
+            ? $this->resolvePdo($config, $phpVersionType)
+            : $this->mergeConnections($connections);
     }
 
     /**
      * @param array<mixed> $config
+     *
+     * @return DbConnection
      */
-    private function checkPdo(array $config, Type $phpVersionType): TrinaryLogic
+    private function resolvePdo(array $config, Type $phpVersionType): array
     {
         $attributes = $config['attributes'] ?? null;
         $attributes = is_array($attributes) ? $attributes : [];
+        $driverName = $this->resolveDriverName($config);
 
         // PDO itself converts the values, whatever the driver
         if ((bool) ($attributes[self::PDO_ATTR_STRINGIFY_FETCHES] ?? false)) {
-            return TrinaryLogic::createNo();
+            return $this->createConnection($driverName, TrinaryLogic::createNo());
         }
 
-        switch ($this->resolveDriverName($config)) {
+        switch ($driverName) {
             case self::DRIVER_PGSQL:
-                return TrinaryLogic::createYes();
+                return $this->createConnection(
+                    $driverName,
+                    TrinaryLogic::createYes(),
+                    $this->isPhpVersionSince(self::PHP_VERSION_WITH_NATIVE_PGSQL_FLOATS, $phpVersionType)
+                );
             case self::DRIVER_SQLITE:
                 // Returns strings before PHP 8.1, and since then `Connection::initConnection()` keeps it that way
-                return TrinaryLogic::createNo();
+                return $this->createConnection($driverName, TrinaryLogic::createNo());
             case self::DRIVER_MYSQL:
-                return $this->checkMysql($config, $attributes, $phpVersionType);
+                return $this->createConnection($driverName, $this->checkMysql($config, $attributes, $phpVersionType));
             default:
-                return TrinaryLogic::createMaybe();
+                return $this->createConnection($driverName, TrinaryLogic::createMaybe());
         }
     }
 
     /**
+     * Whether MySQL returns numbers in their own types.
+     *
      * @param array<mixed> $config
      * @param array<mixed> $attributes
      */
@@ -237,14 +282,55 @@ final class DbConnectionAnalyzer
     {
         // `Connection::$emulatePrepare` overrides the attribute, and the driver emulates by default
         $isEmulated = (bool) ($config['emulatePrepare'] ?? $attributes[self::PDO_ATTR_EMULATE_PREPARES] ?? true);
-        if (!$isEmulated) {
-            return TrinaryLogic::createYes();
-        }
 
         // Emulated prepares return strings before PHP 8.1
-        $nativeVersionType = IntegerRangeType::fromInterval(self::PHP_VERSION_WITH_NATIVE_EMULATED_FETCHES, null);
+        return $isEmulated
+            ? $this->isPhpVersionSince(self::PHP_VERSION_WITH_NATIVE_EMULATED_FETCHES, $phpVersionType)
+            : TrinaryLogic::createYes();
+    }
 
-        return $nativeVersionType->isSuperTypeOf($phpVersionType)->result;
+    private function isPhpVersionSince(int $version, Type $phpVersionType): TrinaryLogic
+    {
+        return IntegerRangeType::fromInterval($version, null)->isSuperTypeOf($phpVersionType)->result;
+    }
+
+    /**
+     * @param TrinaryLogic|null $areFloatsNative the same as for integers by default
+     *
+     * @return DbConnection
+     */
+    private function createConnection(
+        ?string $driverName,
+        TrinaryLogic $areIntegersNative,
+        ?TrinaryLogic $areFloatsNative = null
+    ): array {
+        return [
+            'driverName' => $driverName,
+            'areIntegersNative' => $areIntegersNative,
+            'areFloatsNative' => $areFloatsNative ?? $areIntegersNative,
+        ];
+    }
+
+    /**
+     * Returns what all the connections have in common.
+     *
+     * @param list<DbConnection> $connections
+     *
+     * @return DbConnection
+     */
+    private function mergeConnections(array $connections): array
+    {
+        if ($connections === []) {
+            return $this->createConnection(null, TrinaryLogic::createMaybe());
+        }
+
+        $driverNames = array_unique(array_column($connections, 'driverName'));
+
+        return $this->createConnection(
+            count($driverNames) === 1 ? $connections[0]['driverName'] : null,
+            TrinaryLogic::extremeIdentity(...array_column($connections, 'areIntegersNative')),
+            TrinaryLogic::extremeIdentity(...array_column($connections, 'areFloatsNative'))
+        );
     }
 
     /**

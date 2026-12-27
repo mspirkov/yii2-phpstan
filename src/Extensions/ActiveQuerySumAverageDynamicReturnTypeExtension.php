@@ -8,17 +8,13 @@ use MSpirkov\Yii2\PHPStan\Analyzers\DbConnectionAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer;
 use MSpirkov\Yii2\PHPStan\Resolvers\QueryAttributeTypeResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\QueryColumnResolver;
+use MSpirkov\Yii2\PHPStan\Resolvers\QueryExpressionTypeResolver;
 use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
-use PHPStan\TrinaryLogic;
-use PHPStan\Type\Accessory\AccessoryNumericStringType;
 use PHPStan\Type\Constant\ConstantIntegerType;
 use PHPStan\Type\DynamicMethodReturnTypeExtension;
-use PHPStan\Type\FloatType;
-use PHPStan\Type\IntegerType;
 use PHPStan\Type\NullType;
-use PHPStan\Type\StringType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use yii\db\ActiveQuery;
@@ -26,7 +22,7 @@ use yii\db\Query;
 
 /**
  * Resolves `ActiveQuery::sum()` and `ActiveQuery::average()` to the types in which the drivers return the result for
- * the type of the model attribute they are called with.
+ * the type of the model attribute or the SQL function they are called with.
  *
  * @internal
  */
@@ -49,16 +45,20 @@ final class ActiveQuerySumAverageDynamicReturnTypeExtension implements DynamicMe
 
     private QueryColumnResolver $queryColumnResolver;
 
+    private QueryExpressionTypeResolver $queryExpressionTypeResolver;
+
     public function __construct(
         DbConnectionAnalyzer $dbConnectionAnalyzer,
         QueryAnalyzer $queryAnalyzer,
         QueryAttributeTypeResolver $queryAttributeTypeResolver,
-        QueryColumnResolver $queryColumnResolver
+        QueryColumnResolver $queryColumnResolver,
+        QueryExpressionTypeResolver $queryExpressionTypeResolver
     ) {
         $this->dbConnectionAnalyzer = $dbConnectionAnalyzer;
         $this->queryAnalyzer = $queryAnalyzer;
         $this->queryAttributeTypeResolver = $queryAttributeTypeResolver;
         $this->queryColumnResolver = $queryColumnResolver;
+        $this->queryExpressionTypeResolver = $queryExpressionTypeResolver;
     }
 
     public function getClass(): string
@@ -81,25 +81,31 @@ final class ActiveQuerySumAverageDynamicReturnTypeExtension implements DynamicMe
         MethodCall $methodCall,
         Scope $scope
     ): ?Type {
-        $areIntegersNative = $this->dbConnectionAnalyzer->areIntegersNative(
+        $connection = $this->dbConnectionAnalyzer->resolveConnection(
             $methodCall,
             self::DB_ARG_POSITION,
             self::QUERY_METHODS,
             $scope
         );
 
-        if ($areIntegersNative === null) {
+        if ($connection === null) {
             return null;
         }
 
-        $queryType = $scope->getType($methodCall->var);
+        // `null` is added in any case, so what makes the values nullable doesn't matter
+        $context = [
+            'queryType' => $scope->getType($methodCall->var),
+            'connection' => $connection,
+            'isGrouped' => false,
+            'canHaveForeignRows' => false,
+        ];
+
         $columnArg = $methodCall->getArgs()[self::COLUMN_ARG_POSITION] ?? null;
         $column = $this->queryColumnResolver->resolveArgument($columnArg, $scope);
-        $valueType = $this->resolveValueType(
-            $methodReflection->getName(),
-            $this->queryAttributeTypeResolver->findAttributeType($queryType, $column, $scope),
-            $areIntegersNative
-        );
+        $declaredType = $this->queryExpressionTypeResolver->resolve($column, $context, $scope)['declaredType'];
+        $valueType = $methodReflection->getName() === self::METHOD_SUM
+            ? $this->queryAttributeTypeResolver->resolveSumType($declaredType, $connection)
+            : $this->queryAttributeTypeResolver->resolveAverageType($declaredType, $connection);
 
         if ($valueType === null) {
             return null;
@@ -114,47 +120,5 @@ final class ActiveQuerySumAverageDynamicReturnTypeExtension implements DynamicMe
         }
 
         return TypeCombinator::union(...$types);
-    }
-
-    /**
-     * Returns the type of the result other than `NULL`, or `null` when it's unknown.
-     */
-    private function resolveValueType(string $methodName, ?Type $attributeType, TrinaryLogic $areIntegersNative): ?Type
-    {
-        $attributeType = $attributeType === null ? null : TypeCombinator::removeNull($attributeType);
-        if ($attributeType !== null && $attributeType->isInteger()->yes()) {
-            return $this->resolveIntegerAttribute($methodName, $areIntegersNative);
-        }
-
-        // Such a connection returns all numbers as strings
-        if ($areIntegersNative->no()) {
-            return new StringType();
-        }
-
-        if ($attributeType === null) {
-            return null;
-        }
-
-        // A string attribute is most often a decimal, returned as a string, but MySQL sums the numbers in a text column
-        // as floats. The string isn't always numeric, e.g. for `interval` and `NaN` in PostgreSQL
-        return $attributeType->isString()->or($attributeType->isFloat())->yes()
-            ? TypeCombinator::union(new FloatType(), new StringType())
-            : null;
-    }
-
-    private function resolveIntegerAttribute(string $methodName, TrinaryLogic $areIntegersNative): Type
-    {
-        $numericStringType = TypeCombinator::intersect(new StringType(), new AccessoryNumericStringType());
-        if ($areIntegersNative->no()) {
-            return $numericStringType;
-        }
-
-        // MySQL and PostgreSQL, the drivers with native integers, average integers to a decimal, returned as a string
-        if ($methodName === self::METHOD_AVERAGE && $areIntegersNative->yes()) {
-            return $numericStringType;
-        }
-
-        // MySQL sums integers to a decimal, and PostgreSQL to an integer or a decimal by the size of the column
-        return TypeCombinator::union(new IntegerType(), $numericStringType);
     }
 }

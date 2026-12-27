@@ -25,6 +25,7 @@ function attributes(ActiveQuery $query): void
     assertType('string|null', Post::find()->min('title'));
     assertType('int|null', Post::find()->where(['title' => 'a'])->groupBy('title')->MAX('id'));
     assertType('int|null', $query->max('id'));
+    assertType('int<0, max>|null', Post::find()->max('LENGTH(title)'));
 }
 
 function connections(?Connection $db): void

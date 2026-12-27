@@ -24,6 +24,8 @@ function attributes(): void
     assertType('numeric-string|null', Post::find()->average('author_id'));
     assertType('float|string|null', Post::find()->average('price'));
     assertType('float|string|null', Post::find()->average('rating'));
+    assertType('int|numeric-string|null', Post::find()->sum('LENGTH(title)'));
+    assertType('numeric-string|null', Post::find()->average('LENGTH(title)'));
 }
 
 /**
@@ -45,6 +47,9 @@ function connections(?Connection $db): void
     assertType('string|null', Post::find()->sum('price', Yii::$app->stringify));
     assertType('string|null', Post::find()->average('rating', Yii::$app->stringify));
     assertType('string|null', Post::find()->sum('id + 1', Yii::$app->stringify));
+    assertType('numeric-string|null', Post::find()->sum('id', Yii::$app->mysql));
+    assertType('numeric-string|null', Post::find()->average('id', Yii::$app->mysql));
+    assertType('float|string|null', Post::find()->sum('price', Yii::$app->mysql));
     assertType('int|numeric-string|null', Post::find()->sum('id', $db));
     assertType('int|numeric-string|null', Post::find()->average('id', $db));
     assertType('float|string|null', Post::find()->sum('price', $db));
