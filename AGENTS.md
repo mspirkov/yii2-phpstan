@@ -4,12 +4,13 @@ A PHPStan extension for Yii2: custom rules that check Yii2-specific patterns, pl
 
 ## Layout
 
-Each folder in `src/` holds one kind of class and is named after the suffix of its class names, in the plural: `*Analyzer` classes live in `Analyzers/`, `*Type` classes in `Types/`. A class of a new kind gets a new folder named the same way, and a helper used only by one kind of class stays beside it (`Rules/ErrorBuilder`, `Rules/Identifiers`). A test goes into the `tests/` folder with the same name as the `src/` folder of the class it tests (`tests/Providers/ApplicationConfigProviderTest.php`).
+Each folder in `src/` holds one kind of class and is named after the suffix of its class names, in the plural: `*Analyzer` classes live in `Analyzers/`, `*Type` classes in `Types/`. A class of a new kind gets a new folder named the same way, and a helper used only by one kind of class stays beside it. `Rules/Identifiers` stays with the rules it lists, although the analyzers and `ErrorBuilder` name it in their PHPDocs. A test goes into the `tests/` folder with the same name as the `src/` folder of the class it tests (`tests/Providers/ApplicationConfigProviderTest.php`).
 
 ```text
 src/
   Rules/       PHPStan Rule<T> implementations — one class per check, this is where errors are reported
   Analyzers/   Stateless helpers that analyze the code itself: its AST, types and reflection (type/class/config-array inspection) — the mandatory home for any such logic used by more than one rule, see "Reuse Analyzers" below
+  Builders/    Static builders of what the rules and the analyzers return (`ErrorBuilder`)
   Matchers/    Stateless helpers that match a file, namespace or class against the package's own parameter values (`paths`, `viewPaths`, `skippedClasses`), without looking at the code
   Finders/     AST search helpers (traverse a node tree, collect matches)
   Visitors/    PhpParser NodeVisitor implementations, used by Finders or tagged `phpstan.parser.richParserNodeVisitor` to annotate the AST of the analysed files (`NextStatementVisitor`)
@@ -30,7 +31,7 @@ tools/
 extension.neon the package's only DI wiring (rules and type extensions): parameters (all under `mspirkovYii2`), parametersSchema, conditionalTags, services
 ```
 
-Every rule ships its own PHPStan error identifier (`mspirkovYii2.<name>`) via `src/Rules/Identifiers.php` + `src/Rules/ErrorBuilder.php`, so consumers can `ignoreErrors` a single check by identifier instead of disabling the whole rule.
+Every rule ships its own PHPStan error identifier (`mspirkovYii2.<name>`) via `src/Rules/Identifiers.php` + `src/Builders/ErrorBuilder.php`, so consumers can `ignoreErrors` a single check by identifier instead of disabling the whole rule.
 
 ## Adding a new rule
 
