@@ -393,7 +393,7 @@ class Author extends ActiveRecord { /* ... */ }
 
 #### `asArray()`
 
-`one()`, `all()`, `each()` and `batch()` resolve to the array shape of a row when `asArray()` is in the same chain of calls on `find()`. The keys come from `select()` or, without it, from the `@property` and `@property-read` tags of the model's columns, and from the relations in `with()`, `joinWith()` and `innerJoinWith()`. The rows of a relation resolve when its getter only returns `hasOne()` or `hasMany()`.
+`one()`, `all()`, `each()` and `batch()` resolve to the array shape of a row when `asArray()` is in the same chain of calls on `find()`. The keys come from `select()` or, without it, from the `@property` tags of the model's columns, and from the relations in `with()`, `joinWith()` and `innerJoinWith()`. The rows of a relation resolve when its getter only returns `hasOne()` or `hasMany()`.
 
 ```php
 Post::find()->select(['id', 'name' => 'title'])->asArray()->one(); // array{id: int, name: string}|null instead of array<string, mixed>|null
