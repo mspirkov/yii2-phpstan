@@ -469,18 +469,17 @@ Post::find()->select(['x' => 'SIGN(views)'])->asArray()->one();                /
 
 ### `ActiveRecord::attributes()` return type
 
-Resolves the attribute names from the `@property` and `@property-read` tags of the model's columns or, when the model overrides `attributes()`, e.g. for Redis or MongoDB, from the array it returns.
+Resolves the attribute names from the `@property` tags of the model's columns or, when the model overrides `attributes()`, e.g. for Redis or MongoDB, from the array it returns.
 
 ```php
 /**
  * @property int $id
  * @property string|null $title
- * @property-read string $created_at a column filled by the database
- * @property-read Author $author a relation, declared by getAuthor()
+ * @property-read Author $author
  */
 class Post extends ActiveRecord { /* ... */ }
 
-$post->attributes(); // non-empty-list<'created_at'|'id'|'title'> instead of array
+$post->attributes(); // non-empty-list<'id'|'title'> instead of array
 
 class Session extends \yii\redis\ActiveRecord
 {
@@ -495,21 +494,19 @@ $session->attributes(); // non-empty-list<'id'|'token'> instead of array
 
 ### `ActiveRecord::getAttribute()` return type
 
-Resolves the attribute to the type in its `@property` or `@property-read` tag, for any `yii\db\BaseActiveRecord` model.
+Resolves the attribute to the type in its `@property` tag, for any `yii\db\BaseActiveRecord` model.
 
 ```php
 /**
  * @property int $id
  * @property string|null $title
- * @property-read string $created_at a column filled by the database
- * @property-read Author $author a relation, declared by getAuthor()
+ * @property-read Author $author
  */
 class Post extends ActiveRecord { /* ... */ }
 
-$post->getAttribute('id');         // int instead of mixed
-$post->getAttribute('title');      // string|null instead of mixed
-$post->getAttribute('created_at'); // string instead of mixed
-$post->getAttribute('author');     // mixed, since a relation isn't an attribute
+$post->getAttribute('id');     // int instead of mixed
+$post->getAttribute('title');  // string|null instead of mixed
+$post->getAttribute('author'); // mixed, since a relation isn't an attribute
 ```
 
 ### `ArrayHelper::getColumn()` return type
