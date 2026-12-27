@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Extensions;
 
 use MSpirkov\Yii2\PHPStan\Analyzers\DbConnectionAnalyzer;
-use MSpirkov\Yii2\PHPStan\Resolvers\QueryAttributeTypeResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\QueryColumnResolver;
+use MSpirkov\Yii2\PHPStan\Resolvers\QueryExpressionTypeResolver;
 use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
@@ -17,8 +17,8 @@ use yii\db\ActiveQuery;
 use yii\db\Query;
 
 /**
- * Resolves `ActiveQuery::min()` and `ActiveQuery::max()` to the type of the model attribute they are called with, in
- * the form in which the connection returns it.
+ * Resolves `ActiveQuery::min()` and `ActiveQuery::max()` to the type of the model attribute or the SQL function
+ * they are called with, in the form in which the connection returns it.
  *
  * @internal
  */
@@ -35,18 +35,18 @@ final class ActiveQueryMinMaxDynamicReturnTypeExtension implements DynamicMethod
 
     private DbConnectionAnalyzer $dbConnectionAnalyzer;
 
-    private QueryAttributeTypeResolver $queryAttributeTypeResolver;
-
     private QueryColumnResolver $queryColumnResolver;
+
+    private QueryExpressionTypeResolver $queryExpressionTypeResolver;
 
     public function __construct(
         DbConnectionAnalyzer $dbConnectionAnalyzer,
-        QueryAttributeTypeResolver $queryAttributeTypeResolver,
-        QueryColumnResolver $queryColumnResolver
+        QueryColumnResolver $queryColumnResolver,
+        QueryExpressionTypeResolver $queryExpressionTypeResolver
     ) {
         $this->dbConnectionAnalyzer = $dbConnectionAnalyzer;
-        $this->queryAttributeTypeResolver = $queryAttributeTypeResolver;
         $this->queryColumnResolver = $queryColumnResolver;
+        $this->queryExpressionTypeResolver = $queryExpressionTypeResolver;
     }
 
     public function getClass(): string
@@ -69,24 +69,28 @@ final class ActiveQueryMinMaxDynamicReturnTypeExtension implements DynamicMethod
         MethodCall $methodCall,
         Scope $scope
     ): ?Type {
-        $areIntegersNative = $this->dbConnectionAnalyzer->areIntegersNative(
+        $connection = $this->dbConnectionAnalyzer->resolveConnection(
             $methodCall,
             self::DB_ARG_POSITION,
             self::QUERY_METHODS,
             $scope
         );
 
-        if ($areIntegersNative === null) {
+        if ($connection === null) {
             return null;
         }
 
-        $queryType = $scope->getType($methodCall->var);
+        // `null` is added in any case, so what makes the values nullable doesn't matter
+        $context = [
+            'queryType' => $scope->getType($methodCall->var),
+            'connection' => $connection,
+            'isGrouped' => false,
+            'canHaveForeignRows' => false,
+        ];
+
         $columnArg = $methodCall->getArgs()[self::COLUMN_ARG_POSITION] ?? null;
         $column = $this->queryColumnResolver->resolveArgument($columnArg, $scope);
-        $valueType = $this->queryAttributeTypeResolver->resolveValueType(
-            $this->queryAttributeTypeResolver->findAttributeType($queryType, $column, $scope),
-            $areIntegersNative
-        );
+        $valueType = $this->queryExpressionTypeResolver->resolve($column, $context, $scope)['valueType'];
 
         // An aggregate always returns a row, with `NULL` when there are no values, so the result is never `false`
         return $valueType === null ? null : TypeCombinator::addNull($valueType);

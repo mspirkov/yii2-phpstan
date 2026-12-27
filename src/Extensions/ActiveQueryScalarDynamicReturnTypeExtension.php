@@ -6,9 +6,8 @@ namespace MSpirkov\Yii2\PHPStan\Extensions;
 
 use MSpirkov\Yii2\PHPStan\Analyzers\DbConnectionAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer;
-use MSpirkov\Yii2\PHPStan\Resolvers\QueryAttributeTypeResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\QueryColumnResolver;
-use PhpParser\Node\Expr;
+use MSpirkov\Yii2\PHPStan\Resolvers\QueryExpressionTypeResolver;
 use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
@@ -21,8 +20,8 @@ use yii\db\ActiveQuery;
 use yii\db\Query;
 
 /**
- * Resolves `ActiveQuery::scalar()` to the type of the model attribute that the query selects first, in the form in
- * which the connection returns it.
+ * Resolves `ActiveQuery::scalar()` to the type of the model attribute or the SQL function that the query selects
+ * first, in the form in which the connection returns it.
  *
  * @internal
  */
@@ -39,20 +38,20 @@ final class ActiveQueryScalarDynamicReturnTypeExtension implements DynamicMethod
 
     private QueryAnalyzer $queryAnalyzer;
 
-    private QueryAttributeTypeResolver $queryAttributeTypeResolver;
-
     private QueryColumnResolver $queryColumnResolver;
+
+    private QueryExpressionTypeResolver $queryExpressionTypeResolver;
 
     public function __construct(
         DbConnectionAnalyzer $dbConnectionAnalyzer,
         QueryAnalyzer $queryAnalyzer,
-        QueryAttributeTypeResolver $queryAttributeTypeResolver,
-        QueryColumnResolver $queryColumnResolver
+        QueryColumnResolver $queryColumnResolver,
+        QueryExpressionTypeResolver $queryExpressionTypeResolver
     ) {
         $this->dbConnectionAnalyzer = $dbConnectionAnalyzer;
         $this->queryAnalyzer = $queryAnalyzer;
-        $this->queryAttributeTypeResolver = $queryAttributeTypeResolver;
         $this->queryColumnResolver = $queryColumnResolver;
+        $this->queryExpressionTypeResolver = $queryExpressionTypeResolver;
     }
 
     public function getClass(): string
@@ -75,49 +74,40 @@ final class ActiveQueryScalarDynamicReturnTypeExtension implements DynamicMethod
         MethodCall $methodCall,
         Scope $scope
     ): ?Type {
-        $areIntegersNative = $this->dbConnectionAnalyzer->areIntegersNative(
+        $connection = $this->dbConnectionAnalyzer->resolveConnection(
             $methodCall,
             self::DB_ARG_POSITION,
             self::QUERY_METHODS,
             $scope
         );
 
-        if ($areIntegersNative === null) {
+        if ($connection === null) {
             return null;
         }
 
-        $queryType = $scope->getType($methodCall->var);
-        $column = $this->queryColumnResolver->resolveFirstColumn($methodCall->var, $scope);
-        $attributeType = $this->queryAttributeTypeResolver->findAttributeType($queryType, $column, $scope);
-        $valueType = $this->queryAttributeTypeResolver->resolveValueType(
-            $attributeType,
-            $areIntegersNative
+        $value = $this->queryExpressionTypeResolver->resolve(
+            $this->queryColumnResolver->resolveFirstColumn($methodCall->var, $scope),
+            [
+                'queryType' => $scope->getType($methodCall->var),
+                'connection' => $connection,
+                'isGrouped' => $this->queryAnalyzer->isGrouped($methodCall->var, $scope),
+                'canHaveForeignRows' => $this->queryAnalyzer->canHaveForeignRows($methodCall->var, $scope),
+            ],
+            $scope
         );
 
-        if ($valueType === null) {
+        if ($value['valueType'] === null) {
             return null;
         }
 
         // `false` when there are no rows
-        $types = [$valueType, new ConstantBooleanType(false)];
-        if ($this->canBeNull($attributeType, $methodCall->var, $scope)) {
+        $types = [$value['valueType'], new ConstantBooleanType(false)];
+
+        // `emulateExecution()` makes the result `null` whatever the column
+        if ($value['isNullable'] || $this->queryAnalyzer->canEmulateExecution($methodCall->var, $scope)) {
             $types[] = new NullType();
         }
 
         return TypeCombinator::union(...$types);
-    }
-
-    private function canBeNull(?Type $attributeType, Expr $query, Scope $scope): bool
-    {
-        if ($attributeType === null || !$attributeType->isNull()->no()) {
-            return true;
-        }
-
-        // `emulateExecution()` makes the result `null` whatever the column
-        if ($this->queryAnalyzer->canEmulateExecution($query, $scope)) {
-            return true;
-        }
-
-        return $this->queryAnalyzer->canHaveForeignRows($query, $scope);
     }
 }

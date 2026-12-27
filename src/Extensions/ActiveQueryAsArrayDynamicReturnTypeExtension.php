@@ -89,7 +89,7 @@ final class ActiveQueryAsArrayDynamicReturnTypeExtension implements DynamicMetho
         }
 
         $methodName = $methodReflection->getName();
-        $areIntegersNative = $this->dbConnectionAnalyzer->areIntegersNative(
+        $connection = $this->dbConnectionAnalyzer->resolveConnection(
             $methodCall,
             in_array($methodName, self::BATCH_METHODS, true) ? self::BATCH_DB_ARG_POSITION : self::DB_ARG_POSITION,
             self::QUERY_METHODS,
@@ -97,11 +97,11 @@ final class ActiveQueryAsArrayDynamicReturnTypeExtension implements DynamicMetho
             $scope->getType($this->queryAnalyzer->getChainRoot($methodCall->var))
         );
 
-        if ($areIntegersNative === null) {
+        if ($connection === null) {
             return null;
         }
 
-        $rowType = $this->queryRowTypeResolver->resolve($methodCall->var, $areIntegersNative, $scope);
+        $rowType = $this->queryRowTypeResolver->resolve($methodCall->var, $connection, $scope);
         if ($rowType === null) {
             $modelType = $this->activeRecordRelationAnalyzer->getQueryModelType($scope->getType($methodCall->var));
             if ($modelType->isArray()->yes()) {

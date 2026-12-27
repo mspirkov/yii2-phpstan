@@ -1,4 +1,7 @@
 parameters:
+	phpVersion:
+		min: 70400
+		max: 80699
 	mspirkovYii2:
 		applicationConfigs:
 			-

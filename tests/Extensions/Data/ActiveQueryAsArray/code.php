@@ -60,8 +60,8 @@ function selectedColumns(): void
     assertType('array{id: int, title: string|null}|null', Post::find()->select(['id', 'title'])->asArray()->one());
     assertType('array{name: string|null}|null', Post::find()->select(['name' => 'title'])->asArray()->one());
     assertType('array{key: int, name: string|null}|null', Post::find()->select('id AS key, title name')->asArray()->one());
-    assertType('array{total: mixed}|null', Post::find()->select(['total' => 'COUNT(*)'])->asArray()->one());
-    assertType('array{total: mixed}|null', Post::find()->select('COUNT(*) AS total')->asArray()->one());
+    assertType('array{total: int<0, max>}|null', Post::find()->select(['total' => 'COUNT(*)'])->asArray()->one());
+    assertType('array{total: int<0, max>}|null', Post::find()->select('COUNT(*) AS total')->asArray()->one());
     assertType('array{one: mixed}|null', Post::find()->select(['one' => new Expression('1')])->asArray()->one());
     assertType('array{id: mixed}|null', Post::find()->select(['id', 'author.id'])->asArray()->one());
     assertType('array{undefined: mixed}|null', Post::find()->select('undefined')->asArray()->one());

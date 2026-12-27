@@ -10,7 +10,6 @@ use MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer;
 use PhpParser\Node\Expr;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
-use PHPStan\TrinaryLogic;
 use PHPStan\Type\ArrayType;
 use PHPStan\Type\Constant\ConstantArrayTypeBuilder;
 use PHPStan\Type\Constant\ConstantStringType;
@@ -27,6 +26,9 @@ use yii\db\ActiveQuery;
  * of a model that builds the query.
  *
  * @internal
+ *
+ * @phpstan-import-type DbConnection from DbConnectionAnalyzer
+ * @phpstan-import-type QueryContext from QueryExpressionTypeResolver
  */
 final class QueryRowTypeResolver
 {
@@ -51,6 +53,8 @@ final class QueryRowTypeResolver
 
     private QueryColumnResolver $queryColumnResolver;
 
+    private QueryExpressionTypeResolver $queryExpressionTypeResolver;
+
     private QueryRelationResolver $queryRelationResolver;
 
     public function __construct(
@@ -59,6 +63,7 @@ final class QueryRowTypeResolver
         QueryAnalyzer $queryAnalyzer,
         QueryAttributeTypeResolver $queryAttributeTypeResolver,
         QueryColumnResolver $queryColumnResolver,
+        QueryExpressionTypeResolver $queryExpressionTypeResolver,
         QueryRelationResolver $queryRelationResolver
     ) {
         $this->activeRecordRelationAnalyzer = $activeRecordRelationAnalyzer;
@@ -66,13 +71,16 @@ final class QueryRowTypeResolver
         $this->queryAnalyzer = $queryAnalyzer;
         $this->queryAttributeTypeResolver = $queryAttributeTypeResolver;
         $this->queryColumnResolver = $queryColumnResolver;
+        $this->queryExpressionTypeResolver = $queryExpressionTypeResolver;
         $this->queryRelationResolver = $queryRelationResolver;
     }
 
     /**
      * Returns `null` when the chain doesn't tell the columns or the relations.
+     *
+     * @param DbConnection $connection
      */
-    public function resolve(Expr $query, TrinaryLogic $areIntegersNative, Scope $scope): ?Type
+    public function resolve(Expr $query, array $connection, Scope $scope): ?Type
     {
         $calls = $this->queryAnalyzer->findCallsAfterFind($query, $scope);
         if ($calls === null || array_intersect(self::UNKNOWN_ROW_METHODS, array_keys($calls)) !== []) {
@@ -97,11 +105,14 @@ final class QueryRowTypeResolver
         }
 
         return $this->buildRow(
-            $modelQueryType,
             $columns,
             $relationTypes,
-            $areIntegersNative,
-            $this->queryAnalyzer->canHaveForeignRows($query, $scope),
+            [
+                'queryType' => $modelQueryType,
+                'connection' => $connection,
+                'isGrouped' => $this->queryAnalyzer->isGrouped($query, $scope),
+                'canHaveForeignRows' => $this->queryAnalyzer->canHaveForeignRows($query, $scope),
+            ],
             $scope
         );
     }
@@ -109,17 +120,16 @@ final class QueryRowTypeResolver
     /**
      * @param array<string, string|null> $columns the columns by their keys, empty for all the columns of the model
      * @param array{types: array<string, Type>, hasUnknownKeys: bool} $relations
+     * @param QueryContext $context
      */
     private function buildRow(
-        Type $modelQueryType,
         array $columns,
         array $relations,
-        TrinaryLogic $areIntegersNative,
-        bool $canHaveForeignRows,
+        array $context,
         Scope $scope
     ): ?Type {
         if ($columns === []) {
-            $names = $this->queryAttributeTypeResolver->findAttributeNames($modelQueryType, $scope);
+            $names = $this->queryAttributeTypeResolver->findAttributeNames($context['queryType'], $scope);
             $columns = array_combine($names, $names);
         }
 
@@ -129,10 +139,9 @@ final class QueryRowTypeResolver
 
         $builder = ConstantArrayTypeBuilder::createEmpty();
         foreach ($columns as $key => $column) {
-            $attributeType = $this->queryAttributeTypeResolver->findAttributeType($modelQueryType, $column, $scope);
-            $valueType = $this->queryAttributeTypeResolver->resolveValueType($attributeType, $areIntegersNative);
-            $valueType ??= new MixedType();
-            if ($canHaveForeignRows || $attributeType === null || !$attributeType->isNull()->no()) {
+            $value = $this->queryExpressionTypeResolver->resolve($column, $context, $scope);
+            $valueType = $value['valueType'] ?? new MixedType();
+            if ($value['isNullable']) {
                 $valueType = TypeCombinator::addNull($valueType);
             }
 
@@ -208,11 +217,14 @@ final class QueryRowTypeResolver
         // Yii loads a relation on the connection of its own model, even when the query itself runs on another one
         $relatedClass = $relation['modelClass'];
         $rowType = $this->buildRow(
-            new GenericObjectType(ActiveQuery::class, [new ObjectType($relatedClass->getName())]),
             [],
             $this->resolveRelationTypes($relatedClass, $subRelations, $scope),
-            $this->dbConnectionAnalyzer->areModelIntegersNative($relatedClass, $scope),
-            false,
+            [
+                'queryType' => new GenericObjectType(ActiveQuery::class, [new ObjectType($relatedClass->getName())]),
+                'connection' => $this->dbConnectionAnalyzer->resolveModelConnection($relatedClass, $scope),
+                'isGrouped' => false,
+                'canHaveForeignRows' => false,
+            ],
             $scope
         );
 

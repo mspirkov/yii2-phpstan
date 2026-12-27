@@ -398,6 +398,7 @@ class Author extends ActiveRecord {}
 ```php
 Post::find()->select(['id', 'name' => 'title'])->asArray()->one(); // array{id: int, name: string}|null instead of array<string, mixed>|null
 Post::find()->select('id')->asArray()->all(Yii::$app->stats);      // array<array{id: numeric-string}>
+Post::find()->select(['total' => 'COUNT(*)'])->asArray()->one();   // array{total: int<0, max>}|null, see SQL functions
 Post::find()->asArray()->one();                                    // array{id: int, title: string, views: int, rating: string}|null
 Post::find()->select('id')->with('author')->asArray()->one();      // array{id: int, author: array{id: int, name: string}|null}|null
 
@@ -416,37 +417,54 @@ $query->count('*', Yii::$app->stats);       // 0|numeric-string, where 0 comes f
 
 #### `min()` and `max()`
 
-Resolve to the `@property` type of the attribute, with `null` for no rows.
+Resolve to the `@property` type of the attribute or the type of an [SQL function](#sql-functions), with `null` for no rows.
 
 ```php
 Post::find()->max('id');                   // int|null instead of mixed
 Post::find()->min('title');                // string|null
 Post::find()->max('id', Yii::$app->stats); // numeric-string|null
-Post::find()->max('LENGTH(title)');        // mixed, not a plain attribute
+Post::find()->max('LENGTH(title)');        // int<0, max>|null
+Post::find()->max('views * 2');            // mixed, not an attribute or a function
 ```
 
 #### `scalar()`
 
-Resolves to the `@property` type of the attribute that `select()` in the same chain of calls names first.
+Resolves to the `@property` type of the attribute or the type of the [SQL function](#sql-functions) that `select()` in the same chain of calls names first.
 
 ```php
 Post::find()->select('title')->scalar();              // string|false instead of int|string|false|null
 Post::find()->select('id')->scalar();                 // int|false
 Post::find()->select('id')->scalar(Yii::$app->stats); // numeric-string|false
 $query->select('id')->scalar();                       // int|false|null, where null comes from emulateExecution()
-Post::find()->select('MAX(id)')->scalar();            // int|string|false|null, not a plain attribute
+Post::find()->select('MAX(id)')->scalar();            // int|false|null
+Post::find()->select('views * 2')->scalar();          // int|string|false|null, not an attribute or a function
 ```
 
 #### `sum()` and `average()`
 
-Resolve by the `@property` type of the attribute to the types in which the drivers return the result, with `null` for no rows.
+Resolve by the `@property` type of the attribute or the type of an [SQL function](#sql-functions) to the types in which the drivers return the result, with `null` for no rows.
 
 ```php
-Post::find()->sum('views');                   // int|numeric-string|null instead of mixed
+Post::find()->sum('views');                   // int|numeric-string|null instead of mixed, numeric-string|null for MySQL
 Post::find()->average('views');               // numeric-string|null
 Post::find()->sum('views', Yii::$app->stats); // numeric-string|null
 Post::find()->average('rating');              // float|string|null, also for a float attribute
-Post::find()->sum('LENGTH(title)');           // mixed, not a plain attribute
+Post::find()->sum('LENGTH(title)');           // int|numeric-string|null
+Post::find()->sum('views * 2');               // mixed, not an attribute or a function
+```
+
+#### SQL functions
+
+Common aggregate, string, date, rounding and `COALESCE()`-like functions resolve in `select()` for `asArray()` and `scalar()`, and in the argument of `min()`, `max()`, `sum()` and `average()`. Their arguments may be attributes, literals and other calls.
+
+```php
+Post::find()->select(['x' => 'MAX(id)'])->asArray()->one();                    // array{x: int|null}|null, where null comes from no rows
+Post::find()->select(['x' => 'MAX(id)'])->groupBy('title')->asArray()->one();  // array{x: int}|null
+Post::find()->select(['x' => 'COALESCE(SUM(views), 0)'])->asArray()->one();    // array{x: int|numeric-string}|null
+Post::find()->select(['x' => 'UPPER(title)'])->asArray()->one();               // array{x: string}|null
+Post::find()->select(['x' => 'ROUND(AVG(views), 2)'])->asArray()->one();       // array{x: numeric-string|null}|null
+Post::find()->select(['x' => 'SUM(COALESCE(rating, 0))'])->asArray()->one();   // array{x: float|string|null}|null
+Post::find()->select(['x' => 'SIGN(views)'])->asArray()->one();                // array{x: mixed}|null, not supported
 ```
 
 ### `ArrayHelper::getColumn()` return type

@@ -248,11 +248,11 @@ function unknownJoinedRelations(string $name, bool $flag, array $list, array $op
 function aggregates(): void
 {
     assertType(
-        'array{author: int, total: mixed}|null',
+        'array{author: int, total: int<0, max>}|null',
         Article::find()->select(['author', 'total' => 'COUNT(*)'])->groupBy('author')->having('COUNT(*) > 1')->asArray()->one()
     );
     assertType(
-        'array{author: int, total: mixed}|null',
+        'array{author: int, total: int<0, max>}|null',
         Article::find()->select(['author', 'COUNT(tag.id) AS total'])->leftJoin('tag')->groupBy('author')->asArray()->one()
     );
     assertType(
