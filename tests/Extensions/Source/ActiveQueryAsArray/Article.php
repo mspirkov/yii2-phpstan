@@ -93,6 +93,11 @@ final class Article extends BasePost
         return (new Author())->hasOne(Tag::class, ['id' => 'id']);
     }
 
+    public function getDefaultWith(): ActiveQuery
+    {
+        return $this->hasOne(DefaultWithPost::class, ['id' => 'id']);
+    }
+
     public function getOther(): ActiveQuery
     {
         return $this->getTags();

@@ -49,22 +49,6 @@ final class QueryRelationResolver
     /** @var list<string> the methods through which a relation query is run and builds the rows */
     private const QUERY_METHODS = ['createCommand', 'createModels', 'populate', 'populateRelation'];
 
-    /** @var list<string> the lowercase names of the methods by which a getter changes the rows of its relation */
-    private const ROW_METHODS = [
-        'addselect',
-        'asarray',
-        'from',
-        'innerjoinwith',
-        'inverseof',
-        'join',
-        'joinwith',
-        'rightjoin',
-        'select',
-        'union',
-        'with',
-        'withquery',
-    ];
-
     private ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer;
 
     private BaseObjectPropertyAnalyzer $baseObjectPropertyAnalyzer;
@@ -192,7 +176,7 @@ final class QueryRelationResolver
         return [
             'modelClass' => $relatedClass,
             'isMultiple' => $relationMethod === self::METHOD_HAS_MANY,
-            'hasPlainRows' => array_intersect(self::ROW_METHODS, $methodNames) === [],
+            'hasPlainRows' => !$this->queryAnalyzer->canChangeRows($methodNames),
             'hasVia' => in_array(self::METHOD_VIA, $methodNames, true),
         ];
     }
@@ -387,7 +371,8 @@ final class QueryRelationResolver
     }
 
     /**
-     * Whether Yii itself declares the methods called on the query of the related model and those that run it.
+     * Whether Yii itself declares the methods called on the query of the related model and those that run it, and
+     * `find()` of the model returns that query without setting up its rows.
      *
      * @param list<string> $methodNames
      */
@@ -403,12 +388,10 @@ final class QueryRelationResolver
             return false;
         }
 
-        foreach ($methodNames as $methodName) {
-            if (!$this->queryAnalyzer->isYiiMethod($queryType, $methodName, $scope)) {
-                return false;
-            }
+        if (!$this->queryAnalyzer->hasPlainFind($relatedClass, $scope)) {
+            return false;
         }
 
-        return true;
+        return $this->queryAnalyzer->areYiiMethods($queryType, $methodNames, $scope);
     }
 }

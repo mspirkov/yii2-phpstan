@@ -92,6 +92,7 @@ function unknownGetters(): void
     assertType('array{id: int, noClass: mixed, ...<string, mixed>}|null', Article::find()->select('id')->with('noClass')->asArray()->one());
     assertType('array{id: int, found: mixed, ...<string, mixed>}|null', Article::find()->select('id')->with('found')->asArray()->one());
     assertType('array{id: int, foreign: mixed, ...<string, mixed>}|null', Article::find()->select('id')->with('foreign')->asArray()->one());
+    assertType('array{id: int, defaultWith: mixed, ...<string, mixed>}|null', Article::find()->select('id')->with('defaultWith')->asArray()->one());
     assertType('array{id: int, other: mixed, ...<string, mixed>}|null', Article::find()->select('id')->with('other')->asArray()->one());
     assertType('array{id: int, conditional: mixed, ...<string, mixed>}|null', Article::find()->select('id')->with('conditional')->asArray()->one());
     assertType('array{id: int, undefined: mixed, ...<string, mixed>}|null', Article::find()->select('id')->with('undefined')->asArray()->one());

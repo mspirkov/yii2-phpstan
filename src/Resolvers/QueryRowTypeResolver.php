@@ -89,10 +89,17 @@ final class QueryRowTypeResolver
         $modelQueryType = $scope->getType($this->queryAnalyzer->getChainRoot($query));
         $modelClass = $this->activeRecordRelationAnalyzer->resolveQueryModelClass($modelQueryType);
 
+        // A subclass may have other columns and override the getters of the relations
+        $canFindSubclass = $this->queryAnalyzer->canFindSubclass($query, $scope);
+        $relationTypes = $this->resolveRelationTypes($canFindSubclass ? null : $modelClass, $relations, $scope);
+        if ($canFindSubclass && $columns === []) {
+            $relationTypes['hasUnknownKeys'] = true;
+        }
+
         return $this->buildRow(
             $modelQueryType,
             $columns,
-            $this->resolveRelationTypes($modelClass, $relations, $scope),
+            $relationTypes,
             $areIntegersNative,
             $this->queryAnalyzer->canHaveForeignRows($query, $scope),
             $scope

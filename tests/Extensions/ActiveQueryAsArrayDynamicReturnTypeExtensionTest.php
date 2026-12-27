@@ -9,7 +9,9 @@ final class ActiveQueryAsArrayDynamicReturnTypeExtensionTest extends AbstractTes
     public static function dataFiles(): iterable
     {
         yield 'code' => [__DIR__ . '/Data/ActiveQueryAsArray/code.php'];
+        yield 'final class' => [__DIR__ . '/Data/ActiveQueryAsArray/FinalStaticPost.php'];
         yield 'joins' => [__DIR__ . '/Data/ActiveQueryAsArray/joins.php'];
+        yield 'late static binding' => [__DIR__ . '/Data/ActiveQueryAsArray/LateStaticPost.php'];
         yield 'relations' => [__DIR__ . '/Data/ActiveQueryAsArray/relations.php'];
         yield 'relation callbacks' => [__DIR__ . '/Data/ActiveQueryAsArray/relation-callbacks.php'];
     }

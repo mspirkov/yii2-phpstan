@@ -4,14 +4,24 @@ declare(strict_types=1);
 
 namespace app\asarray;
 
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\ConfiguredCreatedPost;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\ConfiguredPost;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\CreatedPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\CustomAttributesPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\CustomFindPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\CustomFindPostQuery;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\DefaultWithPost;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\DefinitionPost;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\InitPost;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\LatestPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\OnePostQuery;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\OtherFindPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\PopulatePostQuery;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\Post;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\ScopedPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\UndocumentedPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\User;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\VariablePost;
 use Yii;
 use yii\db\ActiveQuery;
 use yii\db\ActiveRecord;
@@ -130,4 +140,18 @@ function queryClasses(CustomFindPostQuery $query, PopulatePostQuery $populateQue
     assertType(CustomFindPost::class . '|null', CustomFindPost::find()->asArray()->latest()->one());
     assertType(Post::class . '|null', $populateQuery->asArray()->one());
     assertType('array{custom: int}|null', $oneQuery->asArray()->one());
+}
+
+function customFinds(): void
+{
+    assertType('array{id: int}|null', ScopedPost::find()->asArray()->one());
+    assertType('array{id: int}|null', CreatedPost::find()->asArray()->one());
+    assertType('array<string, mixed>|null', DefaultWithPost::find()->select('id')->asArray()->one());
+    assertType('array<string, mixed>|null', LatestPost::find()->select('id')->asArray()->one());
+    assertType('array<string, mixed>|null', ConfiguredPost::find()->select('id')->asArray()->one());
+    assertType('array<string, mixed>|null', ConfiguredCreatedPost::find()->select('id')->asArray()->one());
+    assertType('array<string, mixed>|null', DefinitionPost::find()->select('id')->asArray()->one());
+    assertType('array<string, mixed>|null', InitPost::find()->select('id')->asArray()->one());
+    assertType('array<string, mixed>|null', OtherFindPost::find()->select('id')->asArray()->one());
+    assertType('array<string, mixed>|null', VariablePost::find()->select('id')->asArray()->one());
 }
