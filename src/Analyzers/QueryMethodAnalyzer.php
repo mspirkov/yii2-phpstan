@@ -35,11 +35,12 @@ use yii\db\Query;
 
 /**
  * Analyzes the methods of an `ActiveQuery` and the methods that return one: reads from the body of a method like
- * `find()` of a repository whether the query has the rows of the model's table as they are.
+ * `find()` of a repository whether the query has the rows of the model's table as they are. `canBeIndexed` of such a
+ * query tells whether the body calls `indexBy()`, which only changes the keys of the rows.
  *
  * @internal
  *
- * @phpstan-type PlainQuery array{queryTypes: non-empty-list<Type>, modelName: string|null}
+ * @phpstan-type PlainQuery array{queryTypes: non-empty-list<Type>, modelName: string|null, canBeIndexed: bool}
  * @phpstan-type MethodBody array{
  *     key: string,
  *     declaringClass: ClassReflection,
@@ -52,6 +53,7 @@ final class QueryMethodAnalyzer
 {
     private const METHOD_CREATE_OBJECT = 'createobject';
     private const METHOD_FIND = 'find';
+    private const METHOD_INDEX_BY = 'indexby';
 
     /** @var list<string> the methods in which a query class may set up every query it creates */
     private const INITIALIZATION_METHODS = ['__construct', 'init'];
@@ -247,6 +249,7 @@ final class QueryMethodAnalyzer
             return [
                 'queryTypes' => [$method->getOnlyVariant()->getReturnType()],
                 'modelName' => $calledClass->getName(),
+                'canBeIndexed' => false,
             ];
         }
 
@@ -333,6 +336,7 @@ final class QueryMethodAnalyzer
     {
         $queryTypes = [];
         $modelNames = [];
+        $canBeIndexed = false;
         foreach ($exprs as $expr) {
             $query = $expr === null ? null : $this->resolveExpression($expr, $body, $scope);
             if ($query === null) {
@@ -340,6 +344,7 @@ final class QueryMethodAnalyzer
             }
 
             $queryTypes = array_merge($queryTypes, $query['queryTypes']);
+            $canBeIndexed = $canBeIndexed || $query['canBeIndexed'];
             if ($query['modelName'] !== null) {
                 $modelNames[$query['modelName']] = $query['modelName'];
             }
@@ -353,6 +358,7 @@ final class QueryMethodAnalyzer
             // Not a union, in which an `ActiveQuery` would absorb a query class with its own methods
             'queryTypes' => $queryTypes,
             'modelName' => array_values($modelNames)[0] ?? null,
+            'canBeIndexed' => $canBeIndexed,
         ];
     }
 
@@ -388,6 +394,10 @@ final class QueryMethodAnalyzer
             if (!$this->areYiiMethods($queryType, $methodNames, $scope)) {
                 return null;
             }
+        }
+
+        if (in_array(self::METHOD_INDEX_BY, $methodNames, true)) {
+            $query['canBeIndexed'] = true;
         }
 
         return $query;
@@ -632,7 +642,7 @@ final class QueryMethodAnalyzer
             self::INITIALIZATION_METHODS
         );
 
-        return $hasYiiInitialization ? ['queryTypes' => [$queryType], 'modelName' => null] : null;
+        return $hasYiiInitialization ? ['queryTypes' => [$queryType], 'modelName' => null, 'canBeIndexed' => false] : null;
     }
 
     /**

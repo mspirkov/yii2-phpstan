@@ -11,7 +11,9 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
+use PHPStan\Type\NullType;
 use PHPStan\Type\ObjectType;
+use PHPStan\Type\Type;
 use yii\db\ActiveQueryInterface;
 use yii\db\ActiveRecord;
 use yii\db\QueryInterface;
@@ -37,6 +39,7 @@ final class QueryAnalyzer
     private const METHOD_EMULATE_EXECUTION = 'emulateexecution';
     private const METHOD_FIND = 'find';
     private const METHOD_GROUP_BY = 'groupby';
+    private const METHOD_INDEX_BY = 'indexby';
     private const METHOD_JOIN_WITH = 'joinwith';
 
     /** The groupings that add a row with the totals, also when the table has no rows */
@@ -188,6 +191,30 @@ final class QueryAnalyzer
         }
 
         return $groupCalls !== [];
+    }
+
+    /**
+     * Returns the type of what the query indexes its rows by, the argument of `indexBy()`: `null` as a type when the
+     * query surely doesn't index them, and `null` itself when that's unknown.
+     */
+    public function findIndexType(Expr $query, Scope $scope): ?Type
+    {
+        $calls = $this->findCallsAfterFind($query, $scope);
+        if ($calls === null) {
+            return null;
+        }
+
+        $indexCall = $calls[self::METHOD_INDEX_BY][0] ?? null;
+        if ($indexCall !== null) {
+            $arg = $indexCall->getArgs()[0] ?? null;
+
+            return $arg === null || $arg->unpack ? null : $scope->getType($arg->value);
+        }
+
+        // The method at the start of the chain may index the rows itself
+        $rootQuery = $this->resolveRootQuery($this->getChainRoot($query, $scope), $scope);
+
+        return $rootQuery === null || $rootQuery['canBeIndexed'] ? null : new NullType();
     }
 
     /**

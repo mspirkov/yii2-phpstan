@@ -73,6 +73,26 @@ class OrderReader
     /**
      * @return ActiveQuery<Order>
      */
+    public function indexed(): ActiveQuery
+    {
+        return Order::find()->indexBy('id');
+    }
+
+    /**
+     * @return ActiveQuery<Order>
+     */
+    public function fromIndexedReturns(bool $isIndexed): ActiveQuery
+    {
+        if ($isIndexed) {
+            return $this->indexed()->limit(10);
+        }
+
+        return Order::find();
+    }
+
+    /**
+     * @return ActiveQuery<Order>
+     */
     public function fromThis(): ActiveQuery
     {
         return $this->returned()->andWhere(['title' => 'a']);

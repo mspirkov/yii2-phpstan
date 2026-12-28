@@ -443,6 +443,10 @@ services:
 		tags:
 			- phpstan.broker.dynamicMethodReturnTypeExtension
 	-
+		class: MSpirkov\Yii2\PHPStan\Extensions\ActiveQueryColumnDynamicReturnTypeExtension
+		tags:
+			- phpstan.broker.dynamicMethodReturnTypeExtension
+	-
 		class: MSpirkov\Yii2\PHPStan\Extensions\ActiveQueryCountDynamicReturnTypeExtension
 		tags:
 			- phpstan.broker.dynamicMethodReturnTypeExtension
