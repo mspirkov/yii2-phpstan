@@ -146,9 +146,11 @@ final class ArrayHelperIndexDynamicReturnTypeExtension implements DynamicStaticM
         $isNonEmpty = $arrayType->isIterableAtLeastOnce()->yes();
         if ($groupTypes === []) {
             // Without groups, a `null` key discards every element
-            return $keyType->isNull()->yes()
-                ? TypeFactory::createEmptyArray()
-                : $this->resolveKeyedElements($elementType, $keyType, $isNonEmpty, $scope);
+            if ($keyType->isNull()->yes()) {
+                return TypeFactory::createEmptyArray();
+            }
+
+            return $this->resolveKeyedElements($elementType, $keyType, $isNonEmpty, $scope);
         }
 
         // A group is only created for an element, so the arrays inside the outermost one have at least one group
