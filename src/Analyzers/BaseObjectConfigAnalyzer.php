@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use MSpirkov\Yii2\PHPStan\Matchers\SkippedClassesMatcher;
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Rules\Identifiers;
 use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr\Array_;
@@ -153,7 +153,7 @@ final class BaseObjectConfigAnalyzer
                 continue;
             }
 
-            $errors[] = ErrorBuilder::build(
+            $errors[] = ErrorFactory::create(
                 sprintf('Unknown option "%s" for %s %s.', $optionName, $objectLabel, $className),
                 $identifier,
                 $item->getStartLine()
@@ -222,7 +222,7 @@ final class BaseObjectConfigAnalyzer
                 continue;
             }
 
-            $errors[] = ErrorBuilder::build(
+            $errors[] = ErrorFactory::create(
                 sprintf(
                     '%s option "%s" for %s must be %s, %s given.',
                     $optionLabel,
@@ -258,7 +258,7 @@ final class BaseObjectConfigAnalyzer
         }
 
         return [
-            ErrorBuilder::build(
+            ErrorFactory::create(
                 sprintf(
                     '%s option "%s" for %s must be %s, %s given.',
                     $optionLabel,

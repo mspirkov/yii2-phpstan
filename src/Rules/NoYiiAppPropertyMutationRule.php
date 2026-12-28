@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Analyzers\YiiAppAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use PhpParser\Node;
 use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\Assign;
@@ -106,7 +106,7 @@ final class NoYiiAppPropertyMutationRule implements Rule
 
         if (!$propertyFetch->name instanceof Identifier) {
             return [
-                ErrorBuilder::build(
+                ErrorFactory::create(
                     'Modification of dynamic Yii application property is forbidden.',
                     Identifiers::NO_YII_APP_PROPERTY_MUTATION
                 ),
@@ -114,7 +114,7 @@ final class NoYiiAppPropertyMutationRule implements Rule
         }
 
         return [
-            ErrorBuilder::build(
+            ErrorFactory::create(
                 sprintf('Modification of Yii application property "%s" is forbidden.', $propertyFetch->name->name),
                 Identifiers::NO_YII_APP_PROPERTY_MUTATION
             ),
@@ -159,7 +159,7 @@ final class NoYiiAppPropertyMutationRule implements Rule
         }
 
         return [
-            ErrorBuilder::build(
+            ErrorFactory::create(
                 sprintf(
                     'Call to Yii application method "%s()" is forbidden because it modifies application properties.',
                     $methodCall->name->name

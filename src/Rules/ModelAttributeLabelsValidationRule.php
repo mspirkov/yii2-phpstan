@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectConfigAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ComponentConfigMethodAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ModelAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use MSpirkov\Yii2\PHPStan\Matchers\SkippedClassesMatcher;
 use PhpParser\Node;
 use PhpParser\Node\Expr\Array_;
@@ -133,6 +133,6 @@ final class ModelAttributeLabelsValidationRule implements Rule
 
     private function buildError(string $message, Node $node): IdentifierRuleError
     {
-        return ErrorBuilder::build($message, Identifiers::MODEL_ATTRIBUTE_LABELS_VALIDATION, $node->getStartLine());
+        return ErrorFactory::create($message, Identifiers::MODEL_ATTRIBUTE_LABELS_VALIDATION, $node->getStartLine());
     }
 }

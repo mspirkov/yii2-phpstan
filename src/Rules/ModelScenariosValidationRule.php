@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectConfigAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ComponentConfigMethodAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ModelAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
@@ -188,6 +188,6 @@ final class ModelScenariosValidationRule implements Rule
 
     private function buildError(string $message, Node $node): IdentifierRuleError
     {
-        return ErrorBuilder::build($message, Identifiers::MODEL_SCENARIOS_VALIDATION, $node->getStartLine());
+        return ErrorFactory::create($message, Identifiers::MODEL_SCENARIOS_VALIDATION, $node->getStartLine());
     }
 }

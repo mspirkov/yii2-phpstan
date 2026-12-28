@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectConfigAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ComponentObjectConfigAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr\Array_;
@@ -121,7 +121,7 @@ final class BaseObjectInstantiationValidationRule implements Rule
         $options = $this->baseObjectConfigAnalyzer->collectOptions($items, 0);
 
         foreach ($options['invalidKeys'] as $invalidKey) {
-            $errors[] = ErrorBuilder::build(
+            $errors[] = ErrorFactory::create(
                 'Object configuration option keys must be strings.',
                 Identifiers::BASE_OBJECT_INSTANTIATION_VALIDATION,
                 $invalidKey->getStartLine()

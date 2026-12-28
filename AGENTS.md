@@ -4,13 +4,12 @@ A PHPStan extension for Yii2: custom rules that check Yii2-specific patterns, pl
 
 ## Layout
 
-Each folder in `src/` holds one kind of class and is named after the suffix of its class names, in the plural: `*Analyzer` classes live in `Analyzers/`, `*Type` classes in `Types/`. A class of a new kind gets a new folder named the same way, and a helper used only by one kind of class stays beside it. `Rules/Identifiers` stays with the rules it lists, although the analyzers and `ErrorBuilder` name it in their PHPDocs. A test goes into the `tests/` folder with the same name as the `src/` folder of the class it tests (`tests/Providers/ApplicationConfigProviderTest.php`).
+Each folder in `src/` holds one kind of class and is named after the suffix of its class names, in the plural: `*Analyzer` classes live in `Analyzers/`, `*Type` classes in `Types/`. A class of a new kind gets a new folder named the same way, and a helper used only by one kind of class stays beside it. `Rules/Identifiers` stays with the rules it lists, although the analyzers and `ErrorFactory` name it in their PHPDocs. A test goes into the `tests/` folder with the same name as the `src/` folder of the class it tests (`tests/Providers/ApplicationConfigProviderTest.php`).
 
 ```text
 src/
   Rules/       PHPStan Rule<T> implementations — one class per check, this is where errors are reported
   Analyzers/   Stateless helpers that analyze the code itself: its AST, types and reflection (type/class/config-array inspection) — the mandatory home for any such logic used by more than one rule, see "Reuse Analyzers" below
-  Builders/    Static builders of what the rules and the analyzers return (`ErrorBuilder`)
   Matchers/    Stateless helpers that match a file, namespace or class against the package's own parameter values (`paths`, `viewPaths`, `skippedClasses`), without looking at the code
   Finders/     AST search helpers (traverse a node tree, collect matches)
   Visitors/    PhpParser NodeVisitor implementations, used by Finders or tagged `phpstan.parser.richParserNodeVisitor` to annotate the AST of the analysed files (`NextStatementVisitor`)
@@ -18,7 +17,7 @@ src/
   Extensions/  PHPStan type extensions (e.g. `ContainerGetDynamicReturnTypeExtension`), wired in extension.neon
   Reflections/ PHPStan reflection implementations the extensions return (e.g. `ApplicationComponentPropertyReflection`)
   Types/       PHPStan type implementations the extensions narrow to (e.g. `ComponentWithBehaviorsType`)
-  Factories/   Static methods that create values several classes need, e.g. the composite PHPStan types (`TypeFactory`)
+  Factories/   Static methods that create values several classes need: the errors of the rules (`ErrorFactory`), the composite PHPStan types (`TypeFactory`)
   Providers/   Loading of the user's Yii application configs (`ApplicationConfigProvider`)
 tests/
   Rules/*Test.php        one test class per rule, extends AbstractTestCase
@@ -31,14 +30,14 @@ tools/
 extension.neon the package's only DI wiring (rules and type extensions): parameters (all under `mspirkovYii2`), parametersSchema, conditionalTags, services
 ```
 
-Every rule ships its own PHPStan error identifier (`mspirkovYii2.<name>`) via `src/Rules/Identifiers.php` + `src/Builders/ErrorBuilder.php`, so consumers can `ignoreErrors` a single check by identifier instead of disabling the whole rule.
+Every rule ships its own PHPStan error identifier (`mspirkovYii2.<name>`) via `src/Rules/Identifiers.php` + `src/Factories/ErrorFactory.php`, so consumers can `ignoreErrors` a single check by identifier instead of disabling the whole rule.
 
 ## Adding a new rule
 
 Follow the existing rules as templates (`NoDirectSuperglobalsRule` for a minimal example, `NoDynamicQueryWhereRule` or `DbQueriesUsageAnalyzer` for one that inspects call targets/types, `ActiveFormFieldValidationRule` for one that resolves a method argument's concrete class and checks a property on it). The moving parts, in order:
 
 1. **`src/Rules/Identifiers.php`** — add a `PREFIX . 'camelCaseName'` constant and insert it (both the constant declaration and the `LIST` entry) in the right sorted spot: `*_VALIDATION` rules first, then `NO_*` rules, alphabetical by `camelCaseName` within each group. The same grouping + alphabetical order applies to the rule entries in `extension.neon` (`parameters`, `parametersSchema`, `conditionalTags`, `services`) and to the rules table in README.md — keep all of them in sync.
-2. **`src/Rules/<Name>Rule.php`** — implements `Rule<SomeNodeType>` (`@implements Rule<...>` docblock + matching `getNodeType()`). Return `[]` early for anything that doesn't match; build errors with `ErrorBuilder::build($message, Identifiers::X, $node->getStartLine())`.
+2. **`src/Rules/<Name>Rule.php`** — implements `Rule<SomeNodeType>` (`@implements Rule<...>` docblock + matching `getNodeType()`). Return `[]` early for anything that doesn't match; build errors with `ErrorFactory::create($message, Identifiers::X, $node->getStartLine())`.
    - Prefer composing existing `Analyzers/*` (especially `ExpressionTypeAnalyzer::isClassNameOf()` / `isObjectOf()` / `getSingleClassReflectionOf()`) over re-deriving class-reflection logic inline — most "is this expression an instance of X" checks already exist there.
    - To resolve a `Name` node (e.g. the class part of a `StaticCall`) to a string, use `$scope->resolveName($name)`, then check it with the analyzer above.
    - To get the concrete `ClassReflection` behind an arbitrary expression (e.g. a method argument typed as some base class), use `ExpressionTypeAnalyzer::getSingleClassReflectionOf($expr, $scope, $parentClass)` — it returns `null` on zero or multiple matching object types, so ambiguous/union-typed expressions are safely skipped rather than guessed at (see `ActiveFormFieldValidationRule` for an example).
