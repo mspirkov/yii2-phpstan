@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Tests\Rules;
 
 use MSpirkov\Yii2\PHPStan\Rules\ModelRulesValidationRule;
+use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\AttributeNameShapeModel;
+use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\MixinAttributeModel;
+use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\UnknownAttributeModel;
 use yii\validators\Validator;
 use stdClass;
 
@@ -53,11 +56,11 @@ final class ModelRulesValidationRuleTest extends AbstractTestCase
             ['Validator option "integerOnly" for yii\validators\NumberValidator must be bool, string given.', 238],
             ['Unknown option "attributeNames" for validator yii\validators\RequiredValidator.', 239],
             ['Unknown validator "missingValidatorAlias".', 240],
-            ['Unknown attribute "nickname" for model MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\UnknownAttributeModel.', 279],
-            ['Unknown attribute "nickname" for model MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\UnknownAttributeModel.', 280],
-            ['Unknown attribute "nickname" for model MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\MixinAttributeModel.', 323],
-            ['Unknown attribute " login " for model MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\AttributeNameShapeModel.', 337],
-            ['Unknown attribute " nickname " for model MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\AttributeNameShapeModel.', 338],
+            ['Unknown attribute "nickname" for model ' . UnknownAttributeModel::class . '.', 279],
+            ['Unknown attribute "nickname" for model ' . UnknownAttributeModel::class . '.', 280],
+            ['Unknown attribute "nickname" for model ' . MixinAttributeModel::class . '.', 323],
+            ['Unknown attribute " login " for model ' . AttributeNameShapeModel::class . '.', 337],
+            ['Unknown attribute " nickname " for model ' . AttributeNameShapeModel::class . '.', 338],
         ];
 
         $this->analyse([self::getDataFilePath('code')], $errors);

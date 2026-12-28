@@ -226,9 +226,7 @@ final class QueryRowTypeResolver
                 'canHaveForeignRows' => false,
             ],
             $scope
-        );
-
-        $rowType ??= new ArrayType(new StringType(), new MixedType());
+        ) ?? new ArrayType(new StringType(), new MixedType());
 
         return $relation['isMultiple']
             ? new ArrayType(new MixedType(), $rowType)

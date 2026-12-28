@@ -119,36 +119,9 @@ Yii::$app->params['pageSzie']; // ✗ Offset 'pageSzie' does not exist
 
 ## `ActiveQuery` return types
 
-Integers resolve to the type in which the connection returns them, from the driver in `dsn`, `attributes` and `emulatePrepare` of its component and the PHP version. They may also come from the definition of its class in `container`: an array or a closure that only assigns variables and returns `new Connection($config)`, which is read, not called. The connection is the one passed to the method or returned by `getDb()` of the model.
+Integers resolve to the type in which the DB connection returns them, which depends on its config and the PHP version.
 
-The result of `emulateExecution()` is left out for a chain on `find()` that doesn't call it.
-
-Besides Yii's own methods, the chain may call those of your query class, like `active()`, when their body returns `$this` or a chain of calls on it and only calls methods that keep the rows as they are: conditions, sorting, limits, `groupBy()` with known columns, `leftJoin()`, `innerJoin()`, `indexBy()` and other such methods of the class. A method that calls e.g. `select()`, `with()` or `asArray()`, or uses `$this` in any other way, isn't followed.
-
-```php
-/**
- * @template T of Post|array = Post
- * @extends ActiveQuery<T>
- */
-class PostQuery extends ActiveQuery
-{
-    /** @return $this */
-    public function popular()
-    {
-        return $this->andWhere(['>', 'views', 1000]);
-    }
-}
-
-// where find() returns PostQuery<static>
-Post::find()->popular()->select('id')->asArray()->one(); // array{id: int}|null
-```
-
-The chain may also start with a method of your own class, e.g. `$this->find()` of a repository or `$reader->buildBaseQuery()`, when its return type names the model, like `ActiveQuery<Post>`, and its body only creates the query and adds conditions, sorting or limits to it. A body that changes the rows, e.g. by `select()`, `with()` or `asArray()`, or passes the query elsewhere isn't followed. The query may be created with a config, e.g. `new PostQuery(static::class, ['isActive' => true])`, when it's a literal array that only sets public properties `ActiveQuery` doesn't have.
-
-Subclasses that the types in the code don't name aren't taken into account, so the resolved type may be wrong when:
-
-- a subclass of the repository or of the query class overrides the method, e.g. to call `select()` or `emulateExecution()`;
-- `$this->modelClass::find()` runs for a subclass of the model with other columns or its own `find()`.
+The chain may include methods of your own classes that return a query, like `active()` of a query class or `find()` of a repository, as long as they only add conditions, sorting, limits and the like. Their overrides in subclasses that the types in the code don't name aren't taken into account.
 
 The examples below use these connections and models:
 
