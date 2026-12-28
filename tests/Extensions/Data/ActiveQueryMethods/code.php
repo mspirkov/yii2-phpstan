@@ -40,6 +40,16 @@ function plainQueries(OrderReader $reader, ArchivedOrderReader $archivedReader):
     assertType('int|false|null', $reader->returned()->select('id')->emulateExecution()->scalar());
 }
 
+function indexedQueries(OrderReader $reader): void
+{
+    assertType('list<int>', $reader->returned()->select('id')->column());
+    assertType('array<int, string>', $reader->returned()->select('title')->indexBy('id')->column());
+    assertType('array<int>', $reader->indexed()->select('id')->column());
+    assertType('array<int>', $reader->fromIndexedReturns(true)->select('id')->column());
+    assertType('list<int>', $reader->indexed()->select('id')->indexBy(null)->column());
+    assertType('int|false', $reader->indexed()->select('id')->scalar());
+}
+
 function modelMethods(ScopedOrder $order): void
 {
     assertType('array{id: int, title: string}|null', ScopedOrder::findNew()->asArray()->one());

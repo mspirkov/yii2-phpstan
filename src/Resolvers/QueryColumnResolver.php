@@ -127,6 +127,92 @@ final class QueryColumnResolver
      */
     public function resolveSelectedColumns(MethodCall $select, Scope $scope): ?array
     {
+        $definitions = $this->findDefinitions($select, $scope);
+
+        return $definitions === null ? null : $this->resolveDefinitions($definitions);
+    }
+
+    /**
+     * Returns the definitions of the columns from which `column()` takes the keys and the values when `indexBy()` names a
+     * column, with `null` for an unknown one. It reads both from a row, in which the last column of a name wins.
+     *
+     * @param MethodCall|null $select the call that selects the columns, `null` when the query selects all of them
+     *
+     * @return array{key: string|null, value: string|null}
+     */
+    public function resolveIndexedColumns(?MethodCall $select, string $indexColumn, Scope $scope): array
+    {
+        $definitions = $select === null ? [] : $this->findDefinitions($select, $scope);
+        if ($definitions === null) {
+            return ['key' => null, 'value' => null];
+        }
+
+        if ($definitions === []) {
+            return ['key' => $indexColumn, 'value' => null];
+        }
+
+        // Yii adds the column of the keys to a single selected one
+        if (count($definitions) === 1) {
+            $definitions[] = $indexColumn;
+        }
+
+        $names = [];
+        $columns = [];
+        foreach ($definitions as $alias => $definition) {
+            $column = $this->resolveNamedColumn($alias, $definition);
+            $names[] = $column['name'];
+
+            // A column of an unknown name may replace any of those before it
+            if ($column['name'] === null) {
+                $columns = [];
+
+                continue;
+            }
+
+            $columns[$column['name']] = $column['definition'];
+        }
+
+        // Yii leaves out the table, the part before the first dot
+        $indexName = explode('.', $indexColumn, 2)[1] ?? $indexColumn;
+
+        return [
+            'key' => $columns[$indexName] ?? null,
+            'value' => $names[0] === null ? null : $columns[$names[0]] ?? null,
+        ];
+    }
+
+    /**
+     * Returns the name of the column in a row, which is `null` when it's unknown, and its definition without the alias.
+     * An expression without an alias is named by itself, as in MySQL.
+     *
+     * @param int|string $alias
+     *
+     * @return array{name: string|null, definition: string|null}
+     */
+    private function resolveNamedColumn($alias, ?string $definition): array
+    {
+        if (is_string($alias) || $definition === null) {
+            return ['name' => is_string($alias) ? $alias : null, 'definition' => $definition];
+        }
+
+        if (preg_match(self::ALIASED_COLUMN_PATTERN, $definition, $matches) === 1) {
+            return ['name' => $matches[2], 'definition' => $matches[1]];
+        }
+
+        return [
+            'name' => preg_match(self::COLUMN_PATTERN, $definition, $matches) === 1 ? $matches[1] : $definition,
+            'definition' => $definition,
+        ];
+    }
+
+    /**
+     * Returns the definitions in the `select()` call as they are, by their aliases when they're the keys of an array, with
+     * `null` for one that isn't a known string, or `null` when the call doesn't tell how many there are.
+     *
+     * @return array<string|null>|null
+     */
+    private function findDefinitions(MethodCall $select, Scope $scope): ?array
+    {
         $arg = $select->getArgs()[0] ?? null;
         if ($arg === null || $arg->unpack || $arg->name !== null) {
             return null;
@@ -135,7 +221,7 @@ final class QueryColumnResolver
         $columnsType = $scope->getType($arg->value);
         $strings = $columnsType->getConstantStrings();
         if (count($strings) === 1 && $columnsType->isString()->yes()) {
-            return $this->resolveDefinitions($this->splitColumns($strings[0]->getValue()));
+            return $this->splitColumns($strings[0]->getValue());
         }
 
         $constantArrays = $columnsType->getConstantArrays();
@@ -153,7 +239,7 @@ final class QueryColumnResolver
             $definitions[$keyType->getValue()] = $this->findString($valueTypes[$i]);
         }
 
-        return $this->resolveDefinitions($definitions);
+        return $definitions;
     }
 
     /**

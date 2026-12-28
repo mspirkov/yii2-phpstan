@@ -9,6 +9,7 @@ The type extensions resolve types that Yii only knows at runtime. Those that rea
 - [`Yii::$app->params`](#yiiapp-params)
 - [`ActiveQuery` return types](#activequery-return-types)
   - [`asArray()`](#asarray)
+  - [`column()`](#column)
   - [`count()`](#count)
   - [`min()` and `max()`](#min-and-max)
   - [`scalar()`](#scalar)
@@ -181,6 +182,19 @@ Post::find()->select('id')->with('author')->asArray()->one();      // array{id: 
 Post::find()->select('id')->with(['author' => fn(ActiveQuery $query) => $query->select('id')])->asArray()->one(); // array{id: int, author: mixed}|null
 ```
 
+### `column()`
+
+Resolves to a list of the column that `select()` in the same chain of calls names first, typed as in [`scalar()`](#scalar), or to an array with the keys from `indexBy()`.
+
+```php
+Post::find()->select('id')->column();                                                   // list<int> instead of array
+Post::find()->select('id')->column(Yii::$app->stats);                                   // list<numeric-string>
+Post::find()->select('title')->indexBy('id')->column();                                 // array<int, string>
+Post::find()->select('COUNT(*)')->groupBy('title')->indexBy('title')->column();         // array<string, int<0, max>>
+Post::find()->select('id')->indexBy(fn(array $row): string => $row['title'])->column(); // array<string, int>
+$query->select('id')->column();                                                         // array<int|null>, where the keys may come from indexBy() and null from a join
+```
+
 ### `count()`
 
 ```php
@@ -230,7 +244,7 @@ Post::find()->sum('views * 2');               // mixed, not an attribute or a fu
 
 ### SQL functions
 
-Common aggregate, string, date, rounding and `COALESCE()`-like functions resolve in `select()` for `asArray()` and `scalar()`, and in the argument of `min()`, `max()`, `sum()` and `average()`. Their arguments may be attributes, literals and other calls.
+Common aggregate, string, date, rounding and `COALESCE()`-like functions resolve in `select()` for `asArray()`, `column()` and `scalar()`, and in the argument of `min()`, `max()`, `sum()` and `average()`. Their arguments may be attributes, literals and other calls.
 
 ```php
 Post::find()->select(['x' => 'MAX(id)'])->asArray()->one();                    // array{x: int|null}|null, where null comes from no rows

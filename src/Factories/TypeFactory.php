@@ -48,6 +48,14 @@ final class TypeFactory
     }
 
     /**
+     * Creates `list<T>`.
+     */
+    public static function createList(Type $valueType): Type
+    {
+        return TypeCombinator::intersect(new ArrayType(new IntegerType(), $valueType), new AccessoryArrayListType());
+    }
+
+    /**
      * Creates `non-empty-list<T>`.
      */
     public static function createNonEmptyList(Type $valueType): Type
