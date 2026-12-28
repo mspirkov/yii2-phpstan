@@ -117,4 +117,12 @@ class OrderReader
     {
         return Yii::createObject(ActiveQuery::class, [Order::class]);
     }
+
+    /**
+     * @return ActiveQuery<Order>
+     */
+    public function hiddenQueryClass(): ActiveQuery
+    {
+        return new ScopedQuery(Order::class);
+    }
 }

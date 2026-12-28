@@ -6,6 +6,9 @@ namespace MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods;
 
 use yii\db\ActiveQuery;
 
+/**
+ * @property-read HiddenQueryOrder|null $hidden
+ */
 class ScopedOrder extends Order
 {
     /**
@@ -22,6 +25,14 @@ class ScopedOrder extends Order
     public function findSiblings(): ActiveQuery
     {
         return static::find()->andWhere(['<>', 'id', $this->id]);
+    }
+
+    /**
+     * @return ActiveQuery<HiddenQueryOrder>
+     */
+    public function getHidden(): ActiveQuery
+    {
+        return $this->hasOne(HiddenQueryOrder::class, ['id' => 'id'])->andWhere(['>', 'id', 0]);
     }
 
     /**

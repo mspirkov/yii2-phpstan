@@ -6,9 +6,13 @@ namespace app\querymethods;
 
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\AbstractOrderReader;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\ArchivedOrderReader;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\Customer;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\LabeledOrder;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\ModelReader;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\Order;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\OrderReader;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\ScopedOrder;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\ShadowingOrderReader;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\UnclearOrderReader;
 
 use function PHPStan\Testing\assertType;
@@ -26,6 +30,7 @@ function plainQueries(OrderReader $reader, ArchivedOrderReader $archivedReader):
     assertType('array{id: int, title: string}|null', $reader->fromOtherClass()->asArray()->one());
     assertType('array{id: int, title: string}|null', $reader->overridden()->asArray()->one());
     assertType('array{id: int, title: string}|null', $reader->created()->asArray()->one());
+    assertType('array{id: int, title: string}|null', $reader->hiddenQueryClass()->asArray()->one());
     assertType('array{id: int, title: string}|null', $reader::createStatic()->asArray()->one());
     assertType('array{id: int, title: string}|null', $archivedReader->overridden()->asArray()->one());
     assertType('array{id: int, title: string}|null', $archivedReader->returned()->asArray()->one());
@@ -38,10 +43,37 @@ function plainQueries(OrderReader $reader, ArchivedOrderReader $archivedReader):
 function modelMethods(ScopedOrder $order): void
 {
     assertType('array{id: int, title: string}|null', ScopedOrder::findNew()->asArray()->one());
+    assertType('array{id: int, title: string, hidden: mixed, ...<string, mixed>}|null', ScopedOrder::find()->with('hidden')->asArray()->one());
 
     // The object may be of a subclass with other columns
     assertType('array{id: int, title: string, ...<string, mixed>}|null', $order->findSiblings()->asArray()->one());
+    assertType('array{id: int, title: string, ...<string, mixed>}|null', $order::find()->asArray()->one());
+    assertType('array{id: int, title: string, ...<string, mixed>}|null', $order::findNew()->asArray()->one());
     assertType('array{id: int, name: string}|null', $order->findCustomers()->asArray()->one());
+}
+
+/**
+ * The order of the calls matters: the type arguments of the first reader must not affect the others.
+ *
+ * @param ModelReader<Order> $orderReader
+ * @param ModelReader<LabeledOrder> $labeledOrderReader
+ * @param ModelReader<Customer> $customerReader
+ */
+function genericReaders(ModelReader $orderReader, ModelReader $labeledOrderReader, ModelReader $customerReader): void
+{
+    assertType('array{id: int, title: string}|null', $orderReader->found()->asArray()->one());
+    assertType('array<string, mixed>|null', $labeledOrderReader->found()->asArray()->one());
+    assertType('array{id: int, name: string}|null', $customerReader->found()->asArray()->one());
+    assertType('array{id: int, title: string}|null', $orderReader->created()->asArray()->one());
+    assertType('array{id: int, name: string}|null', $customerReader->created()->asArray()->one());
+}
+
+function privateMembers(ShadowingOrderReader $reader): void
+{
+    assertType('array<string, mixed>|null', $reader->fromPrivateMethod()->asArray()->one());
+    assertType('array<string, mixed>|null', $reader->fromPrivateProperty()->asArray()->one());
+    assertType('array{id: int, title: string}|null', $reader->own()->asArray()->one());
+    assertType('array{id: int, title: string}|null', $reader->ownProperty()->asArray()->one());
 }
 
 /**
@@ -74,6 +106,12 @@ function unclearQueries(UnclearOrderReader $reader, AbstractOrderReader $abstrac
     assertType('array<string, mixed>|null', $reader->missingQueryClass()->asArray()->one());
     assertType('array<string, mixed>|null', $reader->customQueryClass()->asArray()->one());
     assertType('array<string, mixed>|null', $reader->configuredQuery()->asArray()->one());
+    assertType('array<string, mixed>|null', $reader->unpackedArguments([Order::class, ['select' => 'id']])->asArray()->one());
+    assertType('array<string, mixed>|null', $reader->unpackedCreateObjectParams([Order::class, ['select' => 'id']])->asArray()->one());
+    assertType('array<string, mixed>|null', $reader->unpackedCreateObjectArguments([Order::class])->asArray()->one());
+    assertType('array<string, mixed>|null', $reader->hiddenOverride()->andWhere(['id' => 1])->asArray()->one());
+    assertType('array<string, mixed>|null', $reader->hiddenOverrideInBranch(true)->andWhere(['id' => 1])->asArray()->one());
+    assertType('array<string, mixed>|null', $reader->hiddenRunOverride()->asArray()->one());
     assertType('array<string, mixed>|null', $reader->dynamicClass(Order::class)->asArray()->one());
     assertType('array<string, mixed>|null', $reader->dynamicClassMethod()->asArray()->one());
     assertType('array<string, mixed>|null', $reader->propertyOfOtherObject($reader)->asArray()->one());

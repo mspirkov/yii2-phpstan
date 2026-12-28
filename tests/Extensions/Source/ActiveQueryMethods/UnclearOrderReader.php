@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods;
 
 use LogicException;
+use Yii;
 use yii\db\ActiveQuery;
 
 final class UnclearOrderReader
@@ -249,6 +250,58 @@ final class UnclearOrderReader
     public function configuredQuery(): ActiveQuery
     {
         return new ActiveQuery(Order::class, ['select' => 'id']);
+    }
+
+    /**
+     * @return ActiveQuery<Order>
+     */
+    public function unpackedArguments(array $args): ActiveQuery
+    {
+        return new ActiveQuery(...$args);
+    }
+
+    /**
+     * @return ActiveQuery<Order>
+     */
+    public function unpackedCreateObjectParams(array $args): ActiveQuery
+    {
+        return Yii::createObject(ActiveQuery::class, [...$args]);
+    }
+
+    /**
+     * @return ActiveQuery<Order>
+     */
+    public function unpackedCreateObjectArguments(array $args): ActiveQuery
+    {
+        return Yii::createObject(ActiveQuery::class, ...[$args]);
+    }
+
+    /**
+     * @return ActiveQuery<LabeledOrder>
+     */
+    public function hiddenOverride(): ActiveQuery
+    {
+        return LabeledOrder::find();
+    }
+
+    /**
+     * @return ActiveQuery<LabeledOrder>
+     */
+    public function hiddenOverrideInBranch(bool $isNew): ActiveQuery
+    {
+        if ($isNew) {
+            return new ActiveQuery(LabeledOrder::class);
+        }
+
+        return LabeledOrder::find();
+    }
+
+    /**
+     * @return ActiveQuery<Order>
+     */
+    public function hiddenRunOverride(): ActiveQuery
+    {
+        return new NarrowingOneQuery(Order::class);
     }
 
     /**

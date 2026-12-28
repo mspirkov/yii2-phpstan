@@ -388,7 +388,12 @@ final class QueryRelationResolver
             return false;
         }
 
-        if (!$this->queryMethodAnalyzer->hasPlainFind($relatedClass, $scope)) {
+        $query = $this->queryMethodAnalyzer->resolveFind($relatedClass, $scope);
+        if ($query === null) {
+            return false;
+        }
+
+        if ($this->queryMethodAnalyzer->canHideOverrides($query, $queryType, $methodNames, $scope)) {
             return false;
         }
 

@@ -124,6 +124,11 @@ The result of `emulateExecution()` is left out for a chain of Yii's own methods 
 
 The chain may also start with a method of your own class, e.g. `$this->find()` of a repository or `$reader->buildBaseQuery()`, when its return type names the model, like `ActiveQuery<Post>`, and its body only creates the query and adds conditions, sorting or limits to it. A body that changes the rows, e.g. by `select()`, `with()` or `asArray()`, or passes the query elsewhere isn't followed.
 
+Subclasses that the types in the code don't name aren't taken into account, so the resolved type may be wrong when:
+
+- a subclass of the repository overrides the method, e.g. to call `select()` or `emulateExecution()`;
+- `$this->modelClass::find()` runs for a subclass of the model with other columns or its own `find()`.
+
 The examples below use these connections and models:
 
 ```php

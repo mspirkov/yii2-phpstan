@@ -21,6 +21,8 @@ use yii\db\QueryInterface;
  * that builds an `ActiveQuery`.
  *
  * @internal
+ *
+ * @phpstan-import-type PlainQuery from QueryMethodAnalyzer
  */
 final class QueryAnalyzer
 {
@@ -70,7 +72,7 @@ final class QueryAnalyzer
     /**
      * Whether the query may be for a subclass of the model that the chain of calls names. `static`, `self` and `parent`
      * all pass on the class that the method is called on, and `find()` creates the query for it. So may a method that
-     * the model calls on an object.
+     * is called on an object of the model.
      */
     public function canFindSubclass(Expr $query, Scope $scope): bool
     {
@@ -78,7 +80,7 @@ final class QueryAnalyzer
         if ($root instanceof StaticCall && $root->class instanceof Name && $root->class->isSpecialClassName()) {
             $calledClass = $scope->getClassReflection();
             $canBeSubclass = $root->class->toLowerString() === 'parent';
-        } elseif ($root instanceof MethodCall) {
+        } elseif ($root instanceof MethodCall || ($root instanceof StaticCall && $root->class instanceof Expr)) {
             $calledClass = $this->resolveCalledClass($root, $scope);
             $canBeSubclass = false;
         } else {
@@ -209,9 +211,16 @@ final class QueryAnalyzer
             $query = $query->var;
         }
 
-        $modelClass = $this->resolveFindClass($query, $scope) ?? $this->resolveQueryMethodModel($query, $scope);
+        $rootQuery = $this->resolveRootQuery($query, $scope);
+        if ($rootQuery === null) {
+            return null;
+        }
 
-        return $modelClass !== null && $this->queryMethodAnalyzer->hasPlainFind($modelClass, $scope) ? $calls : null;
+        $methodNames = array_keys($calls);
+
+        return $this->queryMethodAnalyzer->canHideOverrides($rootQuery, $scope->getType($query), $methodNames, $scope)
+            ? null
+            : $calls;
     }
 
     /**
@@ -265,6 +274,21 @@ final class QueryAnalyzer
     }
 
     /**
+     * Returns the query that the expression at the start of a chain gives, `find()` of a model or a method that returns
+     * such a query, or `null` when it's anything else or may set up the rows of the query.
+     *
+     * @return PlainQuery|null
+     */
+    private function resolveRootQuery(Expr $root, Scope $scope): ?array
+    {
+        $modelClass = $this->resolveFindClass($root, $scope);
+
+        return $modelClass === null
+            ? $this->resolveMethodQuery($root, $scope)
+            : $this->queryMethodAnalyzer->resolveFind($modelClass, $scope);
+    }
+
+    /**
      * Returns the class of the model that the expression calls `find()` of, or `null` when it isn't such a call.
      */
     private function resolveFindClass(Expr $expr, Scope $scope): ?ClassReflection
@@ -286,10 +310,12 @@ final class QueryAnalyzer
     }
 
     /**
-     * Returns the model of the query that a method of any class, e.g. `$this->find()` of a repository, creates, or `null`
+     * Returns the query that a method of any class, e.g. `$this->find()` of a repository, creates, or `null`
      * when the expression isn't such a call or the body of the method doesn't tell that it leaves the rows as they are.
+     *
+     * @return PlainQuery|null
      */
-    private function resolveQueryMethodModel(Expr $expr, Scope $scope): ?ClassReflection
+    private function resolveMethodQuery(Expr $expr, Scope $scope): ?array
     {
         if (!$expr instanceof MethodCall && !$expr instanceof StaticCall) {
             return null;
@@ -301,14 +327,16 @@ final class QueryAnalyzer
             return null;
         }
 
-        $isPlain = $this->queryMethodAnalyzer->returnsPlainQueryOf(
+        if ($this->queryMethodAnalyzer->resolveFind($modelClass, $scope) === null) {
+            return null;
+        }
+
+        return $this->queryMethodAnalyzer->resolveQuery(
             $classReflection,
             $expr->name->toString(),
             $modelClass,
             $scope
         );
-
-        return $isPlain ? $modelClass : null;
     }
 
     /**
