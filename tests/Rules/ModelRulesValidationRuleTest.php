@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Tests\Rules;
 
+use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\ProjectSpecificValidator;
 use MSpirkov\Yii2\PHPStan\Rules\ModelRulesValidationRule;
 use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\AttributeNameShapeModel;
 use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\MixinAttributeModel;
@@ -39,7 +40,7 @@ final class ModelRulesValidationRuleTest extends AbstractTestCase
             ['Unknown option "lenght" for validator yii\validators\StringValidator.', 72],
             ['Validator option "on" must contain only scenario names as strings.', 73],
             ['Model validation rule must be an array or a yii\validators\Validator instance.', 74],
-            ['Unknown option "lenght" for validator MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\ProjectSpecificValidator.', 75],
+            ['Unknown option "lenght" for validator ' . ProjectSpecificValidator::class . '.', 75],
             ['Validator option "ipv4" for yii\validators\IpValidator must be bool, int given.', 143],
             ['Unknown option "current" for validator yii\validators\StringValidator.', 147],
             ['Model validation rule must specify attribute names at index 0.', 188],
