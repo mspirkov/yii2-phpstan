@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
 use MSpirkov\Yii2\PHPStan\Resolvers\AliasResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
@@ -103,7 +103,7 @@ final class AssetFileExistenceValidationRule implements Rule
         $resolution = $this->aliasResolver->resolve($path, $file);
         if ($resolution === null) {
             return [
-                ErrorBuilder::build(
+                ErrorFactory::create(
                     sprintf(
                         'Asset path "%s" uses the alias "%s" that cannot be resolved. Add it to the "mspirkovYii2.aliases" parameter.',
                         $path,
@@ -139,7 +139,7 @@ final class AssetFileExistenceValidationRule implements Rule
                 continue;
             }
 
-            $errors[] = ErrorBuilder::build(
+            $errors[] = ErrorFactory::create(
                 sprintf(
                     'Asset file "%s" does not exist at "%s". Check the file path or create the file.',
                     $file['file'],

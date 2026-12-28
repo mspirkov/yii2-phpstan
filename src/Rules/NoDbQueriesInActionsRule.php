@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Analyzers\DbQueriesUsageAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use PhpParser\Node;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
@@ -53,7 +53,7 @@ final class NoDbQueriesInActionsRule implements Rule
         }
 
         return [
-            ErrorBuilder::build(
+            ErrorFactory::create(
                 'Database queries in actions are forbidden. Move queries to repositories.',
                 Identifiers::NO_DB_QUERIES_IN_ACTIONS
             ),

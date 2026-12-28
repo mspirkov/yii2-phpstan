@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Analyzers\ActionComplexityAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ControllerActionAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\ClassMethod;
 use PHPStan\Analyser\Scope;
@@ -62,7 +62,7 @@ final class NoComplexControllerActionsRule implements Rule
         $errors = [];
 
         foreach ($this->actionComplexityAnalyzer->getExceededLimits($node) as $counterName => $violation) {
-            $errors[] = ErrorBuilder::build(
+            $errors[] = ErrorFactory::create(
                 sprintf(
                     'Controller action contains too much business logic: %s is %d, allowed %d. '
                         . 'Move business logic to the service layer.',

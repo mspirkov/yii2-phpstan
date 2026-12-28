@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -158,7 +158,7 @@ final class NoRedundantExistenceCheckRule implements Rule
 
     private function buildError(BinaryOp $node, string $sourceMethod, bool $negated): IdentifierRuleError
     {
-        return ErrorBuilder::build(
+        return ErrorFactory::create(
             sprintf(
                 'Comparing the result of Query::%s() only checks whether a matching row exists. Use %sQuery::exists() instead.',
                 $sourceMethod,

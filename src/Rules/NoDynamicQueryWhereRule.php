@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
@@ -69,7 +69,7 @@ final class NoDynamicQueryWhereRule implements Rule
         }
 
         return [
-            ErrorBuilder::build(
+            ErrorFactory::create(
                 sprintf(
                     'Dynamic string conditions in Query::%s() are forbidden. Use array '
                         . 'condition syntax, for example [\'column\' => $columnValue].',

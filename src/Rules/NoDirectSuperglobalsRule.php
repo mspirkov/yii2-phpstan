@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use PhpParser\Node;
 use PhpParser\Node\Expr\Variable;
 use PHPStan\Analyser\Scope;
@@ -57,7 +57,7 @@ final class NoDirectSuperglobalsRule implements Rule
         );
 
         return [
-            ErrorBuilder::build($message, Identifiers::NO_DIRECT_SUPERGLOBALS),
+            ErrorFactory::create($message, Identifiers::NO_DIRECT_SUPERGLOBALS),
         ];
     }
 }

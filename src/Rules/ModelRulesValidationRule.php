@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use Closure;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectConfigAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
@@ -640,6 +640,6 @@ final class ModelRulesValidationRule implements Rule
 
     private function buildError(string $message, Node $node): IdentifierRuleError
     {
-        return ErrorBuilder::build($message, Identifiers::MODEL_RULES_VALIDATION, $node->getStartLine());
+        return ErrorFactory::create($message, Identifiers::MODEL_RULES_VALIDATION, $node->getStartLine());
     }
 }

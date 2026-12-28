@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Analyzers\YiiAppAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use PhpParser\Node;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Identifier;
@@ -59,7 +59,7 @@ final class NoForbiddenYiiAppPropertiesRule implements Rule
 
         if (!$node->name instanceof Identifier) {
             return [
-                ErrorBuilder::build(
+                ErrorFactory::create(
                     'Use of dynamic Yii application property is forbidden.',
                     Identifiers::NO_FORBIDDEN_YII_APP_PROPERTIES
                 ),
@@ -73,7 +73,7 @@ final class NoForbiddenYiiAppPropertiesRule implements Rule
         }
 
         return [
-            ErrorBuilder::build(
+            ErrorFactory::create(
                 sprintf('Use of Yii application property "%s" is forbidden.', $propertyName),
                 Identifiers::NO_FORBIDDEN_YII_APP_PROPERTIES
             ),

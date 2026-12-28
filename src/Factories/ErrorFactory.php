@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MSpirkov\Yii2\PHPStan\Builders;
+namespace MSpirkov\Yii2\PHPStan\Factories;
 
 use MSpirkov\Yii2\PHPStan\Rules\Identifiers;
 use PHPStan\Rules\IdentifierRuleError;
@@ -11,12 +11,12 @@ use PHPStan\Rules\RuleErrorBuilder;
 /**
  * @internal
  */
-final class ErrorBuilder
+final class ErrorFactory
 {
     /**
      * @param value-of<Identifiers::LIST> $identifier
      */
-    public static function build(
+    public static function create(
         string $message,
         string $identifier,
         ?int $line = null,
