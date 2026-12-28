@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectConfigAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ComponentConfigMethodAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ControllerActionAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
 use PhpParser\Node;
 use PhpParser\Node\ArrayItem;
@@ -300,7 +300,7 @@ final class ControllerBehaviorActionsValidationRule implements Rule
             return null;
         }
 
-        return ErrorBuilder::build(
+        return ErrorFactory::create(
             sprintf(
                 'Action "%s" referenced in %s does not exist in controller %s.',
                 $actionId,

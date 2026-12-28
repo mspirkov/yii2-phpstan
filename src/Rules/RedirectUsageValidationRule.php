@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Analyzers\ControllerActionAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\YiiAppAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
 use MSpirkov\Yii2\PHPStan\Visitors\NextStatementVisitor;
 use PhpParser\Node;
@@ -121,7 +121,7 @@ final class RedirectUsageValidationRule implements Rule
             return [];
         }
 
-        return [ErrorBuilder::build($message, Identifiers::REDIRECT_USAGE_VALIDATION, $node->getStartLine())];
+        return [ErrorFactory::create($message, Identifiers::REDIRECT_USAGE_VALIDATION, $node->getStartLine())];
     }
 
     private function isBeforeHook(string $methodName, ?ClassReflection $classReflection): bool

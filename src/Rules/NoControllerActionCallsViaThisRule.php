@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Analyzers\ControllerActionAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
 use PhpParser\Node;
 use PhpParser\Node\Expr\MethodCall;
@@ -70,7 +70,7 @@ final class NoControllerActionCallsViaThisRule implements Rule
         }
 
         return [
-            ErrorBuilder::build(
+            ErrorFactory::create(
                 sprintf(
                     'Calling controller action %s() via $this is forbidden. Move shared logic to a service '
                         . 'or a private method, or perform a redirect.',

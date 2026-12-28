@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr\StaticCall;
@@ -63,7 +63,7 @@ final class NoRedundantHtmlEncodeRule implements Rule
         }
 
         return [
-            ErrorBuilder::build(
+            ErrorFactory::create(
                 'Html::encode() call is redundant here. Its argument can never contain characters that need '
                     . 'HTML-entity escaping.',
                 Identifiers::NO_REDUNDANT_HTML_ENCODE,

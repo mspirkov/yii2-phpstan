@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Rules\Identifiers;
 use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr\Array_;
@@ -67,7 +67,7 @@ final class ActiveRecordAttributeArrayAnalyzer
             }
 
             if ($this->baseObjectPropertyAnalyzer->isUnknownAttribute($classReflection, $attributeName)) {
-                $errors[] = ErrorBuilder::build(
+                $errors[] = ErrorFactory::create(
                     sprintf(
                         'Unknown attribute "%s" for ActiveRecord %s in %s.',
                         $attributeName,
@@ -142,7 +142,7 @@ final class ActiveRecordAttributeArrayAnalyzer
         }
 
         return [
-            ErrorBuilder::build(
+            ErrorFactory::create(
                 sprintf(
                     'Value for attribute "%s" on ActiveRecord %s in %s must be %s, %s given.',
                     $attributeName,

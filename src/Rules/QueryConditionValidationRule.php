@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Rules;
 
-use MSpirkov\Yii2\PHPStan\Builders\ErrorBuilder;
 use MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
@@ -184,7 +184,7 @@ final class QueryConditionValidationRule implements Rule
         int $actualCount,
         Array_ $array
     ): IdentifierRuleError {
-        return ErrorBuilder::build(
+        return ErrorFactory::create(
             sprintf(
                 'Operator \'%s\' in %s() requires %s %d operand%s, %d given.',
                 $operator,
