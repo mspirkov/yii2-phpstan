@@ -122,7 +122,7 @@ Integers resolve to the type in which the connection returns them, from the driv
 
 The result of `emulateExecution()` is left out for a chain of Yii's own methods on `find()` that doesn't call it.
 
-The chain may also start with a method of your own class, e.g. `$this->find()` of a repository, listed in [`trustedActiveQueryMethods`](configuration.md#trusted-activequery-methods).
+The chain may also start with a method of your own class, e.g. `$this->find()` of a repository or `$reader->buildBaseQuery()`, when its return type names the model, like `ActiveQuery<Post>`, and its body only creates the query and adds conditions, sorting or limits to it. A body that changes the rows, e.g. by `select()`, `with()` or `asArray()`, or passes the query elsewhere isn't followed.
 
 The examples below use these connections and models:
 

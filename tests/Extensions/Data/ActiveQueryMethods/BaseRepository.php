@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace MSpirkov\Yii2\PHPStan\Tests\Extensions\Data\TrustedActiveQuery;
+namespace MSpirkov\Yii2\PHPStan\Tests\Extensions\Data\ActiveQueryMethods;
 
 use MSpirkov\Yii2\Db\ActiveRecord\AbstractRepository;
-use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\TrustedActiveQuery\Order;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\Order;
 
 use function PHPStan\Testing\assertType;
 

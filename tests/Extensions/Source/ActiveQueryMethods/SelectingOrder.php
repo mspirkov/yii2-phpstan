@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\TrustedActiveQuery;
+namespace MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods;
 
 use yii\db\ActiveQuery;
 

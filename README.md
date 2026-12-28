@@ -59,7 +59,6 @@ What else can be configured:
 - [Application configs](docs/configuration.md#application-configs): the configs from which the type extensions read the container, components, modules and `params`
 - [Application params](docs/configuration.md#application-params): the `params` keys that the code sets at runtime
 - [`Yii::$app` types](docs/configuration.md#yiiapp-types): the application class for each part of the project
-- [Trusted `ActiveQuery` methods](docs/configuration.md#trusted-activequery-methods): the methods of your repositories and other classes that return a query like `find()`
 - [Aliases](docs/configuration.md#aliases): the paths of `@alias/...` in views and asset bundles
 - [Views](docs/configuration.md#views): how view names are resolved to files
 - [Rule options](docs/configuration.md#rule-options): complexity limits, skipped classes and other options of single rules

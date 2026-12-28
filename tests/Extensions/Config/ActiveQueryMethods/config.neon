@@ -1,0 +1,8 @@
+parameters:
+	mspirkovYii2:
+		applicationConfigs:
+			-
+				paths:
+					- tests/Extensions/Data/ActiveQueryMethods
+				files:
+					- tests/Extensions/Data/ActiveQueryMethods/config/main.php

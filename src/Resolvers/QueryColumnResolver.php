@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
-use MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\QueryMethodAnalyzer;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
@@ -71,11 +71,11 @@ final class QueryColumnResolver
         'with',
     ];
 
-    private QueryAnalyzer $queryAnalyzer;
+    private QueryMethodAnalyzer $queryMethodAnalyzer;
 
-    public function __construct(QueryAnalyzer $queryAnalyzer)
+    public function __construct(QueryMethodAnalyzer $queryMethodAnalyzer)
     {
-        $this->queryAnalyzer = $queryAnalyzer;
+        $this->queryMethodAnalyzer = $queryMethodAnalyzer;
     }
 
     /**
@@ -88,7 +88,7 @@ final class QueryColumnResolver
             $methodName = $query->name->toLowerString();
 
             // A query class may change the selected columns in its own methods
-            if (!$this->queryAnalyzer->isYiiMethod($scope->getType($query->var), $methodName, $scope)) {
+            if (!$this->queryMethodAnalyzer->isYiiMethod($scope->getType($query->var), $methodName, $scope)) {
                 return null;
             }
 

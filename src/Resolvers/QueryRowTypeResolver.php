@@ -23,7 +23,7 @@ use yii\db\ActiveQuery;
 
 /**
  * Resolves the array shape of a row that an `ActiveQuery` returns with `asArray()`, from the chain of calls on `find()`
- * of a model or a method of `trustedActiveQueryMethods` that builds the query.
+ * of a model, or on a method that returns such a query.
  *
  * @internal
  *

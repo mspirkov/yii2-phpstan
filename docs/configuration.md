@@ -6,7 +6,6 @@ All parameters go under `parameters.mspirkovYii2`. Relative paths are resolved f
 - [Application configs](#application-configs)
 - [Application params](#application-params)
 - [`Yii::$app` types](#yiiapp-types)
-- [Trusted `ActiveQuery` methods](#trusted-activequery-methods)
 - [Aliases](#aliases)
 - [Views](#views)
 - [Rule options](#rule-options)
@@ -108,20 +107,6 @@ parameters:
                     - console
                 type: yii\console\Application
                 nullable: false
-```
-
-## Trusted `ActiveQuery` methods
-
-`trustedActiveQueryMethods` lists the methods of your own classes whose `ActiveQuery` is trusted to be like the one from `find()` of the model, so the [`ActiveQuery` return types](type-extensions.md#activequery-return-types) resolve on it too. Such a method may add conditions, but not change the columns, relations or format of the rows, e.g. by `select()`, `with()` or `asArray()`. Its return type names the model, like `ActiveQuery<Order>`, and an entry also applies to the subclasses and implementations of `class`:
-
-```neon
-parameters:
-    mspirkovYii2:
-        trustedActiveQueryMethods:
-            -
-                class: app\readers\OrderReader
-                methods:
-                    - buildBaseQuery
 ```
 
 ## Aliases

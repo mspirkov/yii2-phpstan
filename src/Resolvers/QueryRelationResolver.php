@@ -7,7 +7,7 @@ namespace MSpirkov\Yii2\PHPStan\Resolvers;
 use MSpirkov\Yii2\PHPStan\Analyzers\ActiveRecordRelationAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
-use MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\QueryMethodAnalyzer;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
@@ -59,7 +59,7 @@ final class QueryRelationResolver
 
     private ExpressionValueResolver $expressionValueResolver;
 
-    private QueryAnalyzer $queryAnalyzer;
+    private QueryMethodAnalyzer $queryMethodAnalyzer;
 
     private ReflectionProvider $reflectionProvider;
 
@@ -69,7 +69,7 @@ final class QueryRelationResolver
         ClassNodeFinder $classNodeFinder,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
-        QueryAnalyzer $queryAnalyzer,
+        QueryMethodAnalyzer $queryMethodAnalyzer,
         ReflectionProvider $reflectionProvider
     ) {
         $this->activeRecordRelationAnalyzer = $activeRecordRelationAnalyzer;
@@ -77,7 +77,7 @@ final class QueryRelationResolver
         $this->classNodeFinder = $classNodeFinder;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
-        $this->queryAnalyzer = $queryAnalyzer;
+        $this->queryMethodAnalyzer = $queryMethodAnalyzer;
         $this->reflectionProvider = $reflectionProvider;
     }
 
@@ -176,7 +176,7 @@ final class QueryRelationResolver
         return [
             'modelClass' => $relatedClass,
             'isMultiple' => $relationMethod === self::METHOD_HAS_MANY,
-            'hasPlainRows' => !$this->queryAnalyzer->canChangeRows($methodNames),
+            'hasPlainRows' => !$this->queryMethodAnalyzer->canChangeRows($methodNames),
             'hasVia' => in_array(self::METHOD_VIA, $methodNames, true),
         ];
     }
@@ -388,10 +388,10 @@ final class QueryRelationResolver
             return false;
         }
 
-        if (!$this->queryAnalyzer->hasPlainFind($relatedClass, $scope)) {
+        if (!$this->queryMethodAnalyzer->hasPlainFind($relatedClass, $scope)) {
             return false;
         }
 
-        return $this->queryAnalyzer->areYiiMethods($queryType, $methodNames, $scope);
+        return $this->queryMethodAnalyzer->areYiiMethods($queryType, $methodNames, $scope);
     }
 }
