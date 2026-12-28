@@ -75,7 +75,7 @@ function connections(?Connection $db): void
 function emulatedExecution(ActiveQuery $query, string $class): void
 {
     assertType('int|false', CustomFindPost::find()->select('id')->scalar());
-    assertType('int|false|null', CustomFindPost::find()->latest()->select('id')->scalar());
+    assertType('int|false', CustomFindPost::find()->latest()->select('id')->scalar());
     assertType('int|false|null', Post::find()->select('id')->emulateExecution()->scalar());
     assertType('int|false|null', Post::find()->emulateExecution()->select('id')->scalar());
     assertType('int|false|null', $query->select('id')->scalar());
@@ -140,7 +140,7 @@ function unknownColumns(
     assertType('int|string|false|null', Post::find()->select('id')->from('author')->scalar());
     assertType('int|string|false|null', Post::find()->select('id')->union('SELECT title FROM post')->scalar());
     assertType('int|string|false|null', $query->select('id')->titles()->scalar());
-    assertType('int|string|false|null', $query->select('id')->andWhere(['id' => 1])->scalar());
+    assertType('int|false|null', $query->select('id')->andWhere(['id' => 1])->scalar());
 }
 
 function unknownTypes(): void

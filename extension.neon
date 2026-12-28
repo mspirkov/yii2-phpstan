@@ -598,6 +598,10 @@ services:
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer
 	-
+		class: MSpirkov\Yii2\PHPStan\Analyzers\QueryCallAnalyzer
+	-
+		class: MSpirkov\Yii2\PHPStan\Analyzers\QueryClassMethodAnalyzer
+	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\QueryMethodAnalyzer
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ViewFileAnalyzer
@@ -658,6 +662,8 @@ services:
 	-
 		class: MSpirkov\Yii2\PHPStan\Resolvers\QueryColumnResolver
 	-
+		class: MSpirkov\Yii2\PHPStan\Resolvers\QueryCreationResolver
+	-
 		class: MSpirkov\Yii2\PHPStan\Resolvers\QueryExpressionTypeResolver
 	-
 		class: MSpirkov\Yii2\PHPStan\Resolvers\QueryRelationResolver
@@ -665,6 +671,8 @@ services:
 		class: MSpirkov\Yii2\PHPStan\Resolvers\QueryRowTypeResolver
 	-
 		class: MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker
+	-
+		class: MSpirkov\Yii2\PHPStan\Trackers\MethodDependencyTracker
 	-
 		class: MSpirkov\Yii2\PHPStan\Providers\ApplicationConfigProvider
 		arguments:

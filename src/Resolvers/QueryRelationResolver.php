@@ -7,6 +7,8 @@ namespace MSpirkov\Yii2\PHPStan\Resolvers;
 use MSpirkov\Yii2\PHPStan\Analyzers\ActiveRecordRelationAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\QueryCallAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\QueryClassMethodAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\QueryMethodAnalyzer;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
 use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
@@ -62,6 +64,10 @@ final class QueryRelationResolver
 
     private FileDependencyTracker $fileDependencyTracker;
 
+    private QueryCallAnalyzer $queryCallAnalyzer;
+
+    private QueryClassMethodAnalyzer $queryClassMethodAnalyzer;
+
     private QueryMethodAnalyzer $queryMethodAnalyzer;
 
     private ReflectionProvider $reflectionProvider;
@@ -73,6 +79,8 @@ final class QueryRelationResolver
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
         FileDependencyTracker $fileDependencyTracker,
+        QueryCallAnalyzer $queryCallAnalyzer,
+        QueryClassMethodAnalyzer $queryClassMethodAnalyzer,
         QueryMethodAnalyzer $queryMethodAnalyzer,
         ReflectionProvider $reflectionProvider
     ) {
@@ -82,6 +90,8 @@ final class QueryRelationResolver
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
         $this->fileDependencyTracker = $fileDependencyTracker;
+        $this->queryCallAnalyzer = $queryCallAnalyzer;
+        $this->queryClassMethodAnalyzer = $queryClassMethodAnalyzer;
         $this->queryMethodAnalyzer = $queryMethodAnalyzer;
         $this->reflectionProvider = $reflectionProvider;
     }
@@ -182,7 +192,7 @@ final class QueryRelationResolver
         return [
             'modelClass' => $relatedClass,
             'isMultiple' => $relationMethod === self::METHOD_HAS_MANY,
-            'hasPlainRows' => !$this->queryMethodAnalyzer->canChangeRows($methodNames),
+            'hasPlainRows' => !$this->queryClassMethodAnalyzer->canChangeRows($methodNames),
             'hasVia' => in_array(self::METHOD_VIA, $methodNames, true),
         ];
     }
@@ -399,10 +409,10 @@ final class QueryRelationResolver
             return false;
         }
 
-        if ($this->queryMethodAnalyzer->canHideOverrides($query, $queryType, $methodNames, $scope)) {
+        if ($this->queryCallAnalyzer->canHideOverrides($query, $queryType, $methodNames, $scope)) {
             return false;
         }
 
-        return $this->queryMethodAnalyzer->areYiiMethods($queryType, $methodNames, $scope);
+        return $this->queryClassMethodAnalyzer->areYiiMethods($queryType, $methodNames, $scope);
     }
 }

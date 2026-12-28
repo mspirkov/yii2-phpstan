@@ -332,7 +332,7 @@ function queryClasses(): void
         CustomFindPost::find()->joinWith('author')->asArray()->one()
     );
     assertType(
-        'array<string, mixed>|null',
+        'array{id: int}|null',
         CustomFindPost::find()->latest()->leftJoin('author')->select('id')->asArray()->one()
     );
 }

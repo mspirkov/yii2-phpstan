@@ -97,6 +97,25 @@ final class ExpressionTypeAnalyzer
     }
 
     /**
+     * Returns the class in which PHP looks for a method called on `$this`: the private method of the class with the
+     * calling code is called even when a subclass has one of that name.
+     */
+    public function resolveThisMethodClass(
+        string $methodName,
+        ClassReflection $declaringClass,
+        ClassReflection $calledClass
+    ): ClassReflection {
+        if (!$declaringClass->hasNativeMethod($methodName)) {
+            return $calledClass;
+        }
+
+        $method = $declaringClass->getNativeMethod($methodName);
+        $isOwnMethod = $method->getDeclaringClass()->getName() === $declaringClass->getName();
+
+        return $method->isPrivate() && $isOwnMethod ? $declaringClass : $calledClass;
+    }
+
+    /**
      * Whether the classes are declared with the `final` keyword. A class marked `@final` may still have subclasses.
      *
      * @param list<ClassReflection> $classReflections
