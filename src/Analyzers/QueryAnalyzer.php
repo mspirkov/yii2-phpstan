@@ -4,26 +4,16 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
-use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
-use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
-use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\MethodCall;
-use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
-use PHPStan\Reflection\InitializerExprContext;
 use PHPStan\Type\ObjectType;
-use PHPStan\Type\Type;
-use yii\BaseYii;
-use yii\db\ActiveQuery;
 use yii\db\ActiveQueryInterface;
 use yii\db\ActiveRecord;
-use yii\db\Query;
 use yii\db\QueryInterface;
 
 /**
@@ -31,6 +21,8 @@ use yii\db\QueryInterface;
  * that builds an `ActiveQuery`.
  *
  * @internal
+ *
+ * @phpstan-import-type PlainQuery from QueryMethodAnalyzer
  */
 final class QueryAnalyzer
 {
@@ -42,7 +34,6 @@ final class QueryAnalyzer
 
     private const METHOD_ADD_GROUP_BY = 'addgroupby';
     private const METHOD_AS_ARRAY = 'asarray';
-    private const METHOD_CREATE_OBJECT = 'createobject';
     private const METHOD_EMULATE_EXECUTION = 'emulateexecution';
     private const METHOD_FIND = 'find';
     private const METHOD_GROUP_BY = 'groupby';
@@ -57,40 +48,20 @@ final class QueryAnalyzer
     /** @var list<string> the lowercase names of the methods that can add rows without a row of the model's own table */
     private const FOREIGN_ROW_METHODS = ['from', 'join', 'rightjoin', 'union', 'withquery'];
 
-    /** @var list<string> the lowercase names of the methods that change the rows of a query or how it returns them */
-    private const ROW_METHODS = [
-        'addselect',
-        self::METHOD_AS_ARRAY,
-        self::METHOD_EMULATE_EXECUTION,
-        'from',
-        'innerjoinwith',
-        'inverseof',
-        'join',
-        self::METHOD_JOIN_WITH,
-        'rightjoin',
-        'select',
-        'union',
-        'with',
-        'withquery',
-    ];
-
-    /** @var list<string> the methods in which a query class may set up every query it creates */
-    private const INITIALIZATION_METHODS = ['__construct', 'init'];
-
-    private ClassNodeFinder $classNodeFinder;
+    private ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer;
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
-    private ExpressionValueResolver $expressionValueResolver;
+    private QueryMethodAnalyzer $queryMethodAnalyzer;
 
     public function __construct(
-        ClassNodeFinder $classNodeFinder,
+        ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
-        ExpressionValueResolver $expressionValueResolver
+        QueryMethodAnalyzer $queryMethodAnalyzer
     ) {
-        $this->classNodeFinder = $classNodeFinder;
+        $this->activeRecordRelationAnalyzer = $activeRecordRelationAnalyzer;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
-        $this->expressionValueResolver = $expressionValueResolver;
+        $this->queryMethodAnalyzer = $queryMethodAnalyzer;
     }
 
     public function isQueryExpression(Expr $expr, Scope $scope): bool
@@ -99,104 +70,34 @@ final class QueryAnalyzer
     }
 
     /**
-     * Whether `ActiveQuery` or `Query` itself declares the method of the query, rather than a query class of the user.
-     */
-    public function isYiiMethod(Type $queryType, string $methodName, Scope $scope): bool
-    {
-        $queryClass = $this->expressionTypeAnalyzer->getSingleClassReflectionOfType($queryType, ActiveQuery::class);
-        if ($queryClass === null || !$queryClass->hasMethod($methodName)) {
-            return false;
-        }
-
-        $declaringClass = $queryClass->getMethod($methodName, $scope)->getDeclaringClass();
-
-        return in_array($declaringClass->getName(), [ActiveQuery::class, Query::class], true);
-    }
-
-    /**
-     * @param list<string> $methodNames
-     */
-    public function areYiiMethods(Type $queryType, array $methodNames, Scope $scope): bool
-    {
-        foreach ($methodNames as $methodName) {
-            if (!$this->isYiiMethod($queryType, $methodName, $scope)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Whether one of Yii's own methods changes the columns or the relations in the rows of a query, or how it returns
-     * them.
-     *
-     * @param list<string> $methodNames in lowercase
-     */
-    public function canChangeRows(array $methodNames): bool
-    {
-        return array_intersect(self::ROW_METHODS, $methodNames) !== [];
-    }
-
-    /**
-     * Whether `find()` of the model returns a query with the rows of its table as they are: the method of Yii itself, or
-     * one that only creates a query or takes that of the parent class, with calls like `andWhere()`.
-     */
-    public function hasPlainFind(ClassReflection $modelClass, Scope $scope): bool
-    {
-        $findMethod = $modelClass->getNativeMethod(self::METHOD_FIND);
-        $declaringClass = $findMethod->getDeclaringClass();
-        if ($declaringClass->getName() === ActiveRecord::class) {
-            return true;
-        }
-
-        $expr = $this->classNodeFinder->findSingleReturnExpression($declaringClass, self::METHOD_FIND);
-
-        $methodNames = [];
-        while ($expr instanceof MethodCall && $expr->name instanceof Identifier) {
-            $methodNames[] = $expr->name->toLowerString();
-            $expr = $expr->var;
-        }
-
-        $queryType = $findMethod->getOnlyVariant()->getReturnType();
-        if ($this->canChangeRows($methodNames) || !$this->areYiiMethods($queryType, $methodNames, $scope)) {
-            return false;
-        }
-
-        $parentClass = $declaringClass->getParentClass();
-        if ($parentClass !== null && $this->isParentFindCall($expr)) {
-            return $this->hasPlainFind($parentClass, $scope);
-        }
-
-        $queryClassName = $this->resolveCreatedClassName($expr, $declaringClass);
-        $queryClass = $queryClassName === null ? null : (new ObjectType($queryClassName))->getClassReflection();
-        if ($queryClass === null) {
-            return false;
-        }
-
-        return $this->expressionTypeAnalyzer->hasMethodsOf(
-            $queryClass,
-            ActiveQuery::class,
-            self::INITIALIZATION_METHODS
-        );
-    }
-
-    /**
      * Whether the query may be for a subclass of the model that the chain of calls names. `static`, `self` and `parent`
-     * all pass on the class that the method is called on, and `find()` creates the query for it.
+     * all pass on the class that the method is called on, and `find()` creates the query for it. So may a method that
+     * is called on an object of the model.
      */
     public function canFindSubclass(Expr $query, Scope $scope): bool
     {
-        $root = $this->getChainRoot($query);
-        if (!$root instanceof StaticCall || !$root->class instanceof Name || !$root->class->isSpecialClassName()) {
+        $root = $this->getChainRoot($query, $scope);
+        if ($root instanceof StaticCall && $root->class instanceof Name && $root->class->isSpecialClassName()) {
+            $calledClass = $scope->getClassReflection();
+            $canBeSubclass = $root->class->toLowerString() === 'parent';
+        } elseif ($root instanceof MethodCall || ($root instanceof StaticCall && $root->class instanceof Expr)) {
+            $calledClass = $this->resolveCalledClass($root, $scope);
+            $canBeSubclass = false;
+        } else {
             return false;
         }
 
-        $classReflection = $scope->getClassReflection();
+        if ($calledClass === null || (!$canBeSubclass && $calledClass->isFinalByKeyword())) {
+            return false;
+        }
 
-        return $classReflection === null
-            || $root->class->toLowerString() === 'parent'
-            || !$classReflection->isFinalByKeyword();
+        // The method of a repository or another model names the model in its type
+        $modelClass = $this->activeRecordRelationAnalyzer->resolveQueryModelClass($scope->getType($root));
+
+        return $this->expressionTypeAnalyzer->isClassReflectionOf(
+            $calledClass,
+            $modelClass === null ? ActiveRecord::class : $modelClass->getName()
+        );
     }
 
     /**
@@ -207,7 +108,7 @@ final class QueryAnalyzer
     {
         while ($query instanceof MethodCall && $query->name instanceof Identifier) {
             $methodName = $query->name->toLowerString();
-            if (!$this->isYiiMethod($scope->getType($query->var), $methodName, $scope)) {
+            if (!$this->queryMethodAnalyzer->isYiiMethod($scope->getType($query->var), $methodName, $scope)) {
                 return false;
             }
 
@@ -224,11 +125,12 @@ final class QueryAnalyzer
     }
 
     /**
-     * Returns the expression that the chain of calls starts with, e.g. `Post::find()`.
+     * Returns the expression that creates the query of the chain of calls, e.g. `Post::find()` or `$this->find()` of a
+     * repository.
      */
-    public function getChainRoot(Expr $query): Expr
+    public function getChainRoot(Expr $query, Scope $scope): Expr
     {
-        while ($query instanceof MethodCall) {
+        while ($query instanceof MethodCall && $this->isQueryExpression($query->var, $scope)) {
             $query = $query->var;
         }
 
@@ -237,7 +139,7 @@ final class QueryAnalyzer
 
     /**
      * Whether `emulateExecution()` may be on for the query. It's off by default, so only a chain of Yii's own methods
-     * on `find()` of a model that doesn't call it tells that it's off.
+     * on `find()` of a model, or on a method that returns such a query, that doesn't call it tells that it's off.
      */
     public function canEmulateExecution(Expr $query, Scope $scope): bool
     {
@@ -289,18 +191,19 @@ final class QueryAnalyzer
     }
 
     /**
-     * Returns the calls that follow `find()` of a model in the chain by their lowercase names, or `null` when the chain
-     * starts with anything else, or when `find()` itself or a method of the user's query class may set up the query in
-     * any way. The last call of a method comes first.
+     * Returns the calls that follow `find()` of a model, or a method that returns such a query, in the chain by their
+     * lowercase names, or `null` when the chain starts with anything else, or when that method itself or one of the
+     * user's query class may set up the query in any way. The last call of a method comes first.
      *
      * @return array<string, non-empty-list<MethodCall>>|null
      */
     public function findCallsAfterFind(Expr $query, Scope $scope): ?array
     {
         $calls = [];
-        while ($query instanceof MethodCall && $query->name instanceof Identifier) {
+        $root = $this->getChainRoot($query, $scope);
+        while ($query !== $root && $query instanceof MethodCall && $query->name instanceof Identifier) {
             $methodName = $query->name->toLowerString();
-            if (!$this->isYiiMethod($scope->getType($query->var), $methodName, $scope)) {
+            if (!$this->queryMethodAnalyzer->isYiiMethod($scope->getType($query->var), $methodName, $scope)) {
                 return null;
             }
 
@@ -308,9 +211,16 @@ final class QueryAnalyzer
             $query = $query->var;
         }
 
-        $modelClass = $this->resolveFindClass($query, $scope);
+        $rootQuery = $this->resolveRootQuery($query, $scope);
+        if ($rootQuery === null) {
+            return null;
+        }
 
-        return $modelClass !== null && $this->hasPlainFind($modelClass, $scope) ? $calls : null;
+        $methodNames = array_keys($calls);
+
+        return $this->queryMethodAnalyzer->canHideOverrides($rootQuery, $scope->getType($query), $methodNames, $scope)
+            ? null
+            : $calls;
     }
 
     /**
@@ -364,6 +274,21 @@ final class QueryAnalyzer
     }
 
     /**
+     * Returns the query that the expression at the start of a chain gives, `find()` of a model or a method that returns
+     * such a query, or `null` when it's anything else or may set up the rows of the query.
+     *
+     * @return PlainQuery|null
+     */
+    private function resolveRootQuery(Expr $root, Scope $scope): ?array
+    {
+        $modelClass = $this->resolveFindClass($root, $scope);
+
+        return $modelClass === null
+            ? $this->resolveMethodQuery($root, $scope)
+            : $this->queryMethodAnalyzer->resolveFind($modelClass, $scope);
+    }
+
+    /**
      * Returns the class of the model that the expression calls `find()` of, or `null` when it isn't such a call.
      */
     private function resolveFindClass(Expr $expr, Scope $scope): ?ClassReflection
@@ -384,47 +309,53 @@ final class QueryAnalyzer
         return (new ObjectType($className))->getClassReflection();
     }
 
-    private function isParentFindCall(?Expr $expr): bool
+    /**
+     * Returns the query that a method of any class, e.g. `$this->find()` of a repository, creates, or `null`
+     * when the expression isn't such a call or the body of the method doesn't tell that it leaves the rows as they are.
+     *
+     * @return PlainQuery|null
+     */
+    private function resolveMethodQuery(Expr $expr, Scope $scope): ?array
     {
-        if (!$expr instanceof StaticCall || !$expr->class instanceof Name || !$expr->name instanceof Identifier) {
-            return false;
+        if (!$expr instanceof MethodCall && !$expr instanceof StaticCall) {
+            return null;
         }
 
-        return $expr->class->toLowerString() === 'parent' && $expr->name->toLowerString() === self::METHOD_FIND;
+        $classReflection = $this->resolveCalledClass($expr, $scope);
+        $modelClass = $this->activeRecordRelationAnalyzer->resolveQueryModelClass($scope->getType($expr));
+        if ($classReflection === null || $modelClass === null || !$expr->name instanceof Identifier) {
+            return null;
+        }
+
+        if ($this->queryMethodAnalyzer->resolveFind($modelClass, $scope) === null) {
+            return null;
+        }
+
+        return $this->queryMethodAnalyzer->resolveQuery(
+            $classReflection,
+            $expr->name->toString(),
+            $modelClass,
+            $scope
+        );
     }
 
     /**
-     * Returns the class that `new PostQuery(static::class)` or `Yii::createObject(PostQuery::class, [static::class])`
-     * creates, or `null` for any other expression, also with a config, which may set up the query.
+     * Returns the class that the method is called on, or `null` when it isn't a single known class.
+     *
+     * @param MethodCall|StaticCall $call
      */
-    private function resolveCreatedClassName(?Expr $expr, ClassReflection $declaringClass): ?string
+    private function resolveCalledClass(Expr $call, Scope $scope): ?ClassReflection
     {
-        if ($expr instanceof New_ && $expr->class instanceof Name) {
-            return count($expr->args) === 1 ? $expr->class->toString() : null;
+        if ($call instanceof MethodCall) {
+            $objectType = $scope->getType($call->var);
+        } else {
+            $objectType = $call->class instanceof Name
+                ? $scope->resolveTypeByName($call->class)
+                : $scope->getType($call->class);
         }
 
-        if (!$expr instanceof StaticCall || !$expr->class instanceof Name || !$expr->name instanceof Identifier) {
-            return null;
-        }
+        $classReflections = $objectType->getObjectClassReflections();
 
-        $isYii = $this->expressionTypeAnalyzer->isClassNameOf($expr->class->toString(), BaseYii::class);
-        if (!$isYii || $expr->name->toLowerString() !== self::METHOD_CREATE_OBJECT) {
-            return null;
-        }
-
-        $classArg = $expr->args[0] ?? null;
-        $paramsArg = $expr->args[1] ?? null;
-        if (!$classArg instanceof Arg || !$paramsArg instanceof Arg) {
-            return null;
-        }
-
-        if (!$paramsArg->value instanceof Array_ || count($paramsArg->value->items) !== 1) {
-            return null;
-        }
-
-        return $this->expressionValueResolver->getSingleInitializerStringValue(
-            $classArg->value,
-            InitializerExprContext::fromClassReflection($declaringClass)
-        );
+        return count($classReflections) === 1 ? $classReflections[0] : null;
     }
 }

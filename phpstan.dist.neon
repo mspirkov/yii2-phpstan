@@ -71,3 +71,9 @@ parameters:
                 - phpstanApi.method
             count: 1
             path: tests/Extensions/YiiAppExpressionTypeResolverExtensionStubsTest.php
+
+        # The scope that PHPStan passes to extensions implements both interfaces, and PHPUnit mocks only one
+        -
+            identifier: phpstanApi.interface
+            count: 2
+            path: tests/Analyzers/TrackingScope.php
