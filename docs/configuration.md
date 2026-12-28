@@ -117,7 +117,6 @@ parameters:
 ```neon
 parameters:
     mspirkovYii2:
-        # Added to the default, find() of AbstractRepository from mspirkov/yii2-db
         trustedActiveQueryMethods:
             -
                 class: app\readers\OrderReader
