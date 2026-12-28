@@ -61,6 +61,10 @@ final class QueryColumnResolver
      */
     public function resolveFirstColumn(Expr $query, Scope $scope): ?string
     {
+        if ($this->queryClassMethodAnalyzer->hasOwnPreparation($scope->getType($query), $scope)) {
+            return null;
+        }
+
         foreach ($this->queryCallAnalyzer->findCalls($query, $scope)['calls'] as $call) {
             // Such a method of a query class doesn't change the selected columns
             if ($call['isOwn']) {

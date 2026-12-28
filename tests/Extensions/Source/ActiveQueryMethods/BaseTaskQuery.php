@@ -41,6 +41,16 @@ abstract class BaseTaskQuery extends ActiveQuery
     /**
      * @return $this
      */
+    public function callingSubclass(): self
+    {
+        UnclearTaskQuery::select('id');
+
+        return $this;
+    }
+
+    /**
+     * @return $this
+     */
     abstract public function abstractScope(): self;
 
     /**

@@ -136,4 +136,14 @@ class TaskQuery extends BaseTaskQuery
     {
         return $title === null ? null : trim($title);
     }
+
+    /**
+     * @return $this
+     */
+    public function callingMissingClass(): self
+    {
+        MissingLogger::log('id');
+
+        return $this->andWhere(['>', 'id', 0]);
+    }
 }

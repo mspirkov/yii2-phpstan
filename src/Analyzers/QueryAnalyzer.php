@@ -116,7 +116,8 @@ final class QueryAnalyzer
     public function isAsArray(Expr $query, Scope $scope): bool
     {
         foreach ($this->queryCallAnalyzer->findCalls($query, $scope)['calls'] as $call) {
-            if ($call['name'] === self::METHOD_AS_ARRAY) {
+            // A plain `asArray()` of the query class doesn't call the one of Yii, so it changes nothing
+            if ($call['name'] === self::METHOD_AS_ARRAY && !$call['isOwn']) {
                 $arg = $call['node']->getArgs()[0] ?? null;
 
                 return $arg === null || (!$arg->unpack && $scope->getType($arg->value)->isTrue()->yes());
@@ -256,6 +257,10 @@ final class QueryAnalyzer
      */
     private function resolveChain(Expr $query, Scope $scope): ?array
     {
+        if ($this->queryClassMethodAnalyzer->hasOwnPreparation($scope->getType($query), $scope)) {
+            return null;
+        }
+
         $root = $this->getChainRoot($query, $scope);
         $chain = $this->queryCallAnalyzer->findCalls($query, $scope);
         if ($chain['start'] !== $root) {

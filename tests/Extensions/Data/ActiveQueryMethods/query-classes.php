@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace app\queryclasses;
 
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\Comment;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\Credential;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\Document;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\HiddenTask;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\NarrowedTask;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\ScalarTask;
@@ -34,6 +36,7 @@ function bodies(): void
     assertType('array{id: int}|null', Task::find()->orWhere(['id' => 1])->select('id')->asArray()->one());
     assertType('array{id: int}|null', Task::find()->orFilterWhere(['id' => 1])->select('id')->asArray()->one());
     assertType('array{id: int}|null', Task::find()->withAuthorTable()->select('id')->asArray()->one());
+    assertType('array{id: int}|null', Task::find()->callingMissingClass()->select('id')->asArray()->one());
     assertType('array{id: int}|null', UnclearTask::find()->active()->select('id')->asArray()->one());
 }
 
@@ -137,6 +140,7 @@ function unclearMethods(): void
     assertType('array<string, mixed>|null', UnclearTask::find()->dynamicStaticCall('x')->asArray()->one());
     assertType('array<string, mixed>|null', UnclearTask::find()->dynamicParentCall('select')->asArray()->one());
     assertType('array<string, mixed>|null', UnclearTask::find()->callingYiiClass()->asArray()->one());
+    assertType('array<string, mixed>|null', UnclearTask::find()->callingSubclass()->asArray()->one());
     assertType('array<string, mixed>|null', UnclearTask::find()->callingMissing()->asArray()->one());
     assertType('array<string, mixed>|null', UnclearTask::find()->including('x.php')->asArray()->one());
     assertType('array<string, mixed>|null', UnclearTask::find()->cloning()->asArray()->one());
@@ -168,4 +172,20 @@ function unclearMethodsInOtherPositions(): void
     assertType('int|false|null', UnclearTask::find()->emulating()->select('id')->scalar());
     assertType('int|string|false|null', UnclearTask::find()->select('rank')->selecting()->scalar());
     assertType('array', UnclearTask::find()->select('rank')->selecting()->column());
+}
+
+function overriddenYiiMethods(): void
+{
+    // `asArray()` of the query class keeps returning models, which decrypt the secrets
+    assertType(Credential::class . '|null', Credential::find()->asArray()->one());
+
+    // `prepare()` of the query class leaves out a column after all the calls in the chain
+    assertType('array<string, mixed>|null', Document::find()->asArray()->one());
+    assertType('array<string, mixed>|null', Document::find()->published()->asArray()->one());
+    assertType('int|string|false|null', Document::find()->published()->select('id')->scalar());
+    assertType('array', Document::find()->published()->select('id')->column());
+    assertType(
+        'array{id: int, document: mixed, ...<string, mixed>}|null',
+        Task::find()->select('id')->with('document')->asArray()->one()
+    );
 }

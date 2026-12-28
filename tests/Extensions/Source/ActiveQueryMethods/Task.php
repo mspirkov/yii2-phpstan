@@ -23,4 +23,12 @@ final class Task extends ActiveRecord
     {
         return Yii::createObject(TaskQuery::class, [static::class]);
     }
+
+    /**
+     * @return DocumentQuery<Document>
+     */
+    public function getDocument(): DocumentQuery
+    {
+        return $this->hasOne(Document::class, ['id' => 'document_id']);
+    }
 }

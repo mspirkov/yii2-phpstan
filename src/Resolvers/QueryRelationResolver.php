@@ -50,7 +50,7 @@ final class QueryRelationResolver
     private const EAGER_LOADING_ARG_POSITION = 1;
 
     /** @var list<string> the methods through which a relation query is run and builds the rows */
-    private const QUERY_METHODS = ['createCommand', 'createModels', 'populate', 'populateRelation'];
+    private const QUERY_METHODS = ['createCommand', 'createModels', 'populate', 'populateRelation', 'prepare'];
 
     private ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer;
 

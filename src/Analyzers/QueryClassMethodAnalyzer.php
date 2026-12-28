@@ -43,6 +43,7 @@ use yii\db\Query;
 final class QueryClassMethodAnalyzer
 {
     private const METHOD_INDEX_BY = 'indexby';
+    private const METHOD_PREPARE = 'prepare';
 
     /** The groupings that add a row with the totals, also when the table has no rows */
     private const TOTALS_PATTERN = '/\b(?:cube|grouping\s+sets|rollup)\b/i';
@@ -175,6 +176,15 @@ final class QueryClassMethodAnalyzer
         }
 
         return true;
+    }
+
+    /**
+     * Whether the query class overrides `prepare()`, which Yii calls before it runs the query, so that it may still change
+     * the rows after all the calls in the chain.
+     */
+    public function hasOwnPreparation(Type $queryType, Scope $scope): bool
+    {
+        return !$this->isYiiMethod($queryType, self::METHOD_PREPARE, $scope);
     }
 
     /**
@@ -409,9 +419,14 @@ final class QueryClassMethodAnalyzer
             return true;
         }
 
-        // PHP passes `$this` on to a method of the same class or a parent one, unless the method is static
         $class = $this->resolveStaticCallClass($node->class, $declaringClass);
-        if ($class === null || !$declaringClass->is($class->getName())) {
+        if ($class === null) {
+            return false;
+        }
+
+        // PHP passes `$this` on to a method of any class that it's an instance of, also a subclass, unless the method is
+        // static
+        if (!$declaringClass->is($class->getName()) && !$class->is($declaringClass->getName())) {
             return false;
         }
 
