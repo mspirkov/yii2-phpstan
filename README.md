@@ -539,6 +539,20 @@ ArrayHelper::getValue($post, 'author.name');            // string|null for a nul
 ArrayHelper::getValue($app, 'db');                      // the class of the db component in the config
 ```
 
+### `ArrayHelper::index()` return type
+
+Resolves the keys, the elements and the nested groups of the indexed array.
+
+```php
+/** @var list<array{id: int, type: string}> $rows */
+ArrayHelper::index($rows, 'id');           // array<int, array{id: int, type: string}> instead of array
+ArrayHelper::index($rows, null, 'type');   // array<string, non-empty-list<array{id: int, type: string}>> instead of array
+ArrayHelper::index($rows, 'id', ['type']); // array<string, non-empty-array<int, array{id: int, type: string}>> instead of array
+
+/** @var list<Post> $posts */
+ArrayHelper::index($posts, 'id');          // array<int, Post> instead of array
+```
+
 ### `ArrayHelper::isAssociative()` and `ArrayHelper::isIndexed()` return types
 
 Resolve to `true` or `false` when the array type tells what keys the array has.

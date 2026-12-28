@@ -6,20 +6,17 @@ namespace MSpirkov\Yii2\PHPStan\Extensions;
 
 use MSpirkov\Yii2\PHPStan\Analyzers\ArrayHelperAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\TypeFactory;
 use MSpirkov\Yii2\PHPStan\Resolvers\ArrayColumnResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\ArrayHelperValueResolver;
 use PhpParser\Node\Expr\StaticCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
 use PHPStan\TrinaryLogic;
-use PHPStan\Type\Accessory\NonEmptyArrayType;
-use PHPStan\Type\ArrayType;
-use PHPStan\Type\Constant\ConstantArrayTypeBuilder;
 use PHPStan\Type\DynamicStaticMethodReturnTypeExtension;
 use PHPStan\Type\IntegerType;
 use PHPStan\Type\MixedType;
 use PHPStan\Type\NullType;
-use PHPStan\Type\StringType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use yii\helpers\BaseArrayHelper;
@@ -92,7 +89,7 @@ final class ArrayHelperMapDynamicReturnTypeExtension implements DynamicStaticMet
         }
 
         if ($arrayType->isIterableAtLeastOnce()->no()) {
-            return $this->createEmptyArrayType();
+            return TypeFactory::createEmptyArray();
         }
 
         $fromType = $scope->getType($args[1]->value);
@@ -135,7 +132,7 @@ final class ArrayHelperMapDynamicReturnTypeExtension implements DynamicStaticMet
         $rowType = $arrayType->getIterableValueType();
         $valueColumn = $this->arrayColumnResolver->resolve($rowType, $toType, $scope);
         if ($this->expressionTypeAnalyzer->isNever($valueColumn['type'])) {
-            return $this->createEmptyArrayType();
+            return TypeFactory::createEmptyArray();
         }
 
         // A row without the key is appended under the next integer
@@ -144,7 +141,7 @@ final class ArrayHelperMapDynamicReturnTypeExtension implements DynamicStaticMet
             ? $keyColumn['type']
             : TypeCombinator::union($keyColumn['type'], new IntegerType());
 
-        return $this->createArrayType(
+        return TypeFactory::createArray(
             $keyType,
             $valueColumn['type'],
             $valueColumn['isInEveryRow'] && $arrayType->isIterableAtLeastOnce()->yes()
@@ -165,13 +162,13 @@ final class ArrayHelperMapDynamicReturnTypeExtension implements DynamicStaticMet
 
         $types = [];
         if (!$groupType->isNull()->no()) {
-            $types[] = $this->createArrayType($keyType, $valueType, $isNonEmpty);
+            $types[] = TypeFactory::createArray($keyType, $valueType, $isNonEmpty);
         }
 
         if (!$groupType->isNull()->yes()) {
-            $types[] = $this->createArrayType(
+            $types[] = TypeFactory::createArray(
                 $this->resolveValue($rowType, TypeCombinator::removeNull($groupType), $scope),
-                $this->createArrayType($keyType, $valueType, true),
+                TypeFactory::createArray($keyType, $valueType, true),
                 $isNonEmpty
             );
         }
@@ -184,23 +181,5 @@ final class ArrayHelperMapDynamicReturnTypeExtension implements DynamicStaticMet
         $valueType = $this->arrayHelperValueResolver->resolve($rowType, $nameType, new NullType(), $scope, null);
 
         return $valueType ?? new MixedType();
-    }
-
-    private function createArrayType(Type $keyType, Type $valueType, bool $isNonEmpty): Type
-    {
-        // A value that can't be a key, like an object, has no key type
-        $anyKeyType = TypeCombinator::union(new IntegerType(), new StringType());
-        $arrayKeyType = $keyType->toArrayKey();
-        $arrayType = new ArrayType(
-            $anyKeyType->isSuperTypeOf($arrayKeyType)->yes() ? $arrayKeyType : new MixedType(),
-            $valueType
-        );
-
-        return $isNonEmpty ? TypeCombinator::intersect($arrayType, new NonEmptyArrayType()) : $arrayType;
-    }
-
-    private function createEmptyArrayType(): Type
-    {
-        return ConstantArrayTypeBuilder::createEmpty()->getArray();
     }
 }
