@@ -11,9 +11,9 @@ use MSpirkov\Yii2\PHPStan\Resolvers\QueryRelationResolver;
 use MSpirkov\Yii2\PHPStan\Rules\AssetFileExistenceValidationRule;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\Article;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryCount\GetPost;
-use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\Application\ShopApplication;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ComponentGetBehavior\MergedPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ComponentGetBehavior\Post;
+use MSpirkov\Yii2\PHPStan\Tests\Trackers\Source\ApplicationWithGetter;
 use MSpirkov\Yii2\PHPStan\Tests\Trackers\Source\DirectoryAsset;
 use MSpirkov\Yii2\PHPStan\Tests\Trackers\Source\InheritingAsset;
 use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
@@ -38,17 +38,17 @@ final class FileDependencyTrackerTest extends PHPStanTestCase
 
     public function testTracksTheClassesDownToTheDeclaringOne(): void
     {
-        $this->getTracker()->trackMethod($this->getClass(ShopApplication::class), 'getDb', $this->createScope());
+        $this->getTracker()->trackMethod($this->getClass(ApplicationWithGetter::class), 'getDb', $this->createScope());
 
-        $this->assertTrackedClasses([ShopApplication::class, Application::class, BaseApplication::class]);
+        $this->assertTrackedClasses([ApplicationWithGetter::class, Application::class, BaseApplication::class]);
     }
 
     public function testPropertyIsTrackedDownToTheDeclaringClass(): void
     {
-        $class = $this->getClass(ShopApplication::class);
+        $class = $this->getClass(ApplicationWithGetter::class);
         $this->getTracker()->trackProperty($class, 'defaultRoute', $this->createScope());
 
-        $this->assertTrackedClasses([ShopApplication::class, Application::class]);
+        $this->assertTrackedClasses([ApplicationWithGetter::class, Application::class]);
     }
 
     public function testRelativePathIsTrackedAsAbsolute(): void
@@ -76,19 +76,19 @@ final class FileDependencyTrackerTest extends PHPStanTestCase
         $scope = $this->createMock(Scope::class);
         $scope->expects(self::never())->method(self::anything());
 
-        $this->getTracker()->trackMethod($this->getClass(ShopApplication::class), 'getDb', $scope);
+        $this->getTracker()->trackMethod($this->getClass(ApplicationWithGetter::class), 'getDb', $scope);
     }
 
     public function testComponentGetterIsTracked(): void
     {
         $resolver = self::getContainer()->getByType(ComponentGetterResolver::class);
-        $class = $this->getClass(ShopApplication::class);
+        $class = $this->getClass(ApplicationWithGetter::class);
 
         // The second result comes from the cache of the resolver, but depends on the same method
         $resolver->resolve($class, 'getPayments', $this->createScope());
         $resolver->resolve($class, 'getPayments', $this->createScope());
 
-        $this->assertTrackedClasses([ShopApplication::class, ShopApplication::class]);
+        $this->assertTrackedClasses([ApplicationWithGetter::class, ApplicationWithGetter::class]);
     }
 
     public function testGetDbOfModelIsTracked(): void
