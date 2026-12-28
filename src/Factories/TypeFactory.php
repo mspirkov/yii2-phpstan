@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Factories;
 
+use PHPStan\Type\Accessory\AccessoryArrayListType;
 use PHPStan\Type\Accessory\AccessoryNumericStringType;
 use PHPStan\Type\Accessory\NonEmptyArrayType;
 use PHPStan\Type\ArrayType;
@@ -44,6 +45,18 @@ final class TypeFactory
     public static function createEmptyArray(): Type
     {
         return ConstantArrayTypeBuilder::createEmpty()->getArray();
+    }
+
+    /**
+     * Creates `non-empty-list<T>`.
+     */
+    public static function createNonEmptyList(Type $valueType): Type
+    {
+        return TypeCombinator::intersect(
+            new ArrayType(new IntegerType(), $valueType),
+            new AccessoryArrayListType(),
+            new NonEmptyArrayType()
+        );
     }
 
     /**

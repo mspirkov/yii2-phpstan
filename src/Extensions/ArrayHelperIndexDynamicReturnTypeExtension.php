@@ -11,7 +11,6 @@ use MSpirkov\Yii2\PHPStan\Resolvers\ArrayHelperValueResolver;
 use PhpParser\Node\Expr\StaticCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
-use PHPStan\Type\Accessory\AccessoryArrayListType;
 use PHPStan\Type\DynamicStaticMethodReturnTypeExtension;
 use PHPStan\Type\FloatType;
 use PHPStan\Type\IntegerType;
@@ -154,7 +153,7 @@ final class ArrayHelperIndexDynamicReturnTypeExtension implements DynamicStaticM
 
         // A group is only created for an element, so the arrays inside the outermost one have at least one group
         $type = $keyType->isNull()->yes()
-            ? $this->createNonEmptyListType($elementType)
+            ? TypeFactory::createNonEmptyList($elementType)
             : $this->resolveKeyedElements($elementType, $keyType, true, $scope);
 
         foreach (array_reverse($groupTypes) as $index => $groupType) {
@@ -209,13 +208,5 @@ final class ArrayHelperIndexDynamicReturnTypeExtension implements DynamicStaticM
         $valueType = $this->arrayHelperValueResolver->resolve($elementType, $nameType, new NullType(), $scope, null);
 
         return $valueType ?? new MixedType();
-    }
-
-    private function createNonEmptyListType(Type $elementType): Type
-    {
-        return TypeCombinator::intersect(
-            TypeFactory::createArray(new IntegerType(), $elementType, true),
-            new AccessoryArrayListType()
-        );
     }
 }

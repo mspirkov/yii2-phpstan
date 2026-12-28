@@ -5,18 +5,15 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Extensions;
 
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
+use MSpirkov\Yii2\PHPStan\Factories\TypeFactory;
 use MSpirkov\Yii2\PHPStan\Resolvers\ActiveRecordAttributeTypeResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\ConfigMethodArrayResolver;
 use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\MethodReflection;
-use PHPStan\Type\Accessory\AccessoryArrayListType;
-use PHPStan\Type\Accessory\NonEmptyArrayType;
-use PHPStan\Type\ArrayType;
 use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\DynamicMethodReturnTypeExtension;
-use PHPStan\Type\IntegerType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\TypeUtils;
@@ -72,11 +69,7 @@ final class ActiveRecordAttributesDynamicReturnTypeExtension implements DynamicM
             $nameTypes = array_merge($nameTypes, $modelNameTypes);
         }
 
-        return TypeCombinator::intersect(
-            new ArrayType(new IntegerType(), TypeCombinator::union(...$nameTypes)),
-            new AccessoryArrayListType(),
-            new NonEmptyArrayType()
-        );
+        return TypeFactory::createNonEmptyList(TypeCombinator::union(...$nameTypes));
     }
 
     /**

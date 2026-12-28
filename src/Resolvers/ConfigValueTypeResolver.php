@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
 use Closure;
+use MSpirkov\Yii2\PHPStan\Factories\TypeFactory;
 use PhpParser\Node\Expr;
 use PhpParser\Node\FunctionLike;
 use PhpParser\NodeFinder;
@@ -13,8 +14,6 @@ use PHPStan\Analyser\ScopeFactory;
 use PHPStan\Parser\Parser;
 use PHPStan\Reflection\ParametersAcceptorSelector;
 use PHPStan\Reflection\ReflectionProvider;
-use PHPStan\Type\Accessory\AccessoryArrayListType;
-use PHPStan\Type\Accessory\NonEmptyArrayType;
 use PHPStan\Type\ArrayType;
 use PHPStan\Type\BooleanType;
 use PHPStan\Type\Constant\ConstantArrayTypeBuilder;
@@ -202,11 +201,7 @@ final class ConfigValueTypeResolver
                 $itemTypes[] = $this->resolveValueType($item);
             }
 
-            return TypeCombinator::intersect(
-                new ArrayType(new IntegerType(), TypeCombinator::union(...$itemTypes)),
-                new AccessoryArrayListType(),
-                new NonEmptyArrayType()
-            );
+            return TypeFactory::createNonEmptyList(TypeCombinator::union(...$itemTypes));
         }
 
         $builder = ConstantArrayTypeBuilder::createEmpty();
