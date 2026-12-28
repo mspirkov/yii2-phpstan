@@ -93,26 +93,20 @@ final class ApplicationConfigAnalyzer
     }
 
     /**
-     * Returns the config array of the component in each of the configs for the code in the scope's file, with `null`
-     * when it isn't an array or the container adds its own config for the class.
+     * Returns the config of the component in each of the configs for the code in the scope's file, resolved as in
+     * `ContainerDefinitionAnalyzer::resolveObjectConfig()`, along with the application config it comes from.
      *
-     * @return list<array<mixed>|null>
+     * @return list<array{objectConfig: array<mixed>|null, applicationConfig: array<mixed>}>
      */
     public function findComponentConfigs(string $id, Scope $scope): array
     {
         $componentConfigs = [];
         foreach ($this->applicationConfigProvider->findConfigs($scope->getFile()) as $config) {
             $definition = $this->getComponents($config)[$id] ?? null;
-            if (!is_array($definition)) {
-                $componentConfigs[] = null;
-
-                continue;
-            }
-
-            $class = $this->containerDefinitionAnalyzer->findConfigClassName($definition);
-            $isComplete = $class !== null && !$this->containerDefinitionAnalyzer->hasDefinition($class, $config);
-
-            $componentConfigs[] = $isComplete ? $definition : null;
+            $componentConfigs[] = [
+                'objectConfig' => $this->containerDefinitionAnalyzer->resolveObjectConfig($definition, $config),
+                'applicationConfig' => $config,
+            ];
         }
 
         return $componentConfigs;

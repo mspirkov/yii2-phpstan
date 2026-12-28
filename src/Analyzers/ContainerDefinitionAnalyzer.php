@@ -6,6 +6,7 @@ namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
 use Closure;
 use MSpirkov\Yii2\PHPStan\Providers\ApplicationConfigProvider;
+use MSpirkov\Yii2\PHPStan\Resolvers\ClosureObjectConfigResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\ConfigValueTypeResolver;
 use PHPStan\Analyser\Scope;
 use PHPStan\Type\Type;
@@ -13,7 +14,7 @@ use PHPStan\Type\TypeCombinator;
 use yii\di\Instance;
 
 /**
- * Resolves the types of the objects that the DI container creates, from the `container` definitions and singletons
+ * Resolves the types and the configs of the objects that the DI container creates, from the `container` definitions and singletons
  * of the application configs.
  *
  * @internal
@@ -22,13 +23,17 @@ final class ContainerDefinitionAnalyzer
 {
     private ApplicationConfigProvider $applicationConfigProvider;
 
+    private ClosureObjectConfigResolver $closureObjectConfigResolver;
+
     private ConfigValueTypeResolver $configValueTypeResolver;
 
     public function __construct(
         ApplicationConfigProvider $applicationConfigProvider,
+        ClosureObjectConfigResolver $closureObjectConfigResolver,
         ConfigValueTypeResolver $configValueTypeResolver
     ) {
         $this->applicationConfigProvider = $applicationConfigProvider;
+        $this->closureObjectConfigResolver = $closureObjectConfigResolver;
         $this->configValueTypeResolver = $configValueTypeResolver;
     }
 
@@ -92,18 +97,38 @@ final class ContainerDefinitionAnalyzer
     }
 
     /**
-     * Whether the container of the config has a definition for the ID, e.g. default property values of a class.
+     * Returns the config of the object that `Yii::createObject()` creates from the definition, with its class in `class`
+     * and with what the container of the application config adds, or `null` when it can't be told. A value from a
+     * closure that can't be told is an `Expr`, as in `ClosureObjectConfigResolver::resolve()`.
      *
+     * @param mixed $definition
      * @param array<mixed> $config
+     *
+     * @return array<mixed>|null
      */
-    public function hasDefinition(string $id, array $config): bool
+    public function resolveObjectConfig($definition, array $config): ?array
     {
-        return array_key_exists($id, $this->getDefinitions($config));
+        if ($definition instanceof Closure) {
+            return $this->closureObjectConfigResolver->resolve($definition);
+        }
+
+        if (is_string($definition)) {
+            return $this->resolveNamedConfig($definition, [], $this->getDefinitions($config), []);
+        }
+
+        $class = is_array($definition) ? $this->findConfigClassName($definition) : null;
+        if (!is_array($definition) || $class === null) {
+            return null;
+        }
+
+        unset($definition['class'], $definition['__class']);
+
+        return $this->resolveNamedConfig($class, $definition, $this->getDefinitions($config), []);
     }
 
     /**
-     * Returns the definitions and singletons of the config's `container` by ID, without the constructor parameters
-     * that `Container::setDefinitions()` takes in a list of a definition and its parameters.
+     * Returns the definitions and singletons of the config's `container` by ID. Each may be a list of a definition
+     * and its constructor parameters, which `Container::setDefinitions()` takes as well.
      *
      * @param array<mixed> $config
      *
@@ -123,7 +148,7 @@ final class ContainerDefinitionAnalyzer
             }
 
             foreach ($items as $id => $definition) {
-                $definitions[$id] = $this->isDefinitionWithParams($definition) ? $definition[0] : $definition;
+                $definitions[$id] = $definition;
             }
         }
 
@@ -158,12 +183,67 @@ final class ContainerDefinitionAnalyzer
     }
 
     /**
+     * Follows `Container::get()`, which passes the config on to the definition of the name.
+     *
+     * @param array<mixed> $objectConfig
+     * @param array<mixed> $definitions
+     * @param array<string, true> $visited
+     *
+     * @return array<mixed>|null
+     */
+    private function resolveNamedConfig(string $name, array $objectConfig, array $definitions, array $visited): ?array
+    {
+        $definition = $definitions[$name] ?? null;
+        if ($this->isDefinitionWithParams($definition)) {
+            // The constructor may take the config from the parameters
+            if ($definition[1] !== []) {
+                return null;
+            }
+
+            $definition = $definition[0];
+        }
+
+        // The closure decides itself whether to use the config
+        if ($definition instanceof Closure) {
+            return $this->closureObjectConfigResolver->resolve($definition, $objectConfig);
+        }
+
+        if ($this->isCallableDefinition($definition)) {
+            return null;
+        }
+
+        $class = $this->resolveDefinitionClass($name, $definition);
+        if ($class === null || isset($visited[$name])) {
+            return null;
+        }
+
+        if (is_array($definition)) {
+            unset($definition['class'], $definition['__class']);
+            $objectConfig = array_merge($definition, $objectConfig);
+        }
+
+        if ($class === $name) {
+            $objectConfig['class'] = $class;
+
+            return $objectConfig;
+        }
+
+        $visited[$name] = true;
+
+        return $this->resolveNamedConfig($class, $objectConfig, $definitions, $visited);
+    }
+
+    /**
      * @param array<mixed> $definitions
      * @param array<string, true> $visited
      */
     private function resolveDefinitionType(string $id, array $definitions, array $visited): ?Type
     {
         $definition = $definitions[$id];
+        if ($this->isDefinitionWithParams($definition)) {
+            $definition = $definition[0];
+        }
+
         if ($this->isCallableDefinition($definition)) {
             return $this->resolveCallableType($definition);
         }

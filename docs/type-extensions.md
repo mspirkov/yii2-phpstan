@@ -118,7 +118,7 @@ Yii::$app->params['pageSzie']; // ✗ Offset 'pageSzie' does not exist
 
 ## `ActiveQuery` return types
 
-Integers resolve to the type in which the connection returns them, from the driver in `dsn`, `attributes` and `emulatePrepare` of its component and the PHP version. The connection is the one passed to the method or returned by `getDb()` of the model.
+Integers resolve to the type in which the connection returns them, from the driver in `dsn`, `attributes` and `emulatePrepare` of its component and the PHP version. They may also come from the definition of its class in `container`: an array or a closure that only assigns variables and returns `new Connection($config)`, which is read, not called. The connection is the one passed to the method or returned by `getDb()` of the model.
 
 The result of `emulateExecution()` is left out for a chain of Yii's own methods on `find()` that doesn't call it.
 

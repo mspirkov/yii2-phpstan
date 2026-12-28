@@ -24,14 +24,12 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\InitializerExprContext;
 use PHPStan\Reflection\InitializerExprTypeResolver;
-use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\Constant\ConstantArrayType;
 use PHPStan\Type\Constant\ConstantArrayTypeBuilder;
 use PHPStan\Type\Constant\ConstantIntegerType;
 use PHPStan\Type\Constant\ConstantStringType;
 use PHPStan\Type\MixedType;
 use PHPStan\Type\Type;
-use yii\helpers\BaseArrayHelper;
 use yii\helpers\ReplaceArrayValue;
 use yii\helpers\UnsetArrayValue;
 
@@ -47,6 +45,8 @@ use yii\helpers\UnsetArrayValue;
  */
 final class ConfigMethodArrayResolver
 {
+    private ArrayHelperAnalyzer $arrayHelperAnalyzer;
+
     private ClassNodeFinder $classNodeFinder;
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
@@ -59,8 +59,6 @@ final class ConfigMethodArrayResolver
 
     private ReferencedClassFinder $referencedClassFinder;
 
-    private ReflectionProvider $reflectionProvider;
-
     private MethodReturnExpressionFinder $returnExpressionFinder;
 
     /** @var array<string, list<ConfigArray>|null> by declaring class and method */
@@ -70,22 +68,22 @@ final class ConfigMethodArrayResolver
     private array $referencedClasses = [];
 
     public function __construct(
+        ArrayHelperAnalyzer $arrayHelperAnalyzer,
         ClassNodeFinder $classNodeFinder,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
         InitializerExprTypeResolver $initializerExprTypeResolver,
         FileDependencyTracker $fileDependencyTracker,
         ReferencedClassFinder $referencedClassFinder,
-        ReflectionProvider $reflectionProvider,
         MethodReturnExpressionFinder $returnExpressionFinder
     ) {
+        $this->arrayHelperAnalyzer = $arrayHelperAnalyzer;
         $this->classNodeFinder = $classNodeFinder;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
         $this->initializerExprTypeResolver = $initializerExprTypeResolver;
         $this->fileDependencyTracker = $fileDependencyTracker;
         $this->referencedClassFinder = $referencedClassFinder;
-        $this->reflectionProvider = $reflectionProvider;
         $this->returnExpressionFinder = $returnExpressionFinder;
     }
 
@@ -219,7 +217,7 @@ final class ConfigMethodArrayResolver
             );
         }
 
-        if ($this->isArrayHelperMerge($expr)) {
+        if ($this->arrayHelperAnalyzer->isMergeCall($expr)) {
             return $this->resolveArrayHelperMerge($expr, $ownerClass, $methodName);
         }
 
@@ -352,37 +350,6 @@ final class ConfigMethodArrayResolver
         }
 
         return $arrays;
-    }
-
-    /**
-     * Whether the call is `merge()` of `BaseArrayHelper` or of a subclass that keeps it: it merges nested arrays through
-     * `static::merge()`, so an override changes the result.
-     *
-     * @phpstan-assert-if-true StaticCall $expr
-     */
-    private function isArrayHelperMerge(Expr $expr): bool
-    {
-        if (!$expr instanceof StaticCall || !$expr->name instanceof Identifier) {
-            return false;
-        }
-
-        if ($expr->name->toLowerString() !== strtolower(ArrayHelperAnalyzer::METHOD_MERGE)) {
-            return false;
-        }
-
-        // The parser has resolved the name, so it's fully qualified
-        $className = $expr->class instanceof Name ? $expr->class->toString() : null;
-        if ($className === null || !$this->expressionTypeAnalyzer->hasClass($className)) {
-            return false;
-        }
-
-        $classReflection = $this->reflectionProvider->getClass($className);
-
-        return $this->expressionTypeAnalyzer->hasMethodsOf(
-            $classReflection,
-            BaseArrayHelper::class,
-            [ArrayHelperAnalyzer::METHOD_MERGE]
-        );
     }
 
     /**
