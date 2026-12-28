@@ -94,7 +94,7 @@ final class ActiveQueryAsArrayDynamicReturnTypeExtension implements DynamicMetho
             in_array($methodName, self::BATCH_METHODS, true) ? self::BATCH_DB_ARG_POSITION : self::DB_ARG_POSITION,
             self::QUERY_METHODS,
             $scope,
-            $scope->getType($this->queryAnalyzer->getChainRoot($methodCall->var))
+            $scope->getType($this->queryAnalyzer->getChainRoot($methodCall->var, $scope))
         );
 
         if ($connection === null) {

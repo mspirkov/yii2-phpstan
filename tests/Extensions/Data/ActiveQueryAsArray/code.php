@@ -153,5 +153,5 @@ function customFinds(): void
     assertType('array<string, mixed>|null', DefinitionPost::find()->select('id')->asArray()->one());
     assertType('array<string, mixed>|null', InitPost::find()->select('id')->asArray()->one());
     assertType('array<string, mixed>|null', OtherFindPost::find()->select('id')->asArray()->one());
-    assertType('array<string, mixed>|null', VariablePost::find()->select('id')->asArray()->one());
+    assertType('array{id: int}|null', VariablePost::find()->select('id')->asArray()->one());
 }

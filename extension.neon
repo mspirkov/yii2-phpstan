@@ -594,6 +594,8 @@ services:
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer
 	-
+		class: MSpirkov\Yii2\PHPStan\Analyzers\QueryMethodAnalyzer
+	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ViewFileAnalyzer
 		arguments:
 			extensions: %mspirkovYii2.viewExtensions%
@@ -611,6 +613,8 @@ services:
 			parser: @cachedRichParser
 	-
 		class: MSpirkov\Yii2\PHPStan\Finders\MethodReturnExpressionFinder
+	-
+		class: MSpirkov\Yii2\PHPStan\Finders\MethodScopeNodeFinder
 	-
 		class: MSpirkov\Yii2\PHPStan\Finders\NextStatementFinder
 	-

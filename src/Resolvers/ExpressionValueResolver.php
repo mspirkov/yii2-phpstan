@@ -164,7 +164,12 @@ final class ExpressionValueResolver
      */
     public function isThisExpression(Expr $expr): bool
     {
-        return $expr instanceof Variable && $expr->name === 'this';
+        return $this->isVariableNamed($expr, 'this');
+    }
+
+    public function isVariableNamed(Expr $expr, string $name): bool
+    {
+        return $expr instanceof Variable && $expr->name === $name;
     }
 
     private function isConstantNamed(Expr $expr, string $name): bool
