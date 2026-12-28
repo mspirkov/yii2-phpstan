@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Tests\Trackers;
 
+use MSpirkov\Yii2\PHPStan\Analyzers\QueryMethodAnalyzer;
 use MSpirkov\Yii2\PHPStan\Resolvers\ComponentGetterResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\ConfigMethodArrayResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\DbConnectionComponentResolver;
@@ -11,11 +12,17 @@ use MSpirkov\Yii2\PHPStan\Resolvers\QueryRelationResolver;
 use MSpirkov\Yii2\PHPStan\Rules\AssetFileExistenceValidationRule;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\Article;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryCount\GetPost;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\ModelReader;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ComponentGetBehavior\MergedPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ComponentGetBehavior\Post;
 use MSpirkov\Yii2\PHPStan\Tests\Trackers\Source\ApplicationWithGetter;
+use MSpirkov\Yii2\PHPStan\Tests\Trackers\Source\ComponentNames;
+use MSpirkov\Yii2\PHPStan\Tests\Trackers\Source\ConstantPost;
 use MSpirkov\Yii2\PHPStan\Tests\Trackers\Source\DirectoryAsset;
+use MSpirkov\Yii2\PHPStan\Tests\Trackers\Source\ExtendedConstantPost;
 use MSpirkov\Yii2\PHPStan\Tests\Trackers\Source\InheritingAsset;
+use MSpirkov\Yii2\PHPStan\Tests\Trackers\Source\QueryNames;
+use MSpirkov\Yii2\PHPStan\Tests\Trackers\Source\SharedNames;
 use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
 use PhpParser\Node\Stmt\Class_;
 use PHPStan\Analyser\Scope;
@@ -25,8 +32,10 @@ use PHPStan\Reflection\ClassReflection;
 use PHPStan\Testing\PHPStanTestCase;
 use ReflectionClass;
 use yii\base\Application as BaseApplication;
+use yii\base\Behavior;
 use yii\base\Component;
 use yii\base\Model;
+use yii\db\ActiveQuery;
 use yii\db\ActiveRecord;
 use yii\db\BaseActiveRecord;
 use yii\web\Application;
@@ -35,6 +44,9 @@ final class FileDependencyTrackerTest extends PHPStanTestCase
 {
     /** @var list<string> */
     private array $trackedFiles = [];
+
+    /** @var list<string> */
+    private array $trackedClassNames = [];
 
     public function testTracksTheClassesDownToTheDeclaringOne(): void
     {
@@ -124,6 +136,68 @@ final class FileDependencyTrackerTest extends PHPStanTestCase
         $this->assertTrackedClasses(array_merge($classNames, $classNames));
     }
 
+    public function testClassesInComponentGetterAreTracked(): void
+    {
+        $resolver = self::getContainer()->getByType(ComponentGetterResolver::class);
+        $class = $this->getClass(ApplicationWithGetter::class);
+
+        $this->assertReferencedClassesOfEachCall(
+            [ComponentNames::class],
+            static fn(Scope $scope) => $resolver->resolve($class, 'getNamedDb', $scope)
+        );
+    }
+
+    public function testClassesInGetDbOfModelAreTracked(): void
+    {
+        $resolver = self::getContainer()->getByType(DbConnectionComponentResolver::class);
+        $class = $this->getClass(ConstantPost::class);
+
+        $this->assertReferencedClassesOfEachCall(
+            [ComponentNames::class, 'Yii'],
+            static fn(Scope $scope) => $resolver->resolveModel($class, $scope)
+        );
+    }
+
+    public function testClassesInConfigMethodAreTracked(): void
+    {
+        $resolver = self::getContainer()->getByType(ConfigMethodArrayResolver::class);
+
+        // The child class gets the classes that the method of its parent refers to
+        foreach ([ExtendedConstantPost::class, ConstantPost::class] as $className) {
+            $class = $this->getClass($className);
+
+            $this->assertReferencedClassesOfEachCall(
+                $className === ConstantPost::class
+                    ? [Behavior::class, ComponentNames::class, SharedNames::class]
+                    : [Behavior::class, ComponentNames::class, ConstantPost::class, SharedNames::class],
+                static fn(Scope $scope) => $resolver->resolve($class, 'behaviors', $scope)
+            );
+        }
+    }
+
+    public function testClassesInQueryMethodAreTracked(): void
+    {
+        $analyzer = self::getContainer()->getByType(QueryMethodAnalyzer::class);
+        $class = $this->getClass(ConstantPost::class);
+
+        $this->assertReferencedClassesOfEachCall(
+            [ActiveQuery::class, ConstantPost::class, QueryNames::class, 'Yii'],
+            static fn(Scope $scope) => $analyzer->resolveQuery($class, 'findActive', $class, $scope)
+        );
+    }
+
+    public function testModelInPropertyTypeIsTracked(): void
+    {
+        $analyzer = self::getContainer()->getByType(QueryMethodAnalyzer::class);
+        $class = $this->getClass(ModelReader::class);
+        $modelClass = $this->getClass(ConstantPost::class);
+
+        $this->assertReferencedClassesOfEachCall(
+            [ActiveRecord::class],
+            static fn(Scope $scope) => $analyzer->resolveQuery($class, 'found', $modelClass, $scope)
+        );
+    }
+
     public static function getAdditionalConfigFiles(): array
     {
         return array_merge(parent::getAdditionalConfigFiles(), [__DIR__ . '/../../extension.neon']);
@@ -146,7 +220,30 @@ final class FileDependencyTrackerTest extends PHPStanTestCase
             $this->trackedFiles[] = $file;
         });
 
+        $scope->method('trackClassDependency')->willReturnCallback(function (string $className): void {
+            $this->trackedClassNames[] = $className;
+        });
+
         return $scope;
+    }
+
+    /**
+     * Calls the resolver for two analysed files: the second one gets the result from its cache, but depends on the same
+     * classes.
+     *
+     * @param list<string> $classNames in any order
+     * @param callable(Scope): mixed $resolve
+     */
+    private function assertReferencedClassesOfEachCall(array $classNames, callable $resolve): void
+    {
+        sort($classNames);
+        foreach (['first', 'second'] as $analysedFile) {
+            $this->trackedClassNames = [];
+            self::assertNotNull($resolve($this->createScope()), $analysedFile);
+
+            sort($this->trackedClassNames);
+            self::assertSame($classNames, $this->trackedClassNames, $analysedFile);
+        }
     }
 
     /**

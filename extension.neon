@@ -618,6 +618,8 @@ services:
 	-
 		class: MSpirkov\Yii2\PHPStan\Finders\NextStatementFinder
 	-
+		class: MSpirkov\Yii2\PHPStan\Finders\ReferencedClassFinder
+	-
 		class: MSpirkov\Yii2\PHPStan\Visitors\MethodReturnExpressionVisitor
 	-
 		class: MSpirkov\Yii2\PHPStan\Visitors\NextStatementVisitor

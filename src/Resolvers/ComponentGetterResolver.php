@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
+use MSpirkov\Yii2\PHPStan\Finders\ReferencedClassFinder;
 use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
@@ -32,19 +33,26 @@ final class ComponentGetterResolver
 
     private FileDependencyTracker $fileDependencyTracker;
 
+    private ReferencedClassFinder $referencedClassFinder;
+
     /** @var array<string, array{id: string, nullable: bool}|null> by declaring class and method */
     private array $resolvedGetters = [];
+
+    /** @var array<string, array<string, string>> the classes that the resolved getters refer to, by the same keys */
+    private array $referencedClasses = [];
 
     public function __construct(
         ClassNodeFinder $classNodeFinder,
         ExpressionValueResolver $expressionValueResolver,
         InitializerExprTypeResolver $initializerExprTypeResolver,
-        FileDependencyTracker $fileDependencyTracker
+        FileDependencyTracker $fileDependencyTracker,
+        ReferencedClassFinder $referencedClassFinder
     ) {
         $this->classNodeFinder = $classNodeFinder;
         $this->expressionValueResolver = $expressionValueResolver;
         $this->initializerExprTypeResolver = $initializerExprTypeResolver;
         $this->fileDependencyTracker = $fileDependencyTracker;
+        $this->referencedClassFinder = $referencedClassFinder;
     }
 
     /**
@@ -62,19 +70,25 @@ final class ComponentGetterResolver
         $declaringClass = $classReflection->getNativeMethod($methodName)->getDeclaringClass();
         $key = $declaringClass->getName() . '::' . strtolower($methodName);
         if (!array_key_exists($key, $this->resolvedGetters)) {
-            $this->resolvedGetters[$key] = $this->resolveDeclaration($declaringClass, $methodName);
+            $call = $this->classNodeFinder->findSingleReturnExpression($declaringClass, $methodName);
+            $this->resolvedGetters[$key] = $this->resolveCall($call, $declaringClass);
+            $this->referencedClasses[$key] = $call === null
+                ? []
+                : $this->referencedClassFinder->find([$call], $declaringClass);
         }
+
+        $this->fileDependencyTracker->trackReferencedClasses($this->referencedClasses[$key], $scope);
 
         return $this->resolvedGetters[$key];
     }
 
     /**
+     * @param Expr|null $call `null` for a body that does more than return the component, so may return something else
+     *
      * @return array{id: string, nullable: bool}|null
      */
-    private function resolveDeclaration(ClassReflection $declaringClass, string $methodName): ?array
+    private function resolveCall(?Expr $call, ClassReflection $declaringClass): ?array
     {
-        // A body that does more than return the component may return something else
-        $call = $this->classNodeFinder->findSingleReturnExpression($declaringClass, $methodName);
         if (!$this->isGetCallOnThis($call)) {
             return null;
         }

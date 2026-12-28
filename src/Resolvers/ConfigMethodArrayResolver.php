@@ -8,6 +8,7 @@ use MSpirkov\Yii2\PHPStan\Analyzers\ArrayHelperAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
 use MSpirkov\Yii2\PHPStan\Finders\MethodReturnExpressionFinder;
+use MSpirkov\Yii2\PHPStan\Finders\ReferencedClassFinder;
 use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
@@ -56,6 +57,8 @@ final class ConfigMethodArrayResolver
 
     private FileDependencyTracker $fileDependencyTracker;
 
+    private ReferencedClassFinder $referencedClassFinder;
+
     private ReflectionProvider $reflectionProvider;
 
     private MethodReturnExpressionFinder $returnExpressionFinder;
@@ -63,12 +66,16 @@ final class ConfigMethodArrayResolver
     /** @var array<string, list<ConfigArray>|null> by declaring class and method */
     private array $resolvedArrays = [];
 
+    /** @var array<string, array<string, string>> the classes that the declarations refer to, by the same keys */
+    private array $referencedClasses = [];
+
     public function __construct(
         ClassNodeFinder $classNodeFinder,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
         InitializerExprTypeResolver $initializerExprTypeResolver,
         FileDependencyTracker $fileDependencyTracker,
+        ReferencedClassFinder $referencedClassFinder,
         ReflectionProvider $reflectionProvider,
         MethodReturnExpressionFinder $returnExpressionFinder
     ) {
@@ -77,6 +84,7 @@ final class ConfigMethodArrayResolver
         $this->expressionValueResolver = $expressionValueResolver;
         $this->initializerExprTypeResolver = $initializerExprTypeResolver;
         $this->fileDependencyTracker = $fileDependencyTracker;
+        $this->referencedClassFinder = $referencedClassFinder;
         $this->reflectionProvider = $reflectionProvider;
         $this->returnExpressionFinder = $returnExpressionFinder;
     }
@@ -88,8 +96,11 @@ final class ConfigMethodArrayResolver
     public function resolve(ClassReflection $classReflection, string $methodName, Scope $scope): ?array
     {
         $this->fileDependencyTracker->trackMethodWithParents($classReflection, $methodName, $scope);
+        $arrays = $this->resolveMethod($classReflection, $methodName);
+        $key = $this->getKey($classReflection, $methodName);
+        $this->fileDependencyTracker->trackReferencedClasses($this->referencedClasses[$key], $scope);
 
-        return $this->resolveMethod($classReflection, $methodName);
+        return $arrays;
     }
 
     /**
@@ -97,13 +108,21 @@ final class ConfigMethodArrayResolver
      */
     private function resolveMethod(ClassReflection $classReflection, string $methodName): ?array
     {
-        $declaringClass = $classReflection->getNativeMethod($methodName)->getDeclaringClass();
-        $key = $declaringClass->getName() . '::' . strtolower($methodName);
+        $key = $this->getKey($classReflection, $methodName);
         if (!array_key_exists($key, $this->resolvedArrays)) {
+            $declaringClass = $classReflection->getNativeMethod($methodName)->getDeclaringClass();
+            $this->referencedClasses[$key] = [];
             $this->resolvedArrays[$key] = $this->resolveDeclaration($declaringClass, $methodName);
         }
 
         return $this->resolvedArrays[$key];
+    }
+
+    private function getKey(ClassReflection $classReflection, string $methodName): string
+    {
+        $declaringClass = $classReflection->getNativeMethod($methodName)->getDeclaringClass();
+
+        return $declaringClass->getName() . '::' . strtolower($methodName);
     }
 
     /**
@@ -121,8 +140,12 @@ final class ConfigMethodArrayResolver
             return null;
         }
 
+        $exprs = $this->returnExpressionFinder->find($method->stmts ?? []);
+        $key = $this->getKey($declaringClass, $methodName);
+        $this->referencedClasses[$key] = $this->referencedClassFinder->find($exprs, $declaringClass);
+
         $arrays = [];
-        foreach ($this->returnExpressionFinder->find($method->stmts ?? []) as $expr) {
+        foreach ($exprs as $expr) {
             $exprArrays = $this->resolveExpression($expr, $declaringClass, $methodName);
             if ($exprArrays === null) {
                 return null;
@@ -130,6 +153,26 @@ final class ConfigMethodArrayResolver
 
             $arrays = array_merge($arrays, $exprArrays);
         }
+
+        return $arrays;
+    }
+
+    /**
+     * @return list<ConfigArray>|null
+     */
+    private function resolveParentMethod(
+        ClassReflection $ownerClass,
+        ClassReflection $parentClass,
+        string $methodName
+    ): ?array {
+        $arrays = $this->resolveMethod($parentClass, $methodName);
+
+        // The result of the class is made of the parent's one, so it depends on the same classes
+        $key = $this->getKey($ownerClass, $methodName);
+        $this->referencedClasses[$key] = array_merge(
+            $this->referencedClasses[$key],
+            $this->referencedClasses[$this->getKey($parentClass, $methodName)]
+        );
 
         return $arrays;
     }
@@ -165,7 +208,7 @@ final class ConfigMethodArrayResolver
         if ($this->isParentCall($expr, $methodName)) {
             $parentClass = $ownerClass->getParentClass();
 
-            return $parentClass === null ? null : $this->resolveMethod($parentClass, $methodName);
+            return $parentClass === null ? null : $this->resolveParentMethod($ownerClass, $parentClass, $methodName);
         }
 
         if ($expr instanceof Plus) {

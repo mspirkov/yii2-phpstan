@@ -79,6 +79,21 @@ final class FileDependencyTracker
     }
 
     /**
+     * Tracks the classes whose declarations a result depends on, e.g. through the values of their constants. PHPStan
+     * itself does that only while it evaluates the code that refers to them, not for a cached result.
+     *
+     * @param array<string> $classNames
+     */
+    public function trackReferencedClasses(array $classNames, Scope $scope): void
+    {
+        if ($scope instanceof DependencyTracker) {
+            foreach ($classNames as $className) {
+                $scope->trackClassDependency($className);
+            }
+        }
+    }
+
+    /**
      * Returns the files of the class and its parents down to the one that declares a member, since each of them may
      * override it later.
      *

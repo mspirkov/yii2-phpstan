@@ -6,6 +6,7 @@ namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
 use MSpirkov\Yii2\PHPStan\Finders\MethodScopeNodeFinder;
+use MSpirkov\Yii2\PHPStan\Finders\ReferencedClassFinder;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
 use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
 use PhpParser\Node;
@@ -102,24 +103,31 @@ final class QueryMethodAnalyzer
 
     private MethodScopeNodeFinder $methodScopeNodeFinder;
 
+    private ReferencedClassFinder $referencedClassFinder;
+
     /** @var array<string, PlainQuery|null> by the classes, with their type arguments, and the name of the method */
     private array $resolvedMethods = [];
 
     /** @var array<string, array<string, string>> the files that the resolved methods were read from, by the same keys */
     private array $methodFiles = [];
 
+    /** @var array<string, array<string, string>> the classes that the resolved methods refer to, by the same keys */
+    private array $referencedClasses = [];
+
     public function __construct(
         ClassNodeFinder $classNodeFinder,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
         FileDependencyTracker $fileDependencyTracker,
-        MethodScopeNodeFinder $methodScopeNodeFinder
+        MethodScopeNodeFinder $methodScopeNodeFinder,
+        ReferencedClassFinder $referencedClassFinder
     ) {
         $this->classNodeFinder = $classNodeFinder;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
         $this->fileDependencyTracker = $fileDependencyTracker;
         $this->methodScopeNodeFinder = $methodScopeNodeFinder;
+        $this->referencedClassFinder = $referencedClassFinder;
     }
 
     /**
@@ -248,6 +256,7 @@ final class QueryMethodAnalyzer
             // Stops the methods that call each other
             $this->resolvedMethods[$key] = null;
             $this->methodFiles[$key] = $this->fileDependencyTracker->getFiles($calledClass, $declaringClass);
+            $this->referencedClasses[$key] = [];
             $this->resolvedMethods[$key] = $this->resolveBody($key, $declaringClass, $calledClass, $methodName, $scope);
         }
 
@@ -255,8 +264,14 @@ final class QueryMethodAnalyzer
             foreach ($this->methodFiles[$key] as $file) {
                 $this->fileDependencyTracker->trackFile($file, $scope);
             }
+
+            $this->fileDependencyTracker->trackReferencedClasses($this->referencedClasses[$key], $scope);
         } else {
             $this->methodFiles[$callerKey] = array_merge($this->methodFiles[$callerKey], $this->methodFiles[$key]);
+            $this->referencedClasses[$callerKey] = array_merge(
+                $this->referencedClasses[$callerKey],
+                $this->referencedClasses[$key]
+            );
         }
 
         return $this->resolvedMethods[$key];
@@ -277,6 +292,9 @@ final class QueryMethodAnalyzer
             return null;
         }
 
+        $stmts = $method->stmts ?? [];
+        $this->referencedClasses[$key] = $this->referencedClassFinder->find($stmts, $declaringClass);
+
         $parameters = [];
         foreach ($method->params as $param) {
             if ($param->var instanceof Variable && is_string($param->var->name)) {
@@ -289,7 +307,7 @@ final class QueryMethodAnalyzer
             'declaringClass' => $declaringClass,
             'calledClass' => $calledClass,
             'parameters' => $parameters,
-            'nodes' => $this->methodScopeNodeFinder->find($method->stmts ?? []),
+            'nodes' => $this->methodScopeNodeFinder->find($stmts),
         ];
 
         $exprs = [];
@@ -571,6 +589,8 @@ final class QueryMethodAnalyzer
             return null;
         }
 
+        // Only the type of the property names the model, not the body of the method
+        $this->referencedClasses[$body['key']][$modelClass->getName()] = $modelClass->getName();
         $query = $this->resolveMethod($modelClass, $modelClass, self::METHOD_FIND, $scope, $body['key']);
 
         return $query === null ? null : array_merge($query, ['modelName' => null]);

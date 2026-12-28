@@ -12,4 +12,9 @@ final class ApplicationWithGetter extends Application
     {
         return $this->get('payments');
     }
+
+    public function getNamedDb(): object
+    {
+        return $this->get(ComponentNames::DB);
+    }
 }
