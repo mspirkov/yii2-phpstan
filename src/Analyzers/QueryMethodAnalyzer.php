@@ -51,8 +51,6 @@ final class QueryMethodAnalyzer
     private const METHOD_CREATE_OBJECT = 'createobject';
     private const METHOD_FIND = 'find';
 
-    private const VARIABLE_THIS = 'this';
-
     /** @var list<string> the methods in which a query class may set up every query it creates */
     private const INITIALIZATION_METHODS = ['__construct', 'init'];
 
@@ -311,7 +309,7 @@ final class QueryMethodAnalyzer
     {
         $methodNames = [];
         while ($expr instanceof MethodCall && $expr->name instanceof Identifier) {
-            if ($this->isVariable($expr->var, self::VARIABLE_THIS)) {
+            if ($this->expressionValueResolver->isThisExpression($expr->var)) {
                 break;
             }
 
@@ -377,14 +375,14 @@ final class QueryMethodAnalyzer
             }
 
             $expr = $node->expr;
-            $isAssigned = $expr instanceof Assign && $this->isVariable($expr->var, $name);
+            $isAssigned = $expr instanceof Assign && $this->expressionValueResolver->isVariableNamed($expr->var, $name);
             if ($expr instanceof Assign && $isAssigned) {
                 ++$knownUseCount;
                 $expr = $expr->expr;
             }
 
             $chain = $expr === null ? null : $this->splitChain($expr);
-            if ($chain !== null && $this->isVariable($chain['start'], $name)) {
+            if ($chain !== null && $this->expressionValueResolver->isVariableNamed($chain['start'], $name)) {
                 ++$knownUseCount;
                 $methodNames = array_merge($methodNames, $chain['methodNames']);
             } elseif ($isAssigned) {
@@ -451,7 +449,11 @@ final class QueryMethodAnalyzer
         }
 
         $propertyName = $class->name->toString();
-        if (!$this->isVariable($class->var, self::VARIABLE_THIS) || !$calledClass->hasNativeProperty($propertyName)) {
+        if (!$this->expressionValueResolver->isThisExpression($class->var)) {
+            return null;
+        }
+
+        if (!$calledClass->hasNativeProperty($propertyName)) {
             return null;
         }
 
@@ -524,10 +526,5 @@ final class QueryMethodAnalyzer
             $classArg->value,
             InitializerExprContext::fromClassReflection($declaringClass)
         );
-    }
-
-    private function isVariable(Expr $expr, string $name): bool
-    {
-        return $expr instanceof Variable && $expr->name === $name;
     }
 }

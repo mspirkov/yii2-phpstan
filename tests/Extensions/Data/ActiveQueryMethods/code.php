@@ -76,6 +76,7 @@ function unclearQueries(UnclearOrderReader $reader, AbstractOrderReader $abstrac
     assertType('array<string, mixed>|null', $reader->configuredQuery()->asArray()->one());
     assertType('array<string, mixed>|null', $reader->dynamicClass(Order::class)->asArray()->one());
     assertType('array<string, mixed>|null', $reader->dynamicClassMethod()->asArray()->one());
+    assertType('array<string, mixed>|null', $reader->propertyOfOtherObject($reader)->asArray()->one());
     assertType('array<string, mixed>|null', $reader->missingProperty()->asArray()->one());
     assertType('array<string, mixed>|null', $reader->untypedProperty()->asArray()->one());
     assertType('array<string, mixed>|null', $reader->emptyReturn()->asArray()->one());

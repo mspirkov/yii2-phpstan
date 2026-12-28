@@ -270,6 +270,14 @@ final class UnclearOrderReader
     /**
      * @return ActiveQuery<Order>
      */
+    public function propertyOfOtherObject(self $reader): ActiveQuery
+    {
+        return $reader->modelClass::find();
+    }
+
+    /**
+     * @return ActiveQuery<Order>
+     */
     public function missingProperty(): ActiveQuery
     {
         return $this->missingClass::find();
