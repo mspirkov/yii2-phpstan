@@ -44,20 +44,24 @@ The classes of [yiisoft/yii2-mongodb](https://github.com/yiisoft/yii2-mongodb) a
 
 ## Configuration
 
-All rules are on by default, and most type extensions work without any setup. Those for the container, components, modules and `params` need your application configs:
+All rules are on by default. For example, to turn off the [code quality rules](#code-quality-rules) and keep the [validation rules](#validation-rules):
 
 ```neon
 parameters:
     mspirkovYii2:
-        applicationConfigs:
-            -
-                paths:
-                    - .
-                files:
-                    - config/web.php
+        enableAllRules: false
+        enableValidationRules: true
 ```
 
-[Configuration](docs/configuration.md) describes this and the other parameters: how to [switch rules](docs/configuration.md#enabling-rules), the [type of `Yii::$app`](docs/configuration.md#yiiapp-types), [aliases](docs/configuration.md#aliases), [views](docs/configuration.md#views) and [rule options](docs/configuration.md#rule-options).
+What else can be configured:
+
+- [Enabling rules](docs/configuration.md#enabling-rules): all rules, the validation rules or a single rule
+- [Application configs](docs/configuration.md#application-configs): the configs from which the type extensions read the container, components, modules and `params`
+- [Application params](docs/configuration.md#application-params): the `params` keys that the code sets at runtime
+- [`Yii::$app` types](docs/configuration.md#yiiapp-types): the application class for each part of the project
+- [Aliases](docs/configuration.md#aliases): the paths of `@alias/...` in views and asset bundles
+- [Views](docs/configuration.md#views): how view names are resolved to files
+- [Rule options](docs/configuration.md#rule-options): complexity limits, skipped classes and other options of single rules
 
 ## Type extensions
 
