@@ -19,6 +19,11 @@ parameters:
 		applicationConfigs: []
 		dynamicApplicationParams: []
 		yiiAppTypes: []
+		trustedActiveQueryMethods:
+			-
+				class: MSpirkov\Yii2\Db\ActiveRecord\AbstractRepository
+				methods:
+					- find
 		actionComplexity:
 			ifCount: 3
 			foreachCount: 0
@@ -141,6 +146,10 @@ parametersSchema:
 			paths: listOf(string())
 			?type: string()
 			?nullable: bool()
+		]))
+		trustedActiveQueryMethods: listOf(structure([
+			class: string()
+			methods: listOf(string())
 		]))
 		actionComplexity: structure([
 			ifCount: int()
@@ -604,6 +613,10 @@ services:
 		class: MSpirkov\Yii2\PHPStan\Matchers\PathMatcher
 	-
 		class: MSpirkov\Yii2\PHPStan\Matchers\SkippedClassesMatcher
+	-
+		class: MSpirkov\Yii2\PHPStan\Matchers\TrustedQueryMethodMatcher
+		arguments:
+			trustedMethods: %mspirkovYii2.trustedActiveQueryMethods%
 	-
 		class: MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder
 		arguments:

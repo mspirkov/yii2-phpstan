@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\TrustedActiveQuery;
+
+use yii\db\ActiveQuery;
+
+final class SelectingOrder extends Order
+{
+    /**
+     * @return ActiveQuery<static>
+     */
+    public static function find(): ActiveQuery
+    {
+        return parent::find()->select('id');
+    }
+}

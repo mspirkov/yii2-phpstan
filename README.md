@@ -40,7 +40,7 @@ See [UPGRADE.md](UPGRADE.md) to upgrade between versions or from `mspirkov/yii2-
 
 ## Supported extensions
 
-The classes of [yiisoft/yii2-mongodb](https://github.com/yiisoft/yii2-mongodb) and [yiisoft/yii2-redis](https://github.com/yiisoft/yii2-redis) are treated like those of `yii\db`, except by `activeQueryWithValidation` and the [`ActiveQuery` return types](docs/type-extensions.md#activequery-return-types), which skip them. `behaviorAttributesValidation` also checks `DateTimeBehavior` from [mspirkov/yii2-db](https://github.com/mspirkov/yii2-db).
+The classes of [yiisoft/yii2-mongodb](https://github.com/yiisoft/yii2-mongodb) and [yiisoft/yii2-redis](https://github.com/yiisoft/yii2-redis) are treated like those of `yii\db`, except by `activeQueryWithValidation` and the [`ActiveQuery` return types](docs/type-extensions.md#activequery-return-types), which skip them. `behaviorAttributesValidation` also checks `DateTimeBehavior` from [mspirkov/yii2-db](https://github.com/mspirkov/yii2-db), and the `ActiveQuery` return types resolve on `find()` of its `AbstractRepository`.
 
 ## Configuration
 
@@ -59,6 +59,7 @@ What else can be configured:
 - [Application configs](docs/configuration.md#application-configs): the configs from which the type extensions read the container, components, modules and `params`
 - [Application params](docs/configuration.md#application-params): the `params` keys that the code sets at runtime
 - [`Yii::$app` types](docs/configuration.md#yiiapp-types): the application class for each part of the project
+- [Trusted `ActiveQuery` methods](docs/configuration.md#trusted-activequery-methods): the methods of your repositories and other classes that return a query like `find()`
 - [Aliases](docs/configuration.md#aliases): the paths of `@alias/...` in views and asset bundles
 - [Views](docs/configuration.md#views): how view names are resolved to files
 - [Rule options](docs/configuration.md#rule-options): complexity limits, skipped classes and other options of single rules

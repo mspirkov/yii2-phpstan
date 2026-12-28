@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
+use MSpirkov\Yii2\PHPStan\Matchers\TrustedQueryMethodMatcher;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
@@ -77,20 +78,28 @@ final class QueryAnalyzer
     /** @var list<string> the methods in which a query class may set up every query it creates */
     private const INITIALIZATION_METHODS = ['__construct', 'init'];
 
+    private ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer;
+
     private ClassNodeFinder $classNodeFinder;
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
     private ExpressionValueResolver $expressionValueResolver;
 
+    private TrustedQueryMethodMatcher $trustedQueryMethodMatcher;
+
     public function __construct(
+        ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer,
         ClassNodeFinder $classNodeFinder,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
-        ExpressionValueResolver $expressionValueResolver
+        ExpressionValueResolver $expressionValueResolver,
+        TrustedQueryMethodMatcher $trustedQueryMethodMatcher
     ) {
+        $this->activeRecordRelationAnalyzer = $activeRecordRelationAnalyzer;
         $this->classNodeFinder = $classNodeFinder;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
+        $this->trustedQueryMethodMatcher = $trustedQueryMethodMatcher;
     }
 
     public function isQueryExpression(Expr $expr, Scope $scope): bool
@@ -151,12 +160,8 @@ final class QueryAnalyzer
         }
 
         $expr = $this->classNodeFinder->findSingleReturnExpression($declaringClass, self::METHOD_FIND);
-
-        $methodNames = [];
-        while ($expr instanceof MethodCall && $expr->name instanceof Identifier) {
-            $methodNames[] = $expr->name->toLowerString();
-            $expr = $expr->var;
-        }
+        $methodNames = $this->getChainMethodNames($expr);
+        $expr = $expr === null ? null : $this->getChainStart($expr);
 
         $queryType = $findMethod->getOnlyVariant()->getReturnType();
         if ($this->canChangeRows($methodNames) || !$this->areYiiMethods($queryType, $methodNames, $scope)) {
@@ -187,8 +192,13 @@ final class QueryAnalyzer
      */
     public function canFindSubclass(Expr $query, Scope $scope): bool
     {
-        $root = $this->getChainRoot($query);
+        $root = $this->getChainRoot($query, $scope);
         if (!$root instanceof StaticCall || !$root->class instanceof Name || !$root->class->isSpecialClassName()) {
+            return false;
+        }
+
+        // The type that a method of `trustedActiveQueryMethods` returns names the model itself
+        if ($this->findTrustedQueryMethod($root, $scope) !== null) {
             return false;
         }
 
@@ -224,11 +234,12 @@ final class QueryAnalyzer
     }
 
     /**
-     * Returns the expression that the chain of calls starts with, e.g. `Post::find()`.
+     * Returns the expression that creates the query of the chain of calls, e.g. `Post::find()` or `$this->find()` of a
+     * repository.
      */
-    public function getChainRoot(Expr $query): Expr
+    public function getChainRoot(Expr $query, Scope $scope): Expr
     {
-        while ($query instanceof MethodCall) {
+        while ($query instanceof MethodCall && $this->isQueryExpression($query->var, $scope)) {
             $query = $query->var;
         }
 
@@ -237,7 +248,7 @@ final class QueryAnalyzer
 
     /**
      * Whether `emulateExecution()` may be on for the query. It's off by default, so only a chain of Yii's own methods
-     * on `find()` of a model that doesn't call it tells that it's off.
+     * on `find()` of a model, or on a method of `trustedActiveQueryMethods`, that doesn't call it tells that it's off.
      */
     public function canEmulateExecution(Expr $query, Scope $scope): bool
     {
@@ -289,16 +300,17 @@ final class QueryAnalyzer
     }
 
     /**
-     * Returns the calls that follow `find()` of a model in the chain by their lowercase names, or `null` when the chain
-     * starts with anything else, or when `find()` itself or a method of the user's query class may set up the query in
-     * any way. The last call of a method comes first.
+     * Returns the calls that follow `find()` of a model or a method of `trustedActiveQueryMethods` in the chain by their
+     * lowercase names, or `null` when the chain starts with anything else, or when that method itself or one of the
+     * user's query class may set up the query in any way. The last call of a method comes first.
      *
      * @return array<string, non-empty-list<MethodCall>>|null
      */
     public function findCallsAfterFind(Expr $query, Scope $scope): ?array
     {
         $calls = [];
-        while ($query instanceof MethodCall && $query->name instanceof Identifier) {
+        $root = $this->getChainRoot($query, $scope);
+        while ($query !== $root && $query instanceof MethodCall && $query->name instanceof Identifier) {
             $methodName = $query->name->toLowerString();
             if (!$this->isYiiMethod($scope->getType($query->var), $methodName, $scope)) {
                 return null;
@@ -308,7 +320,7 @@ final class QueryAnalyzer
             $query = $query->var;
         }
 
-        $modelClass = $this->resolveFindClass($query, $scope);
+        $modelClass = $this->resolveFindClass($query, $scope) ?? $this->resolveTrustedQueryModel($query, $scope);
 
         return $modelClass !== null && $this->hasPlainFind($modelClass, $scope) ? $calls : null;
     }
@@ -382,6 +394,88 @@ final class QueryAnalyzer
         }
 
         return (new ObjectType($className))->getClassReflection();
+    }
+
+    /**
+     * Returns the model of the query that the call of a method of `trustedActiveQueryMethods` creates, or `null` when
+     * it isn't such a call, or when the method changes the rows of the query.
+     */
+    private function resolveTrustedQueryModel(Expr $expr, Scope $scope): ?ClassReflection
+    {
+        $method = $this->findTrustedQueryMethod($expr, $scope);
+        if ($method === null) {
+            return null;
+        }
+
+        // The body isn't always readable, e.g. of an abstract method, so that the parameter vouches for the rest
+        $returnExpr = $this->classNodeFinder->findSingleReturnExpression($method['class'], $method['name']);
+        if ($this->canChangeRows($this->getChainMethodNames($returnExpr))) {
+            return null;
+        }
+
+        return $this->activeRecordRelationAnalyzer->resolveQueryModelClass($scope->getType($expr));
+    }
+
+    /**
+     * Returns the method of `trustedActiveQueryMethods` that the expression calls, with the class that declares it.
+     *
+     * @return array{class: ClassReflection, name: string}|null
+     */
+    private function findTrustedQueryMethod(Expr $expr, Scope $scope): ?array
+    {
+        if (!$expr instanceof MethodCall && !$expr instanceof StaticCall) {
+            return null;
+        }
+
+        if (!$expr->name instanceof Identifier) {
+            return null;
+        }
+
+        if ($expr instanceof MethodCall) {
+            $objectType = $scope->getType($expr->var);
+        } else {
+            $objectType = $expr->class instanceof Name
+                ? $scope->resolveTypeByName($expr->class)
+                : $scope->getType($expr->class);
+        }
+
+        $classReflections = $objectType->getObjectClassReflections();
+        $methodName = $expr->name->toString();
+        if (count($classReflections) !== 1 || !$classReflections[0]->hasNativeMethod($methodName)) {
+            return null;
+        }
+
+        if (!$this->trustedQueryMethodMatcher->isTrustedQueryMethod($classReflections[0], $methodName)) {
+            return null;
+        }
+
+        return [
+            'class' => $classReflections[0]->getNativeMethod($methodName)->getDeclaringClass(),
+            'name' => $methodName,
+        ];
+    }
+
+    /**
+     * @return list<string> the lowercase names of the methods in the chain of calls, the last call first
+     */
+    private function getChainMethodNames(?Expr $expr): array
+    {
+        $methodNames = [];
+        while ($expr instanceof MethodCall && $expr->name instanceof Identifier) {
+            $methodNames[] = $expr->name->toLowerString();
+            $expr = $expr->var;
+        }
+
+        return $methodNames;
+    }
+
+    private function getChainStart(Expr $expr): Expr
+    {
+        while ($expr instanceof MethodCall && $expr->name instanceof Identifier) {
+            $expr = $expr->var;
+        }
+
+        return $expr;
     }
 
     private function isParentFindCall(?Expr $expr): bool

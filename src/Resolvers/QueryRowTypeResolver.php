@@ -23,7 +23,7 @@ use yii\db\ActiveQuery;
 
 /**
  * Resolves the array shape of a row that an `ActiveQuery` returns with `asArray()`, from the chain of calls on `find()`
- * of a model that builds the query.
+ * of a model or a method of `trustedActiveQueryMethods` that builds the query.
  *
  * @internal
  *
@@ -94,7 +94,7 @@ final class QueryRowTypeResolver
             return null;
         }
 
-        $modelQueryType = $scope->getType($this->queryAnalyzer->getChainRoot($query));
+        $modelQueryType = $scope->getType($this->queryAnalyzer->getChainRoot($query, $scope));
         $modelClass = $this->activeRecordRelationAnalyzer->resolveQueryModelClass($modelQueryType);
 
         // A subclass may have other columns and override the getters of the relations
