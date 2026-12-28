@@ -10,7 +10,7 @@
 [![Coverage](https://img.shields.io/codecov/c/github/mspirkov/yii2-phpstan.svg?branch=main&style=for-the-badge&logo=codecov&logoColor=white&label=Coverage)](https://codecov.io/github/mspirkov/yii2-phpstan)
 [![PHPStan Level Max](https://img.shields.io/badge/Max-7A86B8.svg?style=for-the-badge&label=PHPStan%20Level)](https://github.com/mspirkov/yii2-phpstan/blob/main/phpstan.dist.neon)
 
-[PHPStan](https://phpstan.org) extension for [Yii2](https://github.com/yiisoft/yii2) with type inference and framework-specific rules. It resolves the types of `Yii::$app` components, the DI container and behaviors from your application configs and code, and finds mistakes in model rules, widget options, ActiveRecord queries and views.
+[PHPStan](https://phpstan.org) extension for [Yii2](https://github.com/yiisoft/yii2) with type inference and framework-specific rules. It resolves the types of `Yii::$app` components, the DI container, behaviors, `ActiveQuery` results and `ArrayHelper` calls from your application configs and code, and finds mistakes in model rules, widget options, ActiveRecord queries and views.
 
 ## Support
 

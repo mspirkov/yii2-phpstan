@@ -1,6 +1,6 @@
 # yii2-phpstan
 
-A PHPStan extension for Yii2: custom rules that check Yii2-specific patterns, plus type extensions that resolve types from the user's application configs (see [README.md](README.md) for the user-facing catalogue of rules and type extensions, and [docs/](docs) for the description of each). This file is about the codebase itself — how it's organized and how to extend it correctly.
+A PHPStan extension for Yii2: custom rules that check Yii2-specific patterns, plus type extensions that resolve types from the user's application configs and code (see [README.md](README.md) for the user-facing catalogue of rules and type extensions, and [docs/](docs) for the description of each). This file is about the codebase itself — how it's organized and how to extend it correctly.
 
 ## Layout
 

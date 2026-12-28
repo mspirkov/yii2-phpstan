@@ -1,6 +1,6 @@
 {
     "name": "mspirkov/yii2-phpstan",
-    "description": "PHPStan extension for Yii2: type inference for Yii::$app, DI container and behaviors, plus validation and code quality rules",
+    "description": "PHPStan extension for Yii2: type inference for Yii::$app, DI container, behaviors, ActiveQuery and ArrayHelper, plus validation and code quality rules",
     "keywords": [
         "yii",
         "yii2",
