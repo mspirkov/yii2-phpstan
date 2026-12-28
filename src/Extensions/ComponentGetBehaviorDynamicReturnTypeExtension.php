@@ -68,7 +68,7 @@ final class ComponentGetBehaviorDynamicReturnTypeExtension implements DynamicMet
 
         $types = [];
         foreach (TypeUtils::flattenTypes(TypeCombinator::removeNull($scope->getType($methodCall->var))) as $componentType) {
-            $type = $this->findBehaviorType($componentType, $name);
+            $type = $this->findBehaviorType($componentType, $name, $scope);
             if ($type === null) {
                 return null;
             }
@@ -82,7 +82,7 @@ final class ComponentGetBehaviorDynamicReturnTypeExtension implements DynamicMet
         return TypeCombinator::union(...$types);
     }
 
-    private function findBehaviorType(Type $componentType, string $name): ?Type
+    private function findBehaviorType(Type $componentType, string $name, Scope $scope): ?Type
     {
         // A behavior attached or detached under the name replaces the one `behaviors()` declares
         $componentWithBehaviors = ComponentWithBehaviorsType::findIn($componentType);
@@ -93,7 +93,9 @@ final class ComponentGetBehaviorDynamicReturnTypeExtension implements DynamicMet
 
         $component = $this->expressionTypeAnalyzer->getSingleClassReflectionOfType($componentType, Component::class);
 
-        return $component === null ? null : $this->componentBehaviorAnalyzer->findDeclaredBehaviorType($component, $name);
+        $analyzer = $this->componentBehaviorAnalyzer;
+
+        return $component === null ? null : $analyzer->findDeclaredBehaviorType($component, $name, $scope);
     }
 
     /**

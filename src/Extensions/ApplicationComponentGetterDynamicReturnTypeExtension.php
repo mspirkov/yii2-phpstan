@@ -50,12 +50,8 @@ final class ApplicationComponentGetterDynamicReturnTypeExtension implements Dyna
 
     public function isMethodSupported(MethodReflection $methodReflection): bool
     {
-        $getter = $this->componentGetterResolver->resolve(
-            $methodReflection->getDeclaringClass(),
-            $methodReflection->getName()
-        );
-
-        return $getter !== null;
+        // Whether the method is a getter depends on its body, which can only be tracked with the scope of the call
+        return $methodReflection->getDeclaringClass()->hasNativeMethod($methodReflection->getName());
     }
 
     public function getTypeFromMethodCall(
@@ -92,7 +88,7 @@ final class ApplicationComponentGetterDynamicReturnTypeExtension implements Dyna
 
     private function resolveGetterType(ClassReflection $classReflection, string $methodName, Scope $scope): ?Type
     {
-        $getter = $this->componentGetterResolver->resolve($classReflection, $methodName);
+        $getter = $this->componentGetterResolver->resolve($classReflection, $methodName, $scope);
         if ($getter === null) {
             return null;
         }

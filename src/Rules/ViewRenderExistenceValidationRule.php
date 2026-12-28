@@ -65,7 +65,7 @@ final class ViewRenderExistenceValidationRule implements Rule
         }
 
         // With no current view file to resolve a relative view against, only `@alias/...` and `//...` are checked
-        $problem = $this->viewFileAnalyzer->findRenderedViewProblem(null, $view, $scope->getFile());
+        $problem = $this->viewFileAnalyzer->findRenderedViewProblem(null, $view, $scope);
         if ($problem === null) {
             return [];
         }

@@ -9,6 +9,8 @@ use MSpirkov\Yii2\PHPStan\Analyzers\ActiveRecordRelationAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\YiiAppAnalyzer;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
+use MSpirkov\Yii2\PHPStan\Finders\ReferencedClassFinder;
+use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\PropertyFetch;
@@ -45,6 +47,10 @@ final class DbConnectionComponentResolver
 
     private ExpressionValueResolver $expressionValueResolver;
 
+    private FileDependencyTracker $fileDependencyTracker;
+
+    private ReferencedClassFinder $referencedClassFinder;
+
     private ReflectionProvider $reflectionProvider;
 
     private YiiAppAnalyzer $yiiAppAnalyzer;
@@ -52,12 +58,17 @@ final class DbConnectionComponentResolver
     /** @var array<string, string|null> by the class that declares `getDb()` */
     private array $resolvedDeclarations = [];
 
+    /** @var array<string, array<string, string>> the classes that the declarations refer to, by the same keys */
+    private array $referencedClasses = [];
+
     public function __construct(
         ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer,
         ClassNodeFinder $classNodeFinder,
         ComponentGetterResolver $componentGetterResolver,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
+        FileDependencyTracker $fileDependencyTracker,
+        ReferencedClassFinder $referencedClassFinder,
         ReflectionProvider $reflectionProvider,
         YiiAppAnalyzer $yiiAppAnalyzer
     ) {
@@ -66,6 +77,8 @@ final class DbConnectionComponentResolver
         $this->componentGetterResolver = $componentGetterResolver;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
+        $this->fileDependencyTracker = $fileDependencyTracker;
+        $this->referencedClassFinder = $referencedClassFinder;
         $this->reflectionProvider = $reflectionProvider;
         $this->yiiAppAnalyzer = $yiiAppAnalyzer;
     }
@@ -94,7 +107,7 @@ final class DbConnectionComponentResolver
         $ids = [];
         $modelType = $this->activeRecordRelationAnalyzer->getQueryModelType($queryType);
         foreach ($modelType->getObjectClassReflections() as $modelClass) {
-            $ids[] = $this->resolveModel($modelClass);
+            $ids[] = $this->resolveModel($modelClass, $scope);
         }
 
         return $ids;
@@ -110,14 +123,15 @@ final class DbConnectionComponentResolver
         return $this->resolveComponentId(
             $expr,
             fn(Expr $var): bool => $this->yiiAppAnalyzer->isPropertyFetch($var, $scope),
-            fn(Expr $id): ?string => $this->expressionValueResolver->getSingleStringValue($id, $scope)
+            fn(Expr $id): ?string => $this->expressionValueResolver->getSingleStringValue($id, $scope),
+            $scope
         );
     }
 
     /**
      * Resolves the component that `getDb()` of the model returns.
      */
-    public function resolveModel(ClassReflection $classReflection): ?string
+    public function resolveModel(ClassReflection $classReflection, Scope $scope): ?string
     {
         if (!$this->expressionTypeAnalyzer->isClassReflectionOf($classReflection, ActiveRecord::class)) {
             return null;
@@ -128,11 +142,21 @@ final class DbConnectionComponentResolver
             return null;
         }
 
+        $this->fileDependencyTracker->trackMethod($classReflection, self::METHOD_GET_DB, $scope);
         $declaringClass = $classReflection->getNativeMethod(self::METHOD_GET_DB)->getDeclaringClass();
         $key = $declaringClass->getName();
         if (!array_key_exists($key, $this->resolvedDeclarations)) {
-            $this->resolvedDeclarations[$key] = $this->resolveDeclaration($declaringClass);
+            $expr = $this->classNodeFinder->findSingleReturnExpression($declaringClass, self::METHOD_GET_DB);
+            $this->resolvedDeclarations[$key] = $expr === null
+                ? null
+                : $this->resolveReturnExpression($expr, $declaringClass, $scope);
+
+            $this->referencedClasses[$key] = $expr === null
+                ? []
+                : $this->referencedClassFinder->find([$expr], $declaringClass);
         }
+
+        $this->fileDependencyTracker->trackReferencedClasses($this->referencedClasses[$key], $scope);
 
         return $this->resolvedDeclarations[$key];
     }
@@ -149,22 +173,18 @@ final class DbConnectionComponentResolver
 
         $classReflections = $scope->resolveTypeByName($call->class)->getObjectClassReflections();
 
-        return count($classReflections) === 1 ? $this->resolveModel($classReflections[0]) : null;
+        return count($classReflections) === 1 ? $this->resolveModel($classReflections[0], $scope) : null;
     }
 
-    private function resolveDeclaration(ClassReflection $declaringClass): ?string
+    private function resolveReturnExpression(Expr $expr, ClassReflection $declaringClass, Scope $scope): ?string
     {
-        $expr = $this->classNodeFinder->findSingleReturnExpression($declaringClass, self::METHOD_GET_DB);
-        if ($expr === null) {
-            return null;
-        }
-
         $context = InitializerExprContext::fromClassReflection($declaringClass);
 
         return $this->resolveComponentId(
             $expr,
             fn(Expr $var): bool => $this->yiiAppAnalyzer->findYiiClassName($var) !== null,
-            fn(Expr $id): ?string => $this->expressionValueResolver->getSingleInitializerStringValue($id, $context)
+            fn(Expr $id): ?string => $this->expressionValueResolver->getSingleInitializerStringValue($id, $context),
+            $scope
         );
     }
 
@@ -174,8 +194,12 @@ final class DbConnectionComponentResolver
      * @param Closure(Expr): bool $isApplication
      * @param Closure(Expr): ?string $getStringValue
      */
-    private function resolveComponentId(Expr $expr, Closure $isApplication, Closure $getStringValue): ?string
-    {
+    private function resolveComponentId(
+        Expr $expr,
+        Closure $isApplication,
+        Closure $getStringValue,
+        Scope $scope
+    ): ?string {
         if (!$expr instanceof PropertyFetch && !$expr instanceof MethodCall) {
             return null;
         }
@@ -189,7 +213,7 @@ final class DbConnectionComponentResolver
         }
 
         if ($expr->name->toLowerString() !== self::METHOD_GET) {
-            return $this->resolveApplicationGetter($expr->name->toString());
+            return $this->resolveApplicationGetter($expr->name->toString(), $scope);
         }
 
         // `get(...)` creates a closure instead of returning the component
@@ -198,10 +222,10 @@ final class DbConnectionComponentResolver
         return $idArg === null ? null : $getStringValue($idArg->value);
     }
 
-    private function resolveApplicationGetter(string $methodName): ?string
+    private function resolveApplicationGetter(string $methodName, Scope $scope): ?string
     {
         $applicationReflection = $this->reflectionProvider->getClass(Application::class);
-        $getter = $this->componentGetterResolver->resolve($applicationReflection, $methodName);
+        $getter = $this->componentGetterResolver->resolve($applicationReflection, $methodName, $scope);
 
         return $getter['id'] ?? null;
     }

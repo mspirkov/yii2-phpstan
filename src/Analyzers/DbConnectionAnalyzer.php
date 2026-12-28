@@ -172,7 +172,9 @@ final class DbConnectionAnalyzer
      */
     public function resolveModelConnection(ClassReflection $modelClass, Scope $scope): array
     {
-        return $this->resolveComponentId($this->dbConnectionComponentResolver->resolveModel($modelClass), $scope);
+        $componentId = $this->dbConnectionComponentResolver->resolveModel($modelClass, $scope);
+
+        return $this->resolveComponentId($componentId, $scope);
     }
 
     /**

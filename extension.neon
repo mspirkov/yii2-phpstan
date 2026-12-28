@@ -618,6 +618,8 @@ services:
 	-
 		class: MSpirkov\Yii2\PHPStan\Finders\NextStatementFinder
 	-
+		class: MSpirkov\Yii2\PHPStan\Finders\ReferencedClassFinder
+	-
 		class: MSpirkov\Yii2\PHPStan\Visitors\MethodReturnExpressionVisitor
 	-
 		class: MSpirkov\Yii2\PHPStan\Visitors\NextStatementVisitor
@@ -653,6 +655,8 @@ services:
 		class: MSpirkov\Yii2\PHPStan\Resolvers\QueryRelationResolver
 	-
 		class: MSpirkov\Yii2\PHPStan\Resolvers\QueryRowTypeResolver
+	-
+		class: MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker
 	-
 		class: MSpirkov\Yii2\PHPStan\Providers\ApplicationConfigProvider
 		arguments:

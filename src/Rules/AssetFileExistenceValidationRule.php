@@ -8,6 +8,7 @@ use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
 use MSpirkov\Yii2\PHPStan\Resolvers\AliasResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
+use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
@@ -39,14 +40,18 @@ final class AssetFileExistenceValidationRule implements Rule
 
     private ExpressionValueResolver $expressionValueResolver;
 
+    private FileDependencyTracker $fileDependencyTracker;
+
     public function __construct(
         AliasResolver $aliasResolver,
         ClassNodeFinder $classNodeFinder,
-        ExpressionValueResolver $expressionValueResolver
+        ExpressionValueResolver $expressionValueResolver,
+        FileDependencyTracker $fileDependencyTracker
     ) {
         $this->aliasResolver = $aliasResolver;
         $this->classNodeFinder = $classNodeFinder;
         $this->expressionValueResolver = $expressionValueResolver;
+        $this->fileDependencyTracker = $fileDependencyTracker;
     }
 
     public function getNodeType(): string
@@ -64,12 +69,12 @@ final class AssetFileExistenceValidationRule implements Rule
             return [];
         }
 
-        $directory = $this->findDirectory($bundle);
+        $directory = $this->findDirectory($bundle, $scope);
         if ($directory === null) {
             return [];
         }
 
-        $files = $this->findLocalFiles($bundle, $directory['line']);
+        $files = $this->findLocalFiles($bundle, $directory['line'], $scope);
         if ($files === []) {
             return [];
         }
@@ -79,7 +84,7 @@ final class AssetFileExistenceValidationRule implements Rule
             // An inherited directory has no line in this file, so the error goes on the first file this class lists
             $line = $directory['line'] ?? $files[0]['line'];
 
-            return $this->checkAliasedFiles($files, $path, $line, $scope->getFile());
+            return $this->checkAliasedFiles($files, $path, $line, $scope);
         }
 
         // A relative directory is resolved against the working directory at runtime, which isn't known here
@@ -87,7 +92,7 @@ final class AssetFileExistenceValidationRule implements Rule
             return [];
         }
 
-        return $this->checkFiles($files, rtrim($path, '/\\'), null);
+        return $this->checkFiles($files, rtrim($path, '/\\'), null, $scope);
     }
 
     /**
@@ -98,9 +103,9 @@ final class AssetFileExistenceValidationRule implements Rule
      *
      * @return list<IdentifierRuleError>
      */
-    private function checkAliasedFiles(array $files, string $path, int $line, string $file): array
+    private function checkAliasedFiles(array $files, string $path, int $line, Scope $scope): array
     {
-        $resolution = $this->aliasResolver->resolve($path, $file);
+        $resolution = $this->aliasResolver->resolve($path, $scope->getFile());
         if ($resolution === null) {
             return [
                 ErrorFactory::create(
@@ -121,7 +126,8 @@ final class AssetFileExistenceValidationRule implements Rule
             sprintf(
                 'The asset path is built from the "%s" alias set in the "mspirkovYii2.aliases" parameter. It may point to the wrong directory.',
                 $resolution['alias']
-            )
+            ),
+            $scope
         );
     }
 
@@ -130,11 +136,12 @@ final class AssetFileExistenceValidationRule implements Rule
      *
      * @return list<IdentifierRuleError>
      */
-    private function checkFiles(array $files, string $directory, ?string $tip): array
+    private function checkFiles(array $files, string $directory, ?string $tip, Scope $scope): array
     {
         $errors = [];
         foreach ($files as $file) {
             $path = $directory . '/' . $file['file'];
+            $this->fileDependencyTracker->trackFile($path, $scope);
             if (is_file($path)) {
                 continue;
             }
@@ -159,11 +166,11 @@ final class AssetFileExistenceValidationRule implements Rule
      *
      * @return array{path: string, line: int|null}|null `line` when this class declares the directory
      */
-    private function findDirectory(ClassReflection $bundle): ?array
+    private function findDirectory(ClassReflection $bundle, Scope $scope): ?array
     {
-        $sourcePath = $this->findPath($bundle, 'sourcePath');
-        $basePath = $this->findPath($bundle, 'basePath');
-        $baseUrl = $this->findPath($bundle, 'baseUrl');
+        $sourcePath = $this->findPath($bundle, 'sourcePath', $scope);
+        $basePath = $this->findPath($bundle, 'basePath', $scope);
+        $baseUrl = $this->findPath($bundle, 'baseUrl', $scope);
         if ($sourcePath === null || $basePath === null || $baseUrl === null) {
             return null;
         }
@@ -191,9 +198,9 @@ final class AssetFileExistenceValidationRule implements Rule
      *
      * @return array{path: string|null, line: int|null}|null `null` when the value isn't known statically
      */
-    private function findPath(ClassReflection $bundle, string $propertyName): ?array
+    private function findPath(ClassReflection $bundle, string $propertyName, Scope $scope): ?array
     {
-        $declaration = $this->findDeclaration($bundle, $propertyName);
+        $declaration = $this->findDeclaration($bundle, $propertyName, $scope);
         if ($declaration === null) {
             return null;
         }
@@ -214,11 +221,11 @@ final class AssetFileExistenceValidationRule implements Rule
     /**
      * @return list<array{file: string, line: int}>
      */
-    private function findLocalFiles(ClassReflection $bundle, ?int $directoryLine): array
+    private function findLocalFiles(ClassReflection $bundle, ?int $directoryLine, Scope $scope): array
     {
         $files = [];
         foreach (self::FILE_PROPERTIES as $propertyName) {
-            $declaration = $this->findDeclaration($bundle, $propertyName);
+            $declaration = $this->findDeclaration($bundle, $propertyName, $scope);
             if ($declaration === null || !$declaration['default'] instanceof Array_) {
                 continue;
             }
@@ -277,8 +284,9 @@ final class AssetFileExistenceValidationRule implements Rule
      *
      * @return array{default: Expr|null, context: InitializerExprContext, declared: bool}|null
      */
-    private function findDeclaration(ClassReflection $bundle, string $propertyName): ?array
+    private function findDeclaration(ClassReflection $bundle, string $propertyName, Scope $scope): ?array
     {
+        $this->fileDependencyTracker->trackProperty($bundle, $propertyName, $scope);
         $declaringClass = $bundle->getNativeProperty($propertyName)->getDeclaringClass();
         $property = $this->classNodeFinder->findProperty($declaringClass, $propertyName);
         if ($property === null) {

@@ -9,6 +9,7 @@ use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\QueryMethodAnalyzer;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
+use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
@@ -59,6 +60,8 @@ final class QueryRelationResolver
 
     private ExpressionValueResolver $expressionValueResolver;
 
+    private FileDependencyTracker $fileDependencyTracker;
+
     private QueryMethodAnalyzer $queryMethodAnalyzer;
 
     private ReflectionProvider $reflectionProvider;
@@ -69,6 +72,7 @@ final class QueryRelationResolver
         ClassNodeFinder $classNodeFinder,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
+        FileDependencyTracker $fileDependencyTracker,
         QueryMethodAnalyzer $queryMethodAnalyzer,
         ReflectionProvider $reflectionProvider
     ) {
@@ -77,6 +81,7 @@ final class QueryRelationResolver
         $this->classNodeFinder = $classNodeFinder;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
+        $this->fileDependencyTracker = $fileDependencyTracker;
         $this->queryMethodAnalyzer = $queryMethodAnalyzer;
         $this->reflectionProvider = $reflectionProvider;
     }
@@ -146,6 +151,7 @@ final class QueryRelationResolver
             return null;
         }
 
+        $this->fileDependencyTracker->trackMethod($modelClass, $getterName, $scope);
         $declaringClass = $modelClass->getNativeMethod($getterName)->getDeclaringClass();
         $expr = $this->classNodeFinder->findSingleReturnExpression($declaringClass, $getterName);
 
