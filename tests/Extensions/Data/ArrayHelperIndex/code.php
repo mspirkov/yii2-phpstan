@@ -131,8 +131,7 @@ function groups(
     );
 
     assertType(
-        'non-empty-array<string, non-empty-array<int, non-empty-array<'
-            . "'id'|'type'|int<0, max>, array{id: int, type: string}|int|string>>>",
+        "non-empty-array<string, non-empty-array<int, non-empty-array<'id'|'type'|int<0, max>, array{id: int, type: string}|int|string>>>",
         ArrayHelper::index($nonEmpty, null, $optionalGroups)
     );
 }
