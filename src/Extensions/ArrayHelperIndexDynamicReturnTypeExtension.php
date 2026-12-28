@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Extensions;
 
+use Closure;
 use MSpirkov\Yii2\PHPStan\Analyzers\ArrayHelperAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Factories\TypeFactory;
@@ -109,7 +110,8 @@ final class ArrayHelperIndexDynamicReturnTypeExtension implements DynamicStaticM
     }
 
     /**
-     * The groups that the argument may pass, a list for each of its possible values, or `null` when they can't be told.
+     * The groups that the argument may pass, a list for each of its possible values, or `null` when they can't be told
+     * or differ in number.
      *
      * @return list<list<Type>>|null
      */
@@ -119,6 +121,13 @@ final class ArrayHelperIndexDynamicReturnTypeExtension implements DynamicStaticM
 
         // An array shape with optional keys is flattened into the shapes with and without them
         foreach (TypeUtils::flattenTypes($groupsType) as $memberType) {
+            // PHPStan doesn't tell what a `Closure` without a signature is cast to
+            if ($this->expressionTypeAnalyzer->isTypeOf($memberType, Closure::class)) {
+                $groupLists[] = [$memberType];
+
+                continue;
+            }
+
             // `index()` casts the argument to an array, so a single group and `null` are allowed as well
             $shapes = $memberType->toArray()->getConstantArrays();
             if ($shapes === []) {
@@ -132,6 +141,11 @@ final class ArrayHelperIndexDynamicReturnTypeExtension implements DynamicStaticM
 
                 $groupLists[] = array_values($shape->getValueTypes());
             }
+        }
+
+        // PHPStan merges arrays of different depths into one whose values are both elements and groups
+        if (count(array_unique(array_map('count', $groupLists))) > 1) {
+            return null;
         }
 
         return $groupLists;

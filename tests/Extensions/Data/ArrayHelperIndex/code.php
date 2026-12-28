@@ -77,8 +77,7 @@ function castKeys(array $rows): void
  * @param non-empty-list<array{id: int, type: string}> $nonEmpty
  * @param list<Item> $items
  * @param Closure(Item): string $closure
- * @param 'type'|null $nullableGroup
- * @param array{0: 'type', 1?: 'id'} $optionalGroups
+ * @param 'type'|array{'id'} $unionGroup
  * @param 'id'|null $nullableKey
  */
 function groups(
@@ -86,8 +85,7 @@ function groups(
     array $nonEmpty,
     array $items,
     Closure $closure,
-    ?string $nullableGroup,
-    array $optionalGroups,
+    $unionGroup,
     ?string $nullableKey
 ): void {
     assertType(
@@ -126,13 +124,8 @@ function groups(
     );
 
     assertType(
-        "non-empty-array<int|string, non-empty-array<'id'|'type'|int, array{id: int, type: string}|int|string>>",
-        ArrayHelper::index($nonEmpty, 'id', $nullableGroup)
-    );
-
-    assertType(
-        "non-empty-array<string, non-empty-array<int, non-empty-array<'id'|'type'|int<0, max>, array{id: int, type: string}|int|string>>>",
-        ArrayHelper::index($nonEmpty, null, $optionalGroups)
+        'non-empty-array<int|string, non-empty-array<int, array{id: int, type: string}>>',
+        ArrayHelper::index($nonEmpty, 'id', $unionGroup)
     );
 }
 
@@ -140,13 +133,18 @@ function groups(
  * @param list<array{id: int, object: Item}> $rows
  * @param list<mixed> $mixedRows
  */
-function unresolvedParts(array $rows, array $mixedRows, string $name): void
+function unresolvedParts(array $rows, array $mixedRows, string $name, Closure $closure): void
 {
     assertType('array<array{id: int, object: ' . Item::class . '}>', ArrayHelper::index($rows, $name));
     assertType('array<array{id: int, object: ' . Item::class . '}>', ArrayHelper::index($rows, 'object'));
     assertType(
         'array<non-empty-array<int, array{id: int, object: ' . Item::class . '}>>',
         ArrayHelper::index($rows, 'id', $name)
+    );
+
+    assertType(
+        'array<non-empty-array<int, array{id: int, object: ' . Item::class . '}>>',
+        ArrayHelper::index($rows, 'id', $closure)
     );
 
     assertType('array<mixed>', ArrayHelper::index($mixedRows, 'id'));
@@ -158,6 +156,8 @@ function unresolvedParts(array $rows, array $mixedRows, string $name): void
  * @param ArrayObject<int, array{id: int}> $object
  * @param list<string> $groups
  * @param array{'id', ...<int, string>} $unsealedGroups
+ * @param 'id'|null $nullableGroup
+ * @param array{0: 'id', 1?: 'id'} $optionalGroups
  * @param class-string<ArrayHelper> $helper
  * @param never $never
  */
@@ -168,6 +168,8 @@ function skipped(
     $mixed,
     array $groups,
     array $unsealedGroups,
+    ?string $nullableGroup,
+    array $optionalGroups,
     string $helper,
     $never
 ): void {
@@ -180,6 +182,8 @@ function skipped(
     assertType('array', ArrayHelper::index($rows, 'id', $groups));
     assertType('array', ArrayHelper::index($rows, 'id', $unsealedGroups));
     assertType('array', ArrayHelper::index($rows, 'id', $mixed));
+    assertType('array', ArrayHelper::index($rows, 'id', $nullableGroup));
+    assertType('array', ArrayHelper::index($rows, 'id', $optionalGroups));
     assertType('array', IndexArrayHelper::index($rows, 'id'));
     assertType('array', GetValueArrayHelper::index($rows, 'id'));
     assertType('array', $helper::index($rows, 'id'));
