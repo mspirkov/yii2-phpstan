@@ -7,10 +7,10 @@ Starting with 1.0.0, `mspirkov/yii2-phpstan` follows [Semantic Versioning](https
 Only the following is covered by this promise:
 
 - `extension.neon`, included by [`phpstan/extension-installer`](https://github.com/phpstan/extension-installer) or by its path `vendor/mspirkov/yii2-phpstan/extension.neon`.
-- The parameters under `parameters.mspirkovYii2`, described in [README.md](README.md#configuration), including the `enabled` parameter of every rule: their names and the shape of the values they accept.
+- The parameters under `parameters.mspirkovYii2`, described in [docs/configuration.md](docs/configuration.md), including the `enabled` parameter of every rule: their names and the shape of the values they accept.
 - The name of every rule listed in [README.md](README.md#rules-at-a-glance), such as `noDirectSuperglobals`, and the group it belongs to, which decides whether `enableValidationRules` switches it.
 - The error identifier of every rule: `mspirkovYii2.` followed by the rule's name, such as `mspirkovYii2.noDirectSuperglobals`, used in `ignoreErrors`, in `@phpstan-ignore` comments and in the baseline.
-- The type extensions described in [README.md](README.md#type-extensions): what each of them resolves.
+- The type extensions described in [docs/type-extensions.md](docs/type-extensions.md): what each of them resolves.
 - The versions of PHP, Yii2 and PHPStan the package supports, as declared in `composer.json` (see [Supported versions](#supported-versions)).
 
 ## Internal code
@@ -49,7 +49,7 @@ Raising a minimum version doesn't break an existing project: Composer won't inst
 
 ## Deprecations
 
-Before a rule or a parameter is renamed or removed in a major version, it's deprecated in a minor version first: marked as deprecated in [README.md](README.md), with what to use instead, and mentioned in the release notes. A deprecated rule or parameter keeps working until the next major version. Renaming a rule renames its error identifier too, and [UPGRADE.md](UPGRADE.md) describes what to change for each major version.
+Before a rule or a parameter is renamed or removed in a major version, it's deprecated in a minor version first: marked as deprecated in [README.md](README.md) and [docs](docs), with what to use instead, and mentioned in the release notes. A deprecated rule or parameter keeps working until the next major version. Renaming a rule renames its error identifier too, and [UPGRADE.md](UPGRADE.md) describes what to change for each major version.
 
 ## Analysis results
 
