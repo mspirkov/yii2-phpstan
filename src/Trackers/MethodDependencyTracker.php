@@ -39,4 +39,16 @@ final class MethodDependencyTracker
             }
         }
     }
+
+    /**
+     * Tracks the method like `track()`, along with the methods of the parent classes that it overrides, for a result
+     * that follows `parent::<method>()`.
+     */
+    public function trackWithParents(ClassReflection $classReflection, string $methodName, Scope $scope): void
+    {
+        while ($classReflection !== null && $classReflection->hasNativeMethod($methodName)) {
+            $this->track($classReflection, $methodName, $scope);
+            $classReflection = $classReflection->getNativeMethod($methodName)->getDeclaringClass()->getParentClass();
+        }
+    }
 }

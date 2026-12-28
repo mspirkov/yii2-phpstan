@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
 use MSpirkov\Yii2\PHPStan\Resolvers\ConfigMethodArrayResolver;
+use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 
 /**
@@ -32,13 +33,13 @@ final class ControllerActionAnalyzer
     /**
      * @return bool|null `null` when the `actions()` map can't be resolved statically, so the answer is unknown
      */
-    public function hasAction(ClassReflection $controller, string $actionId): ?bool
+    public function hasAction(ClassReflection $controller, string $actionId, Scope $scope): ?bool
     {
         if ($this->hasInlineAction($controller, $actionId)) {
             return true;
         }
 
-        $actionMaps = $this->configMethodArrayResolver->resolve($controller, 'actions');
+        $actionMaps = $this->configMethodArrayResolver->resolve($controller, 'actions', $scope);
         if ($actionMaps === null) {
             return null;
         }

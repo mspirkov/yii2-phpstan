@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
 use MSpirkov\Yii2\PHPStan\Resolvers\ConfigMethodArrayResolver;
+use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Type\Generic\GenericObjectType;
 use PHPStan\Type\ObjectType;
@@ -39,9 +40,9 @@ final class ComponentBehaviorAnalyzer
      * component doesn't show it, e.g. in `init()`. `null` when it isn't declared, since it can still be attached in
      * other ways, e.g. by an `as <name>` config key, or when `behaviors()` can't be resolved statically.
      */
-    public function findDeclaredBehaviorType(ClassReflection $component, string $name): ?Type
+    public function findDeclaredBehaviorType(ClassReflection $component, string $name, Scope $scope): ?Type
     {
-        $behaviorArrays = $this->configMethodArrayResolver->resolve($component, 'behaviors');
+        $behaviorArrays = $this->configMethodArrayResolver->resolve($component, 'behaviors', $scope);
         if ($behaviorArrays === null) {
             return null;
         }
@@ -66,10 +67,10 @@ final class ComponentBehaviorAnalyzer
     /**
      * @return list<string> the names `behaviors()` can declare, none when it can't be resolved statically
      */
-    public function getDeclaredBehaviorNames(ClassReflection $component): array
+    public function getDeclaredBehaviorNames(ClassReflection $component, Scope $scope): array
     {
         $names = [];
-        foreach ($this->configMethodArrayResolver->resolve($component, 'behaviors') ?? [] as $behaviors) {
+        foreach ($this->configMethodArrayResolver->resolve($component, 'behaviors', $scope) ?? [] as $behaviors) {
             foreach (array_keys($behaviors) as $name) {
                 if (is_string($name)) {
                     $names[$name] = true;

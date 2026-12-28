@@ -5,17 +5,24 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Tests\Trackers;
 
 use MSpirkov\Yii2\PHPStan\Resolvers\ComponentGetterResolver;
+use MSpirkov\Yii2\PHPStan\Resolvers\ConfigMethodArrayResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\DbConnectionComponentResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\QueryRelationResolver;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\Article;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryCount\GetPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\Application\ShopApplication;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ComponentGetBehavior\MergedPost;
+use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ComponentGetBehavior\Post;
 use MSpirkov\Yii2\PHPStan\Trackers\MethodDependencyTracker;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Testing\PHPStanTestCase;
 use ReflectionClass;
 use yii\base\Application as BaseApplication;
+use yii\base\Component;
+use yii\base\Model;
+use yii\db\ActiveRecord;
+use yii\db\BaseActiveRecord;
 use yii\web\Application;
 
 final class MethodDependencyTrackerTest extends PHPStanTestCase
@@ -68,6 +75,19 @@ final class MethodDependencyTrackerTest extends PHPStanTestCase
         $resolver->resolveGetter($this->getClass(Article::class), 'author', $this->createScope());
 
         $this->assertTrackedClasses([Article::class]);
+    }
+
+    public function testConfigMethodIsTrackedWithItsParents(): void
+    {
+        $resolver = self::getContainer()->getByType(ConfigMethodArrayResolver::class);
+        $class = $this->getClass(MergedPost::class);
+
+        // The second result comes from the cache of the resolver, but depends on the same methods
+        $resolver->resolve($class, 'behaviors', $this->createScope());
+        $resolver->resolve($class, 'behaviors', $this->createScope());
+
+        $classNames = [MergedPost::class, Post::class, ActiveRecord::class, BaseActiveRecord::class, Model::class, Component::class];
+        $this->assertTrackedClasses(array_merge($classNames, $classNames));
     }
 
     public static function getAdditionalConfigFiles(): array

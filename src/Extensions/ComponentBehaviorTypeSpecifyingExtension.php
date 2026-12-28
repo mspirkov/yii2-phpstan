@@ -101,7 +101,7 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
                 $node,
                 $scope,
                 $componentWithBehaviors === null ? [] : $componentWithBehaviors->getBehaviors(),
-                $this->getDeclaredBehaviorNames($componentType)
+                $this->getDeclaredBehaviorNames($componentType, $scope)
             );
 
             $typeWithoutBehaviors = ComponentWithBehaviorsType::removeFrom($componentType);
@@ -145,11 +145,13 @@ final class ComponentBehaviorTypeSpecifyingExtension implements MethodTypeSpecif
     /**
      * @return list<string>
      */
-    private function getDeclaredBehaviorNames(Type $componentType): array
+    private function getDeclaredBehaviorNames(Type $componentType, Scope $scope): array
     {
         $component = $this->expressionTypeAnalyzer->getSingleClassReflectionOfType($componentType, Component::class);
 
-        return $component === null ? [] : $this->componentBehaviorAnalyzer->getDeclaredBehaviorNames($component);
+        $analyzer = $this->componentBehaviorAnalyzer;
+
+        return $component === null ? [] : $analyzer->getDeclaredBehaviorNames($component, $scope);
     }
 
     /**

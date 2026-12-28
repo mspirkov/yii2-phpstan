@@ -113,7 +113,7 @@ final class ControllerBehaviorActionsValidationRule implements Rule
         }
 
         if ($this->expressionTypeAnalyzer->isClassNameOf($behaviorClass, VerbFilter::class)) {
-            return $this->validateVerbFilterActions($items['actions'] ?? null, $behaviorClass, $controller);
+            return $this->validateVerbFilterActions($items['actions'] ?? null, $behaviorClass, $controller, $scope);
         }
 
         if (!$this->expressionTypeAnalyzer->isClassNameOf($behaviorClass, ActionFilter::class)) {
@@ -193,7 +193,7 @@ final class ControllerBehaviorActionsValidationRule implements Rule
                 continue;
             }
 
-            $error = $this->checkActionExists($actionId, $reference, $controller, $actionItem);
+            $error = $this->checkActionExists($actionId, $reference, $controller, $actionItem, $scope);
             if ($error !== null) {
                 $errors[] = $error;
             }
@@ -263,7 +263,8 @@ final class ControllerBehaviorActionsValidationRule implements Rule
     private function validateVerbFilterActions(
         ?ArrayItem $actionsItem,
         string $behaviorClass,
-        ClassReflection $controller
+        ClassReflection $controller,
+        Scope $scope
     ): array {
         if ($actionsItem === null || !$actionsItem->value instanceof Array_) {
             return [];
@@ -277,7 +278,7 @@ final class ControllerBehaviorActionsValidationRule implements Rule
                 continue;
             }
 
-            $error = $this->checkActionExists((string) $actionId, $reference, $controller, $item);
+            $error = $this->checkActionExists((string) $actionId, $reference, $controller, $item, $scope);
             if ($error !== null) {
                 $errors[] = $error;
             }
@@ -294,9 +295,10 @@ final class ControllerBehaviorActionsValidationRule implements Rule
         string $actionId,
         string $reference,
         ClassReflection $controller,
-        Node $node
+        Node $node,
+        Scope $scope
     ): ?IdentifierRuleError {
-        if ($this->controllerActionAnalyzer->hasAction($controller, $actionId) !== false) {
+        if ($this->controllerActionAnalyzer->hasAction($controller, $actionId, $scope) !== false) {
             return null;
         }
 

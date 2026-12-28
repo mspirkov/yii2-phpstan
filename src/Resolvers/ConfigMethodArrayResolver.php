@@ -8,6 +8,7 @@ use MSpirkov\Yii2\PHPStan\Analyzers\ArrayHelperAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
 use MSpirkov\Yii2\PHPStan\Finders\MethodReturnExpressionFinder;
+use MSpirkov\Yii2\PHPStan\Trackers\MethodDependencyTracker;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\ArrayItem;
@@ -18,6 +19,7 @@ use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\InitializerExprContext;
 use PHPStan\Reflection\InitializerExprTypeResolver;
@@ -52,6 +54,8 @@ final class ConfigMethodArrayResolver
 
     private InitializerExprTypeResolver $initializerExprTypeResolver;
 
+    private MethodDependencyTracker $methodDependencyTracker;
+
     private ReflectionProvider $reflectionProvider;
 
     private MethodReturnExpressionFinder $returnExpressionFinder;
@@ -64,6 +68,7 @@ final class ConfigMethodArrayResolver
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
         InitializerExprTypeResolver $initializerExprTypeResolver,
+        MethodDependencyTracker $methodDependencyTracker,
         ReflectionProvider $reflectionProvider,
         MethodReturnExpressionFinder $returnExpressionFinder
     ) {
@@ -71,6 +76,7 @@ final class ConfigMethodArrayResolver
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
         $this->initializerExprTypeResolver = $initializerExprTypeResolver;
+        $this->methodDependencyTracker = $methodDependencyTracker;
         $this->reflectionProvider = $reflectionProvider;
         $this->returnExpressionFinder = $returnExpressionFinder;
     }
@@ -79,7 +85,17 @@ final class ConfigMethodArrayResolver
      * @return list<ConfigArray>|null one array of value types by key for each array the method can return, `null` when
      * one of them can't be resolved statically
      */
-    public function resolve(ClassReflection $classReflection, string $methodName): ?array
+    public function resolve(ClassReflection $classReflection, string $methodName, Scope $scope): ?array
+    {
+        $this->methodDependencyTracker->trackWithParents($classReflection, $methodName, $scope);
+
+        return $this->resolveMethod($classReflection, $methodName);
+    }
+
+    /**
+     * @return list<ConfigArray>|null
+     */
+    private function resolveMethod(ClassReflection $classReflection, string $methodName): ?array
     {
         $declaringClass = $classReflection->getNativeMethod($methodName)->getDeclaringClass();
         $key = $declaringClass->getName() . '::' . strtolower($methodName);
@@ -149,7 +165,7 @@ final class ConfigMethodArrayResolver
         if ($this->isParentCall($expr, $methodName)) {
             $parentClass = $ownerClass->getParentClass();
 
-            return $parentClass === null ? null : $this->resolve($parentClass, $methodName);
+            return $parentClass === null ? null : $this->resolveMethod($parentClass, $methodName);
         }
 
         if ($expr instanceof Plus) {

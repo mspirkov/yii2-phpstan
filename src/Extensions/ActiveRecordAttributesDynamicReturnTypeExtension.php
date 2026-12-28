@@ -89,7 +89,7 @@ final class ActiveRecordAttributesDynamicReturnTypeExtension implements DynamicM
             return array_map(static fn(string $name): Type => new ConstantStringType($name), $names);
         }
 
-        return $this->findReturnedNameTypes($modelClass);
+        return $this->findReturnedNameTypes($modelClass, $scope);
     }
 
     /**
@@ -97,7 +97,7 @@ final class ActiveRecordAttributesDynamicReturnTypeExtension implements DynamicM
      *
      * @return list<Type> empty when one of the arrays isn't a list of constant names or has none
      */
-    private function findReturnedNameTypes(ClassReflection $modelClass): array
+    private function findReturnedNameTypes(ClassReflection $modelClass, Scope $scope): array
     {
         $methodName = ActiveRecordAttributeTypeResolver::METHOD_ATTRIBUTES;
 
@@ -108,7 +108,7 @@ final class ActiveRecordAttributesDynamicReturnTypeExtension implements DynamicM
         }
 
         $nameTypes = [];
-        foreach ($this->configMethodArrayResolver->resolve($modelClass, $methodName) ?? [] as $names) {
+        foreach ($this->configMethodArrayResolver->resolve($modelClass, $methodName, $scope) ?? [] as $names) {
             $types = array_values($names);
             if ($types === [] || $types !== $names) {
                 return [];
