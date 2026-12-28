@@ -7,6 +7,7 @@ namespace MSpirkov\Yii2\PHPStan\Analyzers;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
 use MSpirkov\Yii2\PHPStan\Finders\MethodScopeNodeFinder;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
+use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
@@ -21,7 +22,6 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\Return_;
-use PHPStan\Analyser\DependencyTracker;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\InitializerExprContext;
@@ -98,6 +98,8 @@ final class QueryMethodAnalyzer
 
     private ExpressionValueResolver $expressionValueResolver;
 
+    private FileDependencyTracker $fileDependencyTracker;
+
     private MethodScopeNodeFinder $methodScopeNodeFinder;
 
     /** @var array<string, PlainQuery|null> by the classes, with their type arguments, and the name of the method */
@@ -110,11 +112,13 @@ final class QueryMethodAnalyzer
         ClassNodeFinder $classNodeFinder,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
+        FileDependencyTracker $fileDependencyTracker,
         MethodScopeNodeFinder $methodScopeNodeFinder
     ) {
         $this->classNodeFinder = $classNodeFinder;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
+        $this->fileDependencyTracker = $fileDependencyTracker;
         $this->methodScopeNodeFinder = $methodScopeNodeFinder;
     }
 
@@ -243,55 +247,19 @@ final class QueryMethodAnalyzer
         if (!array_key_exists($key, $this->resolvedMethods)) {
             // Stops the methods that call each other
             $this->resolvedMethods[$key] = null;
-            $this->methodFiles[$key] = $this->getFiles($calledClass, $declaringClass);
+            $this->methodFiles[$key] = $this->fileDependencyTracker->getFiles($calledClass, $declaringClass);
             $this->resolvedMethods[$key] = $this->resolveBody($key, $declaringClass, $calledClass, $methodName, $scope);
         }
 
         if ($callerKey === null) {
-            $this->trackFiles($this->methodFiles[$key], $scope);
+            foreach ($this->methodFiles[$key] as $file) {
+                $this->fileDependencyTracker->trackFile($file, $scope);
+            }
         } else {
             $this->methodFiles[$callerKey] = array_merge($this->methodFiles[$callerKey], $this->methodFiles[$key]);
         }
 
         return $this->resolvedMethods[$key];
-    }
-
-    /**
-     * Returns the files of the classes in which PHP looks for the method: the class itself and its parents down to the
-     * one that declares the method.
-     *
-     * @return array<string, string>
-     */
-    private function getFiles(ClassReflection $classReflection, ClassReflection $declaringClass): array
-    {
-        $files = [];
-        foreach (array_merge([$classReflection], $classReflection->getParents()) as $class) {
-            $file = $class->getFileName();
-            if ($file !== null) {
-                $files[$file] = $file;
-            }
-
-            if ($class->getName() === $declaringClass->getName()) {
-                break;
-            }
-        }
-
-        return $files;
-    }
-
-    /**
-     * Makes the result cache analyse the file of the scope again when one of the files changes. On its own PHPStan does
-     * that only for a changed signature, not for a changed method body.
-     *
-     * @param array<string, string> $files
-     */
-    private function trackFiles(array $files, Scope $scope): void
-    {
-        if ($scope instanceof DependencyTracker) {
-            foreach ($files as $file) {
-                $scope->trackFileDependency($file);
-            }
-        }
     }
 
     /**

@@ -39,6 +39,16 @@ final class FileDependencyTracker
     }
 
     /**
+     * Tracks a directory that doesn't exist, for a result that changes once it's created.
+     */
+    public function trackMissingDirectory(string $directory, Scope $scope): void
+    {
+        if ($scope instanceof DependencyTracker) {
+            $scope->trackDirectoryDependency($this->fileHelper->absolutizePath($directory));
+        }
+    }
+
+    /**
      * Tracks a method whose body is read.
      */
     public function trackMethod(ClassReflection $classReflection, string $methodName, Scope $scope): void
@@ -69,20 +79,32 @@ final class FileDependencyTracker
     }
 
     /**
-     * Tracks the class and its parents down to the one that declares the member, since each of them may override it
-     * later.
+     * Returns the files of the class and its parents down to the one that declares a member, since each of them may
+     * override it later.
+     *
+     * @return array<string, string>
      */
-    private function trackClasses(ClassReflection $classReflection, ClassReflection $declaringClass, Scope $scope): void
+    public function getFiles(ClassReflection $classReflection, ClassReflection $declaringClass): array
     {
+        $files = [];
         foreach (array_merge([$classReflection], $classReflection->getParents()) as $class) {
             $file = $class->getFileName();
             if ($file !== null) {
-                $this->trackFile($file, $scope);
+                $files[$file] = $file;
             }
 
             if ($class->getName() === $declaringClass->getName()) {
-                return;
+                break;
             }
+        }
+
+        return $files;
+    }
+
+    private function trackClasses(ClassReflection $classReflection, ClassReflection $declaringClass, Scope $scope): void
+    {
+        foreach ($this->getFiles($classReflection, $declaringClass) as $file) {
+            $this->trackFile($file, $scope);
         }
     }
 }

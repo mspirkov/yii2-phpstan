@@ -7,6 +7,7 @@ namespace MSpirkov\Yii2\PHPStan\Analyzers;
 use MSpirkov\Yii2\PHPStan\Matchers\NamespaceMatcher;
 use MSpirkov\Yii2\PHPStan\Resolvers\AliasResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
+use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
 use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
@@ -42,6 +43,8 @@ final class ViewFileAnalyzer
 
     private ExpressionValueResolver $expressionValueResolver;
 
+    private FileDependencyTracker $fileDependencyTracker;
+
     private NamespaceMatcher $namespaceMatcher;
 
     /**
@@ -53,12 +56,14 @@ final class ViewFileAnalyzer
         array $viewPaths,
         AliasResolver $aliasResolver,
         ExpressionValueResolver $expressionValueResolver,
+        FileDependencyTracker $fileDependencyTracker,
         NamespaceMatcher $namespaceMatcher
     ) {
         $this->extensions = $extensions;
         $this->viewPaths = $viewPaths;
         $this->aliasResolver = $aliasResolver;
         $this->expressionValueResolver = $expressionValueResolver;
+        $this->fileDependencyTracker = $fileDependencyTracker;
         $this->namespaceMatcher = $namespaceMatcher;
     }
 
@@ -82,13 +87,13 @@ final class ViewFileAnalyzer
 
     /**
      * Returns the problem with a view the controller renders, or `null` when the view exists or can't be resolved. The
-     * aliases are those for the code in `$file`.
+     * aliases are those for the code in the file of the scope.
      *
      * @return array{message: string, tip: string|null}|null
      */
-    public function findControllerViewProblem(ClassReflection $controller, string $view, string $file): ?array
+    public function findControllerViewProblem(ClassReflection $controller, string $view, Scope $scope): ?array
     {
-        return $this->findViewProblem($view, $this->locateControllerViews($controller), $file);
+        return $this->findViewProblem($view, $this->locateControllerViews($controller, $scope), $scope);
     }
 
     /**
@@ -97,9 +102,9 @@ final class ViewFileAnalyzer
      *
      * @return array{message: string, tip: string|null}|null
      */
-    public function findWidgetViewProblem(ClassReflection $widget, string $view, string $file): ?array
+    public function findWidgetViewProblem(ClassReflection $widget, string $view, Scope $scope): ?array
     {
-        return $this->findViewProblem($view, $this->locateWidgetViews($widget), $file);
+        return $this->findViewProblem($view, $this->locateWidgetViews($widget), $scope);
     }
 
     /**
@@ -108,12 +113,12 @@ final class ViewFileAnalyzer
      *
      * @return array{message: string, tip: string|null}|null
      */
-    public function findRenderedViewProblem(?string $viewFile, string $view, string $file): ?array
+    public function findRenderedViewProblem(?string $viewFile, string $view, Scope $scope): ?array
     {
         return $this->findViewProblem(
             $view,
-            $viewFile === null ? null : $this->locateViewFileViews($viewFile),
-            $file
+            $viewFile === null ? null : $this->locateViewFileViews($viewFile, $scope),
+            $scope
         );
     }
 
@@ -122,9 +127,9 @@ final class ViewFileAnalyzer
      *
      * @return array{message: string, tip: string|null}|null
      */
-    private function findViewProblem(string $view, ?array $location, string $file): ?array
+    private function findViewProblem(string $view, ?array $location, Scope $scope): ?array
     {
-        $resolution = $this->resolveViewPath($view, $location, $file);
+        $resolution = $this->resolveViewPath($view, $location, $scope);
         if ($resolution['unresolvedAlias'] !== null) {
             return [
                 'message' => sprintf(
@@ -136,7 +141,7 @@ final class ViewFileAnalyzer
             ];
         }
 
-        if ($resolution['path'] === null || $this->hasViewFile($resolution['path'])) {
+        if ($resolution['path'] === null || $this->hasViewFile($resolution['path'], $scope)) {
             return null;
         }
 
@@ -168,16 +173,16 @@ final class ViewFileAnalyzer
      *     unresolvedAlias: string|null,
      * }
      */
-    private function resolveViewPath(string $view, ?array $location, string $file): array
+    private function resolveViewPath(string $view, ?array $location, Scope $scope): array
     {
         if (strncmp($view, '@', 1) === 0) {
-            return $this->resolveAliasedPath($view, $file);
+            return $this->resolveAliasedPath($view, $scope->getFile());
         }
 
         if (strncmp($view, '//', 2) === 0) {
-            $resolution = $this->resolveAliasedPath('@app', $file);
+            $resolution = $this->resolveAliasedPath('@app', $scope->getFile());
             if ($resolution['path'] !== null) {
-                $resolution['path'] = $this->findViewsDirectoryIn($resolution['path']) . '/' . ltrim($view, '/');
+                $resolution['path'] = $this->findViewsDirectoryIn($resolution['path'], $scope) . '/' . ltrim($view, '/');
             }
 
             return $resolution;
@@ -220,7 +225,7 @@ final class ViewFileAnalyzer
      *
      * @return array{viewsDirectory: string, directory: string}|null
      */
-    private function locateControllerViews(ClassReflection $controller): ?array
+    private function locateControllerViews(ClassReflection $controller, Scope $scope): ?array
     {
         // An abstract controller renders from the view path of each subclass
         if ($controller->isAbstract()) {
@@ -273,7 +278,7 @@ final class ViewFileAnalyzer
 
         // A module keeps `views` next to `controllers`, both in its base path
         return $this->createControllerLocation(
-            $this->findViewsDirectoryIn(dirname($controllersDirectory)),
+            $this->findViewsDirectoryIn(dirname($controllersDirectory), $scope),
             $prefixSegments,
             $name
         );
@@ -333,7 +338,7 @@ final class ViewFileAnalyzer
     /**
      * @return array{viewsDirectory: string|null, directory: string}|null
      */
-    private function locateViewFileViews(string $viewFile): ?array
+    private function locateViewFileViews(string $viewFile, Scope $scope): ?array
     {
         $viewsDirectory = $this->findViewsDirectory($viewFile);
         if ($viewsDirectory === null) {
@@ -342,7 +347,7 @@ final class ViewFileAnalyzer
 
         return [
             // `/...` names are in the views of the active controller's module, which e.g. a widget's view doesn't determine
-            'viewsDirectory' => $this->isModuleViewsDirectory($viewsDirectory) ? $viewsDirectory : null,
+            'viewsDirectory' => $this->isModuleViewsDirectory($viewsDirectory, $scope) ? $viewsDirectory : null,
             'directory' => dirname($viewFile),
         ];
     }
@@ -350,7 +355,7 @@ final class ViewFileAnalyzer
     /**
      * Checks whether the views directory is a configured one or is next to the controllers of a module.
      */
-    private function isModuleViewsDirectory(string $viewsDirectory): bool
+    private function isModuleViewsDirectory(string $viewsDirectory, Scope $scope): bool
     {
         foreach ($this->getViewDirectories() as $configuredDirectory) {
             if (realpath($configuredDirectory) === $viewsDirectory) {
@@ -359,7 +364,7 @@ final class ViewFileAnalyzer
         }
 
         foreach (self::CONTROLLERS_DIRECTORIES as $name) {
-            if (is_dir(dirname($viewsDirectory) . '/' . $name)) {
+            if ($this->hasDirectory(dirname($viewsDirectory) . '/' . $name, $scope)) {
                 return true;
             }
         }
@@ -409,10 +414,10 @@ final class ViewFileAnalyzer
         return $this->viewDirectories;
     }
 
-    private function findViewsDirectoryIn(string $parent): string
+    private function findViewsDirectoryIn(string $parent, Scope $scope): string
     {
         foreach (self::VIEWS_DIRECTORIES as $name) {
-            if (is_dir($parent . '/' . $name)) {
+            if ($this->hasDirectory($parent . '/' . $name, $scope)) {
                 return $parent . '/' . $name;
             }
         }
@@ -430,17 +435,36 @@ final class ViewFileAnalyzer
         return $viewPath . '.' . $this->extensions[0];
     }
 
-    private function hasViewFile(string $viewPath): bool
+    private function hasViewFile(string $viewPath, Scope $scope): bool
     {
         if (pathinfo($viewPath, PATHINFO_EXTENSION) !== '') {
-            return is_file($viewPath);
+            return $this->hasFile($viewPath, $scope);
         }
 
         foreach ($this->extensions as $extension) {
-            if (is_file($viewPath . '.' . $extension)) {
+            if ($this->hasFile($viewPath . '.' . $extension, $scope)) {
                 return true;
             }
         }
+
+        return false;
+    }
+
+    private function hasFile(string $file, Scope $scope): bool
+    {
+        $this->fileDependencyTracker->trackFile($file, $scope);
+
+        return is_file($file);
+    }
+
+    private function hasDirectory(string $directory, Scope $scope): bool
+    {
+        if (is_dir($directory)) {
+            return true;
+        }
+
+        // An existing directory isn't tracked, since any change of a file in it would count
+        $this->fileDependencyTracker->trackMissingDirectory($directory, $scope);
 
         return false;
     }

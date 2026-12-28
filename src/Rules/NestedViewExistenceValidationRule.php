@@ -65,7 +65,7 @@ final class NestedViewExistenceValidationRule implements Rule
 
         // A relative view is resolved against this file unless a context in the third argument gives its view path
         $viewFile = isset($node->getArgs()[2]) ? null : $scope->getFile();
-        $problem = $this->viewFileAnalyzer->findRenderedViewProblem($viewFile, $view, $scope->getFile());
+        $problem = $this->viewFileAnalyzer->findRenderedViewProblem($viewFile, $view, $scope);
         if ($problem === null) {
             return [];
         }

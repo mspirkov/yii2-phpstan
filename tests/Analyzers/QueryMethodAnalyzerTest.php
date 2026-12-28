@@ -8,6 +8,7 @@ use MSpirkov\Yii2\PHPStan\Analyzers\QueryMethodAnalyzer;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\ArchivedOrderReader;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\Order;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\OrderReader;
+use MSpirkov\Yii2\PHPStan\Tests\Trackers\TrackingScope;
 use PHPStan\Testing\PHPStanTestCase;
 use ReflectionClass;
 

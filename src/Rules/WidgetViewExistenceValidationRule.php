@@ -60,7 +60,7 @@ final class WidgetViewExistenceValidationRule implements Rule
             return [];
         }
 
-        $problem = $this->viewFileAnalyzer->findWidgetViewProblem($widget, $view, $scope->getFile());
+        $problem = $this->viewFileAnalyzer->findWidgetViewProblem($widget, $view, $scope);
         if ($problem === null) {
             return [];
         }
