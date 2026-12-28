@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
-use MSpirkov\Yii2\PHPStan\Trackers\MethodDependencyTracker;
+use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
@@ -30,7 +30,7 @@ final class ComponentGetterResolver
 
     private InitializerExprTypeResolver $initializerExprTypeResolver;
 
-    private MethodDependencyTracker $methodDependencyTracker;
+    private FileDependencyTracker $fileDependencyTracker;
 
     /** @var array<string, array{id: string, nullable: bool}|null> by declaring class and method */
     private array $resolvedGetters = [];
@@ -39,12 +39,12 @@ final class ComponentGetterResolver
         ClassNodeFinder $classNodeFinder,
         ExpressionValueResolver $expressionValueResolver,
         InitializerExprTypeResolver $initializerExprTypeResolver,
-        MethodDependencyTracker $methodDependencyTracker
+        FileDependencyTracker $fileDependencyTracker
     ) {
         $this->classNodeFinder = $classNodeFinder;
         $this->expressionValueResolver = $expressionValueResolver;
         $this->initializerExprTypeResolver = $initializerExprTypeResolver;
-        $this->methodDependencyTracker = $methodDependencyTracker;
+        $this->fileDependencyTracker = $fileDependencyTracker;
     }
 
     /**
@@ -58,7 +58,7 @@ final class ComponentGetterResolver
             return null;
         }
 
-        $this->methodDependencyTracker->track($classReflection, $methodName, $scope);
+        $this->fileDependencyTracker->trackMethod($classReflection, $methodName, $scope);
         $declaringClass = $classReflection->getNativeMethod($methodName)->getDeclaringClass();
         $key = $declaringClass->getName() . '::' . strtolower($methodName);
         if (!array_key_exists($key, $this->resolvedGetters)) {

@@ -9,7 +9,7 @@ use MSpirkov\Yii2\PHPStan\Analyzers\ActiveRecordRelationAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\YiiAppAnalyzer;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
-use MSpirkov\Yii2\PHPStan\Trackers\MethodDependencyTracker;
+use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\PropertyFetch;
@@ -46,7 +46,7 @@ final class DbConnectionComponentResolver
 
     private ExpressionValueResolver $expressionValueResolver;
 
-    private MethodDependencyTracker $methodDependencyTracker;
+    private FileDependencyTracker $fileDependencyTracker;
 
     private ReflectionProvider $reflectionProvider;
 
@@ -61,7 +61,7 @@ final class DbConnectionComponentResolver
         ComponentGetterResolver $componentGetterResolver,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
-        MethodDependencyTracker $methodDependencyTracker,
+        FileDependencyTracker $fileDependencyTracker,
         ReflectionProvider $reflectionProvider,
         YiiAppAnalyzer $yiiAppAnalyzer
     ) {
@@ -70,7 +70,7 @@ final class DbConnectionComponentResolver
         $this->componentGetterResolver = $componentGetterResolver;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
-        $this->methodDependencyTracker = $methodDependencyTracker;
+        $this->fileDependencyTracker = $fileDependencyTracker;
         $this->reflectionProvider = $reflectionProvider;
         $this->yiiAppAnalyzer = $yiiAppAnalyzer;
     }
@@ -134,7 +134,7 @@ final class DbConnectionComponentResolver
             return null;
         }
 
-        $this->methodDependencyTracker->track($classReflection, self::METHOD_GET_DB, $scope);
+        $this->fileDependencyTracker->trackMethod($classReflection, self::METHOD_GET_DB, $scope);
         $declaringClass = $classReflection->getNativeMethod(self::METHOD_GET_DB)->getDeclaringClass();
         $key = $declaringClass->getName();
         if (!array_key_exists($key, $this->resolvedDeclarations)) {

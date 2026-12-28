@@ -19,7 +19,7 @@ src/
   Types/       PHPStan type implementations the extensions narrow to (e.g. `ComponentWithBehaviorsType`)
   Factories/   Static methods that create values several classes need: the errors of the rules (`ErrorFactory`), the composite PHPStan types (`TypeFactory`)
   Providers/   Loading of the user's Yii application configs (`ApplicationConfigProvider`)
-  Trackers/    Dependencies of an analysed file that PHPStan doesn't know about, for its result cache (`MethodDependencyTracker`)
+  Trackers/    Dependencies of an analysed file that PHPStan doesn't know about, for its result cache (`FileDependencyTracker`)
 tests/
   Rules/*Test.php        one test class per rule, extends AbstractTestCase
   Rules/Data/<RuleName>/ fixture PHP analysed by the rule under test (asserted against)

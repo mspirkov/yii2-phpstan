@@ -8,7 +8,7 @@ use MSpirkov\Yii2\PHPStan\Analyzers\ArrayHelperAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
 use MSpirkov\Yii2\PHPStan\Finders\MethodReturnExpressionFinder;
-use MSpirkov\Yii2\PHPStan\Trackers\MethodDependencyTracker;
+use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\ArrayItem;
@@ -54,7 +54,7 @@ final class ConfigMethodArrayResolver
 
     private InitializerExprTypeResolver $initializerExprTypeResolver;
 
-    private MethodDependencyTracker $methodDependencyTracker;
+    private FileDependencyTracker $fileDependencyTracker;
 
     private ReflectionProvider $reflectionProvider;
 
@@ -68,7 +68,7 @@ final class ConfigMethodArrayResolver
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
         InitializerExprTypeResolver $initializerExprTypeResolver,
-        MethodDependencyTracker $methodDependencyTracker,
+        FileDependencyTracker $fileDependencyTracker,
         ReflectionProvider $reflectionProvider,
         MethodReturnExpressionFinder $returnExpressionFinder
     ) {
@@ -76,7 +76,7 @@ final class ConfigMethodArrayResolver
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
         $this->initializerExprTypeResolver = $initializerExprTypeResolver;
-        $this->methodDependencyTracker = $methodDependencyTracker;
+        $this->fileDependencyTracker = $fileDependencyTracker;
         $this->reflectionProvider = $reflectionProvider;
         $this->returnExpressionFinder = $returnExpressionFinder;
     }
@@ -87,7 +87,7 @@ final class ConfigMethodArrayResolver
      */
     public function resolve(ClassReflection $classReflection, string $methodName, Scope $scope): ?array
     {
-        $this->methodDependencyTracker->trackWithParents($classReflection, $methodName, $scope);
+        $this->fileDependencyTracker->trackMethodWithParents($classReflection, $methodName, $scope);
 
         return $this->resolveMethod($classReflection, $methodName);
     }

@@ -8,13 +8,19 @@ use MSpirkov\Yii2\PHPStan\Resolvers\ComponentGetterResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\ConfigMethodArrayResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\DbConnectionComponentResolver;
 use MSpirkov\Yii2\PHPStan\Resolvers\QueryRelationResolver;
+use MSpirkov\Yii2\PHPStan\Rules\AssetFileExistenceValidationRule;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryAsArray\Article;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryCount\GetPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\Application\ShopApplication;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ComponentGetBehavior\MergedPost;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ComponentGetBehavior\Post;
-use MSpirkov\Yii2\PHPStan\Trackers\MethodDependencyTracker;
+use MSpirkov\Yii2\PHPStan\Tests\Trackers\Source\DirectoryAsset;
+use MSpirkov\Yii2\PHPStan\Tests\Trackers\Source\InheritingAsset;
+use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
+use PhpParser\Node\Stmt\Class_;
 use PHPStan\Analyser\Scope;
+use PHPStan\File\FileHelper;
+use PHPStan\Node\InClassNode;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Testing\PHPStanTestCase;
 use ReflectionClass;
@@ -25,16 +31,44 @@ use yii\db\ActiveRecord;
 use yii\db\BaseActiveRecord;
 use yii\web\Application;
 
-final class MethodDependencyTrackerTest extends PHPStanTestCase
+final class FileDependencyTrackerTest extends PHPStanTestCase
 {
-    /** @var list<string|false> */
+    /** @var list<string> */
     private array $trackedFiles = [];
 
     public function testTracksTheClassesDownToTheDeclaringOne(): void
     {
-        (new MethodDependencyTracker())->track($this->getClass(ShopApplication::class), 'getDb', $this->createScope());
+        $this->getTracker()->trackMethod($this->getClass(ShopApplication::class), 'getDb', $this->createScope());
 
         $this->assertTrackedClasses([ShopApplication::class, Application::class, BaseApplication::class]);
+    }
+
+    public function testPropertyIsTrackedDownToTheDeclaringClass(): void
+    {
+        $class = $this->getClass(ShopApplication::class);
+        $this->getTracker()->trackProperty($class, 'defaultRoute', $this->createScope());
+
+        $this->assertTrackedClasses([ShopApplication::class, Application::class]);
+    }
+
+    public function testRelativePathIsTrackedAsAbsolute(): void
+    {
+        $this->getTracker()->trackFile('tests/bootstrap.php', $this->createScope());
+
+        $absolutePath = self::getContainer()->getByType(FileHelper::class)->absolutizePath('tests/bootstrap.php');
+        self::assertNotSame('tests/bootstrap.php', $absolutePath);
+        self::assertSame([$absolutePath], $this->trackedFiles);
+    }
+
+    public function testAssetBundleIsTrackedWithItsFiles(): void
+    {
+        $class = $this->getClass(InheritingAsset::class);
+        $rule = self::getContainer()->getByType(AssetFileExistenceValidationRule::class);
+        $rule->processNode(new InClassNode(new Class_('InheritingAsset'), $class), $this->createScope());
+
+        $trackedFiles = array_map('realpath', $this->trackedFiles);
+        self::assertContains((new ReflectionClass(DirectoryAsset::class))->getFileName(), $trackedFiles);
+        self::assertContains(__FILE__, $trackedFiles);
     }
 
     public function testIgnoresScopeWithoutTracking(): void
@@ -42,7 +76,7 @@ final class MethodDependencyTrackerTest extends PHPStanTestCase
         $scope = $this->createMock(Scope::class);
         $scope->expects(self::never())->method(self::anything());
 
-        (new MethodDependencyTracker())->track($this->getClass(ShopApplication::class), 'getDb', $scope);
+        $this->getTracker()->trackMethod($this->getClass(ShopApplication::class), 'getDb', $scope);
     }
 
     public function testComponentGetterIsTracked(): void
@@ -95,16 +129,21 @@ final class MethodDependencyTrackerTest extends PHPStanTestCase
         return array_merge(parent::getAdditionalConfigFiles(), [__DIR__ . '/../../extension.neon']);
     }
 
+    private function getTracker(): FileDependencyTracker
+    {
+        return self::getContainer()->getByType(FileDependencyTracker::class);
+    }
+
     private function getClass(string $className): ClassReflection
     {
         return self::createReflectionProvider()->getClass($className);
     }
 
-    private function createScope(): Scope
+    private function createScope(): TrackingScope
     {
         $scope = $this->createMock(TrackingScope::class);
         $scope->method('trackFileDependency')->willReturnCallback(function (string $file): void {
-            $this->trackedFiles[] = realpath($file);
+            $this->trackedFiles[] = $file;
         });
 
         return $scope;
@@ -118,6 +157,6 @@ final class MethodDependencyTrackerTest extends PHPStanTestCase
         self::assertSame(array_map(
             static fn(string $className) => realpath((string) (new ReflectionClass($className))->getFileName()),
             $classNames
-        ), $this->trackedFiles);
+        ), array_map('realpath', $this->trackedFiles));
     }
 }

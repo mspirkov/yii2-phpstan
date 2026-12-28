@@ -9,7 +9,7 @@ use MSpirkov\Yii2\PHPStan\Analyzers\BaseObjectPropertyAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer;
 use MSpirkov\Yii2\PHPStan\Analyzers\QueryAnalyzer;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
-use MSpirkov\Yii2\PHPStan\Trackers\MethodDependencyTracker;
+use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
@@ -60,7 +60,7 @@ final class QueryRelationResolver
 
     private ExpressionValueResolver $expressionValueResolver;
 
-    private MethodDependencyTracker $methodDependencyTracker;
+    private FileDependencyTracker $fileDependencyTracker;
 
     private QueryAnalyzer $queryAnalyzer;
 
@@ -72,7 +72,7 @@ final class QueryRelationResolver
         ClassNodeFinder $classNodeFinder,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
-        MethodDependencyTracker $methodDependencyTracker,
+        FileDependencyTracker $fileDependencyTracker,
         QueryAnalyzer $queryAnalyzer,
         ReflectionProvider $reflectionProvider
     ) {
@@ -81,7 +81,7 @@ final class QueryRelationResolver
         $this->classNodeFinder = $classNodeFinder;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
-        $this->methodDependencyTracker = $methodDependencyTracker;
+        $this->fileDependencyTracker = $fileDependencyTracker;
         $this->queryAnalyzer = $queryAnalyzer;
         $this->reflectionProvider = $reflectionProvider;
     }
@@ -151,7 +151,7 @@ final class QueryRelationResolver
             return null;
         }
 
-        $this->methodDependencyTracker->track($modelClass, $getterName, $scope);
+        $this->fileDependencyTracker->trackMethod($modelClass, $getterName, $scope);
         $declaringClass = $modelClass->getNativeMethod($getterName)->getDeclaringClass();
         $expr = $this->classNodeFinder->findSingleReturnExpression($declaringClass, $getterName);
 

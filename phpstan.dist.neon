@@ -72,8 +72,14 @@ parameters:
             count: 1
             path: tests/Extensions/YiiAppExpressionTypeResolverExtensionStubsTest.php
 
-        # The scope that PHPStan passes to extensions implements both interfaces, and PHPUnit mocks only one
+        # The scope that PHPStan passes to rules implements several interfaces, and PHPUnit mocks only one
         -
             identifier: phpstanApi.interface
-            count: 2
+            count: 4
             path: tests/Trackers/TrackingScope.php
+
+        # A test of the dependencies that a rule tracks calls the rule itself, to pass it a mock of the scope
+        -
+            identifier: phpstanApi.constructor
+            count: 1
+            path: tests/Trackers/FileDependencyTrackerTest.php
