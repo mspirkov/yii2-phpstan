@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
+use MSpirkov\Yii2\PHPStan\Trackers\MethodDependencyTracker;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Identifier;
+use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\InitializerExprContext;
 use PHPStan\Reflection\InitializerExprTypeResolver;
@@ -28,30 +30,35 @@ final class ComponentGetterResolver
 
     private InitializerExprTypeResolver $initializerExprTypeResolver;
 
+    private MethodDependencyTracker $methodDependencyTracker;
+
     /** @var array<string, array{id: string, nullable: bool}|null> by declaring class and method */
     private array $resolvedGetters = [];
 
     public function __construct(
         ClassNodeFinder $classNodeFinder,
         ExpressionValueResolver $expressionValueResolver,
-        InitializerExprTypeResolver $initializerExprTypeResolver
+        InitializerExprTypeResolver $initializerExprTypeResolver,
+        MethodDependencyTracker $methodDependencyTracker
     ) {
         $this->classNodeFinder = $classNodeFinder;
         $this->expressionValueResolver = $expressionValueResolver;
         $this->initializerExprTypeResolver = $initializerExprTypeResolver;
+        $this->methodDependencyTracker = $methodDependencyTracker;
     }
 
     /**
      * @return array{id: string, nullable: bool}|null the ID of the component and whether the getter returns `null` when
      * the component is missing, or `null` when the method isn't such a getter
      */
-    public function resolve(ClassReflection $classReflection, string $methodName): ?array
+    public function resolve(ClassReflection $classReflection, string $methodName, Scope $scope): ?array
     {
         // A method declared through `@method` or `__call()` has no body to read
         if (!$classReflection->hasNativeMethod($methodName)) {
             return null;
         }
 
+        $this->methodDependencyTracker->track($classReflection, $methodName, $scope);
         $declaringClass = $classReflection->getNativeMethod($methodName)->getDeclaringClass();
         $key = $declaringClass->getName() . '::' . strtolower($methodName);
         if (!array_key_exists($key, $this->resolvedGetters)) {
