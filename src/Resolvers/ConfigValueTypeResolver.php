@@ -6,12 +6,9 @@ namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
 use Closure;
 use MSpirkov\Yii2\PHPStan\Factories\TypeFactory;
-use PhpParser\Node\Expr;
-use PhpParser\Node\FunctionLike;
-use PhpParser\NodeFinder;
+use MSpirkov\Yii2\PHPStan\Finders\ClosureNodeFinder;
 use PHPStan\Analyser\ScopeContext;
 use PHPStan\Analyser\ScopeFactory;
-use PHPStan\Parser\Parser;
 use PHPStan\Reflection\ParametersAcceptorSelector;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\ArrayType;
@@ -41,7 +38,7 @@ final class ConfigValueTypeResolver
 
     private ScopeFactory $scopeFactory;
 
-    private Parser $parser;
+    private ClosureNodeFinder $closureNodeFinder;
 
     /** @var array<int, true> */
     private array $inferringClosures = [];
@@ -49,11 +46,11 @@ final class ConfigValueTypeResolver
     public function __construct(
         ReflectionProvider $reflectionProvider,
         ScopeFactory $scopeFactory,
-        Parser $parser
+        ClosureNodeFinder $closureNodeFinder
     ) {
         $this->reflectionProvider = $reflectionProvider;
         $this->scopeFactory = $scopeFactory;
-        $this->parser = $parser;
+        $this->closureNodeFinder = $closureNodeFinder;
     }
 
     public function resolveClassType(string $class): ?Type
@@ -150,15 +147,8 @@ final class ConfigValueTypeResolver
             return null;
         }
 
-        $nodes = array_values(array_filter(
-            (new NodeFinder())->findInstanceOf($this->parser->parseFile($file), Expr::class),
-            static fn(Expr $node): bool => $node instanceof FunctionLike
-                && $node->getStartLine() === $reflection->getStartLine()
-                && $node->getEndLine() === $reflection->getEndLine()
-        ));
-
-        // Closures that start and end on the same lines, e.g. one returning another, can't be told apart
-        if (count($nodes) !== 1) {
+        $node = $this->closureNodeFinder->find($closure);
+        if ($node === null) {
             return null;
         }
 
@@ -167,7 +157,7 @@ final class ConfigValueTypeResolver
         try {
             $scope = $this->scopeFactory->create(ScopeContext::create($file));
             $type = ParametersAcceptorSelector::combineAcceptors(
-                $scope->getType($nodes[0])->getCallableParametersAcceptors($scope)
+                $scope->getType($node)->getCallableParametersAcceptors($scope)
             )->getReturnType();
         } finally {
             unset($this->inferringClosures[$id]);

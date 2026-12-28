@@ -612,6 +612,10 @@ services:
 			# defaultAnalysisParser drops the method bodies of the files outside the analysed paths, e.g. of Yii itself
 			parser: @cachedRichParser
 	-
+		class: MSpirkov\Yii2\PHPStan\Finders\ClosureNodeFinder
+		arguments:
+			parser: @cachedRichParser
+	-
 		class: MSpirkov\Yii2\PHPStan\Finders\MethodReturnExpressionFinder
 	-
 		class: MSpirkov\Yii2\PHPStan\Finders\MethodScopeNodeFinder
@@ -634,13 +638,13 @@ services:
 	-
 		class: MSpirkov\Yii2\PHPStan\Resolvers\ArrayHelperValueResolver
 	-
+		class: MSpirkov\Yii2\PHPStan\Resolvers\ClosureObjectConfigResolver
+	-
 		class: MSpirkov\Yii2\PHPStan\Resolvers\ComponentGetterResolver
 	-
 		class: MSpirkov\Yii2\PHPStan\Resolvers\ConfigMethodArrayResolver
 	-
 		class: MSpirkov\Yii2\PHPStan\Resolvers\ConfigValueTypeResolver
-		arguments:
-			parser: @defaultAnalysisParser
 	-
 		class: MSpirkov\Yii2\PHPStan\Resolvers\DbConnectionComponentResolver
 	-

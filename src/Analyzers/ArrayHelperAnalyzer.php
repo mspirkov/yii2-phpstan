@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
 use ArrayAccess;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\StaticCall;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
@@ -95,6 +97,34 @@ final class ArrayHelperAnalyzer
         }
 
         return $classReflections !== [];
+    }
+
+    /**
+     * Whether the call is `merge()` of `BaseArrayHelper` or of a subclass that keeps it: it merges nested arrays through
+     * `static::merge()`, so an override changes the result. The parser must have resolved the names of the code.
+     *
+     * @phpstan-assert-if-true StaticCall $expr
+     */
+    public function isMergeCall(Expr $expr): bool
+    {
+        if (!$expr instanceof StaticCall || !$expr->class instanceof Name || !$expr->name instanceof Identifier) {
+            return false;
+        }
+
+        if ($expr->name->toLowerString() !== strtolower(self::METHOD_MERGE)) {
+            return false;
+        }
+
+        $classReflection = (new ObjectType($expr->class->toString()))->getClassReflection();
+        if ($classReflection === null) {
+            return false;
+        }
+
+        return $this->expressionTypeAnalyzer->hasMethodsOf(
+            $classReflection,
+            BaseArrayHelper::class,
+            [self::METHOD_MERGE]
+        );
     }
 
     /**

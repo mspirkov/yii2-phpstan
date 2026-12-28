@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
 use MSpirkov\Yii2\PHPStan\Resolvers\DbConnectionComponentResolver;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
@@ -189,28 +190,37 @@ final class DbConnectionAnalyzer
         $phpVersionType = $scope->getPhpVersion()->getType();
 
         $connections = [];
-        foreach ($this->applicationConfigAnalyzer->findComponentConfigs($componentId, $scope) as $config) {
-            $connections[] = $config === null
-                ? $this->createConnection(null, TrinaryLogic::createMaybe())
-                : $this->resolveComponent($config, $phpVersionType);
+        foreach ($this->applicationConfigAnalyzer->findComponentConfigs($componentId, $scope) as $componentConfig) {
+            $connections[] = $this->resolveComponent(
+                $componentConfig['objectConfig'],
+                $componentConfig['applicationConfig'],
+                $phpVersionType
+            );
         }
 
         return $this->mergeConnections($connections);
     }
 
     /**
-     * @param array<mixed> $config
+     * @param array<mixed>|null $config
+     * @param array<mixed> $applicationConfig
      *
      * @return DbConnection
      */
-    private function resolveComponent(array $config, Type $phpVersionType): array
+    private function resolveComponent(?array $config, array $applicationConfig, Type $phpVersionType): array
     {
         // A query reads from a slave, or from the master when it runs in a transaction or no slave is available
-        $connections = [$this->resolveServer($config, $phpVersionType)];
-        if ((bool) ($config['enableSlaves'] ?? true)) {
-            $slaveConfigs = $this->getPoolConfigs($config, self::PROPERTY_SLAVES, self::PROPERTY_SLAVE_CONFIG);
+        $connections = [$this->resolveServer($config, $applicationConfig, $phpVersionType)];
+        if ($config !== null && (bool) ($config['enableSlaves'] ?? true)) {
+            $slaveConfigs = $this->getPoolConfigs(
+                $config,
+                self::PROPERTY_SLAVES,
+                self::PROPERTY_SLAVE_CONFIG,
+                $applicationConfig
+            );
+
             foreach ($slaveConfigs as $slaveConfig) {
-                $connections[] = $this->resolveServer($slaveConfig, $phpVersionType);
+                $connections[] = $this->resolveServer($slaveConfig, $applicationConfig, $phpVersionType);
             }
         }
 
@@ -220,25 +230,43 @@ final class DbConnectionAnalyzer
     /**
      * Resolves the PDO instance that `Connection::open()` creates, by itself or through one of the masters.
      *
-     * @param array<mixed> $config
+     * @param array<mixed>|null $config
+     * @param array<mixed> $applicationConfig
      *
      * @return DbConnection
      */
-    private function resolveServer(array $config, Type $phpVersionType): array
-    {
-        if (!$this->isTransparent($config)) {
+    private function resolveServer(
+        ?array $config,
+        array $applicationConfig,
+        Type $phpVersionType,
+        bool $isMaster = false
+    ): array {
+        if ($config === null || !$this->isTransparent($config)) {
+            return $this->createConnection(null, TrinaryLogic::createMaybe());
+        }
+
+        $masterConfigs = $this->getPoolConfigs(
+            $config,
+            self::PROPERTY_MASTERS,
+            self::PROPERTY_MASTER_CONFIG,
+            $applicationConfig
+        );
+
+        if ($masterConfigs === []) {
+            return $this->resolvePdo($config, $phpVersionType);
+        }
+
+        // Masters that a container definition gives to every connection have the same masters themselves, without end
+        if ($isMaster) {
             return $this->createConnection(null, TrinaryLogic::createMaybe());
         }
 
         $connections = [];
-        $masterConfigs = $this->getPoolConfigs($config, self::PROPERTY_MASTERS, self::PROPERTY_MASTER_CONFIG);
         foreach ($masterConfigs as $masterConfig) {
-            $connections[] = $this->resolveServer($masterConfig, $phpVersionType);
+            $connections[] = $this->resolveServer($masterConfig, $applicationConfig, $phpVersionType, true);
         }
 
-        return $connections === []
-            ? $this->resolvePdo($config, $phpVersionType)
-            : $this->mergeConnections($connections);
+        return $this->mergeConnections($connections);
     }
 
     /**
@@ -366,10 +394,41 @@ final class DbConnectionAnalyzer
             }
         }
 
+        if ($this->hasUnknownValues($config)) {
+            return false;
+        }
+
         $class = $this->containerDefinitionAnalyzer->findConfigClassName($config);
         $classReflection = $class === null ? null : (new ObjectType($class))->getClassReflection();
 
         return $classReflection !== null && $this->hasBaseInitialization($classReflection);
+    }
+
+    /**
+     * Whether the closure that creates the connection doesn't tell a value that matters, which is an `Expr` then.
+     *
+     * @param array<mixed> $config
+     */
+    private function hasUnknownValues(array $config): bool
+    {
+        foreach (self::CONNECTION_PROPERTIES as $propertyName) {
+            if (($config[$propertyName] ?? null) instanceof Expr) {
+                return true;
+            }
+        }
+
+        $attributes = $config['attributes'] ?? null;
+        if (!is_array($attributes)) {
+            return false;
+        }
+
+        foreach ([self::PDO_ATTR_STRINGIFY_FETCHES, self::PDO_ATTR_EMULATE_PREPARES] as $attribute) {
+            if (($attributes[$attribute] ?? null) instanceof Expr) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function hasBaseInitialization(ClassReflection $classReflection): bool
@@ -394,15 +453,20 @@ final class DbConnectionAnalyzer
     }
 
     /**
-     * Returns the configs of the masters or slaves the way `Connection::openFromPool()` builds them, with an empty one
-     * for a server whose config isn't an array.
+     * Returns the configs of the masters or slaves the way `Connection::openFromPool()` builds them, with `null` for a
+     * server whose config can't be told.
      *
      * @param array<mixed> $config
+     * @param array<mixed> $applicationConfig
      *
-     * @return list<array<mixed>>
+     * @return list<array<mixed>|null>
      */
-    private function getPoolConfigs(array $config, string $poolKey, string $sharedConfigKey): array
-    {
+    private function getPoolConfigs(
+        array $config,
+        string $poolKey,
+        string $sharedConfigKey,
+        array $applicationConfig
+    ): array {
         $pool = $config[$poolKey] ?? null;
         if (!is_array($pool)) {
             return [];
@@ -412,9 +476,16 @@ final class DbConnectionAnalyzer
         $sharedConfig = is_array($sharedConfig) ? $sharedConfig : [];
         $sharedConfig['class'] ??= $this->containerDefinitionAnalyzer->findConfigClassName($config);
 
-        return array_map(
-            static fn($serverConfig): array => is_array($serverConfig) ? array_merge($sharedConfig, $serverConfig) : [],
-            array_values($pool)
-        );
+        $serverConfigs = [];
+        foreach ($pool as $serverConfig) {
+            $serverConfigs[] = is_array($serverConfig)
+                ? $this->containerDefinitionAnalyzer->resolveObjectConfig(
+                    array_merge($sharedConfig, $serverConfig),
+                    $applicationConfig
+                )
+                : null;
+        }
+
+        return $serverConfigs;
     }
 }
