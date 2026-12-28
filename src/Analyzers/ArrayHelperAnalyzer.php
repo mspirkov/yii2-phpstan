@@ -33,6 +33,7 @@ final class ArrayHelperAnalyzer
 {
     public const METHOD_GET_COLUMN = 'getColumn';
     public const METHOD_GET_VALUE = 'getValue';
+    public const METHOD_INDEX = 'index';
     public const METHOD_IS_ASSOCIATIVE = 'isAssociative';
     public const METHOD_IS_INDEXED = 'isIndexed';
     public const METHOD_KEY_EXISTS = 'keyExists';
@@ -48,7 +49,7 @@ final class ArrayHelperAnalyzer
 
     /**
      * Whether the call passes as many arguments as the method takes, without unpacking them. `getValue()`,
-     * `getColumn()` and `keyExists()` take two or three.
+     * `getColumn()`, `index()` and `keyExists()` take two or three.
      */
     public function hasPlainArguments(StaticCall $methodCall, int $minCount = 2, int $maxCount = 3): bool
     {
