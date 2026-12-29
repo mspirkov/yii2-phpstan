@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Tests\Rules;
 
+use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\ProjectSpecificValidator;
 use MSpirkov\Yii2\PHPStan\Rules\ModelRulesValidationRule;
+use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\AttributeNameShapeModel;
+use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\MixinAttributeModel;
+use MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\UnknownAttributeModel;
 use yii\validators\Validator;
 use stdClass;
 
@@ -36,7 +40,7 @@ final class ModelRulesValidationRuleTest extends AbstractTestCase
             ['Unknown option "lenght" for validator yii\validators\StringValidator.', 72],
             ['Validator option "on" must contain only scenario names as strings.', 73],
             ['Model validation rule must be an array or a yii\validators\Validator instance.', 74],
-            ['Unknown option "lenght" for validator MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\ProjectSpecificValidator.', 75],
+            ['Unknown option "lenght" for validator ' . ProjectSpecificValidator::class . '.', 75],
             ['Validator option "ipv4" for yii\validators\IpValidator must be bool, int given.', 143],
             ['Unknown option "current" for validator yii\validators\StringValidator.', 147],
             ['Model validation rule must specify attribute names at index 0.', 188],
@@ -53,11 +57,11 @@ final class ModelRulesValidationRuleTest extends AbstractTestCase
             ['Validator option "integerOnly" for yii\validators\NumberValidator must be bool, string given.', 238],
             ['Unknown option "attributeNames" for validator yii\validators\RequiredValidator.', 239],
             ['Unknown validator "missingValidatorAlias".', 240],
-            ['Unknown attribute "nickname" for model MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\UnknownAttributeModel.', 279],
-            ['Unknown attribute "nickname" for model MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\UnknownAttributeModel.', 280],
-            ['Unknown attribute "nickname" for model MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\MixinAttributeModel.', 323],
-            ['Unknown attribute " login " for model MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\AttributeNameShapeModel.', 337],
-            ['Unknown attribute " nickname " for model MSpirkov\Yii2\PHPStan\Tests\Rules\Source\ModelRulesValidation\AttributeNameShapeModel.', 338],
+            ['Unknown attribute "nickname" for model ' . UnknownAttributeModel::class . '.', 279],
+            ['Unknown attribute "nickname" for model ' . UnknownAttributeModel::class . '.', 280],
+            ['Unknown attribute "nickname" for model ' . MixinAttributeModel::class . '.', 323],
+            ['Unknown attribute " login " for model ' . AttributeNameShapeModel::class . '.', 337],
+            ['Unknown attribute " nickname " for model ' . AttributeNameShapeModel::class . '.', 338],
         ];
 
         $this->analyse([self::getDataFilePath('code')], $errors);

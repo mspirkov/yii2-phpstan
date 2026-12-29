@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
+use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\BinaryOp\Concat;
@@ -165,6 +166,14 @@ final class ExpressionValueResolver
     public function isThisExpression(Expr $expr): bool
     {
         return $this->isVariableNamed($expr, 'this');
+    }
+
+    /**
+     * Returns whether the node, e.g. the class of a static call, is the `parent` keyword.
+     */
+    public function isParentKeyword(Node $node): bool
+    {
+        return $node instanceof Name && $node->toLowerString() === 'parent';
     }
 
     public function isVariableNamed(Expr $expr, string $name): bool

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
+use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
@@ -25,6 +26,7 @@ use yii\db\QueryInterface;
  * @internal
  *
  * @phpstan-import-type PlainQuery from QueryMethodAnalyzer
+ * @phpstan-import-type QueryCall from QueryCallAnalyzer
  */
 final class QueryAnalyzer
 {
@@ -42,9 +44,6 @@ final class QueryAnalyzer
     private const METHOD_INDEX_BY = 'indexby';
     private const METHOD_JOIN_WITH = 'joinwith';
 
-    /** The groupings that add a row with the totals, also when the table has no rows */
-    private const TOTALS_PATTERN = '/\b(?:cube|grouping\s+sets|rollup)\b/i';
-
     private const JOIN_WITH_TYPE_ARG_POSITION = 2;
     private const PARAMETER_JOIN_TYPE = 'joinType';
 
@@ -55,15 +54,27 @@ final class QueryAnalyzer
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
+    private ExpressionValueResolver $expressionValueResolver;
+
+    private QueryCallAnalyzer $queryCallAnalyzer;
+
+    private QueryClassMethodAnalyzer $queryClassMethodAnalyzer;
+
     private QueryMethodAnalyzer $queryMethodAnalyzer;
 
     public function __construct(
         ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
+        ExpressionValueResolver $expressionValueResolver,
+        QueryCallAnalyzer $queryCallAnalyzer,
+        QueryClassMethodAnalyzer $queryClassMethodAnalyzer,
         QueryMethodAnalyzer $queryMethodAnalyzer
     ) {
         $this->activeRecordRelationAnalyzer = $activeRecordRelationAnalyzer;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
+        $this->expressionValueResolver = $expressionValueResolver;
+        $this->queryCallAnalyzer = $queryCallAnalyzer;
+        $this->queryClassMethodAnalyzer = $queryClassMethodAnalyzer;
         $this->queryMethodAnalyzer = $queryMethodAnalyzer;
     }
 
@@ -82,7 +93,7 @@ final class QueryAnalyzer
         $root = $this->getChainRoot($query, $scope);
         if ($root instanceof StaticCall && $root->class instanceof Name && $root->class->isSpecialClassName()) {
             $calledClass = $scope->getClassReflection();
-            $canBeSubclass = $root->class->toLowerString() === 'parent';
+            $canBeSubclass = $this->expressionValueResolver->isParentKeyword($root->class);
         } elseif ($root instanceof MethodCall || ($root instanceof StaticCall && $root->class instanceof Expr)) {
             $calledClass = $this->resolveCalledClass($root, $scope);
             $canBeSubclass = false;
@@ -105,23 +116,17 @@ final class QueryAnalyzer
 
     /**
      * Whether the chain of calls that builds the query surely ends up with `asArray()` on. A method of the user's query
-     * class may turn it off, so only Yii's own methods may follow the call.
+     * class may turn it off, so only Yii's own methods and those whose body tells that they don't may follow the call.
      */
     public function isAsArray(Expr $query, Scope $scope): bool
     {
-        while ($query instanceof MethodCall && $query->name instanceof Identifier) {
-            $methodName = $query->name->toLowerString();
-            if (!$this->queryMethodAnalyzer->isYiiMethod($scope->getType($query->var), $methodName, $scope)) {
-                return false;
-            }
-
-            if ($methodName === self::METHOD_AS_ARRAY) {
-                $arg = $query->getArgs()[0] ?? null;
+        foreach ($this->queryCallAnalyzer->findCalls($query, $scope)['calls'] as $call) {
+            // A plain `asArray()` of the query class doesn't call the one of Yii, so it changes nothing
+            if ($call['name'] === self::METHOD_AS_ARRAY && !$call['isOwn']) {
+                $arg = $call['node']->getArgs()[0] ?? null;
 
                 return $arg === null || (!$arg->unpack && $scope->getType($arg->value)->isTrue()->yes());
             }
-
-            $query = $query->var;
         }
 
         return false;
@@ -141,8 +146,8 @@ final class QueryAnalyzer
     }
 
     /**
-     * Whether `emulateExecution()` may be on for the query. It's off by default, so only a chain of Yii's own methods
-     * on `find()` of a model, or on a method that returns such a query, that doesn't call it tells that it's off.
+     * Whether `emulateExecution()` may be on for the query. It's off by default, so only a chain of known calls on
+     * `find()` of a model, or on a method that returns such a query, that doesn't call it tells that it's off.
      */
     public function canEmulateExecution(Expr $query, Scope $scope): bool
     {
@@ -172,7 +177,8 @@ final class QueryAnalyzer
     }
 
     /**
-     * Whether the query surely has a `GROUP BY`, so that each of its rows stands for at least one row of the table.
+     * Whether the query surely has a `GROUP BY`, so that each of its rows stands for at least one row of the table. The
+     * calls inside a method of the user's query class don't count: they may be under a condition, but never undo others.
      */
     public function isGrouped(Expr $query, Scope $scope): bool
     {
@@ -199,55 +205,86 @@ final class QueryAnalyzer
      */
     public function findIndexType(Expr $query, Scope $scope): ?Type
     {
-        $calls = $this->findCallsAfterFind($query, $scope);
-        if ($calls === null) {
+        $chain = $this->resolveChain($query, $scope);
+        if ($chain === null) {
             return null;
         }
 
-        $indexCall = $calls[self::METHOD_INDEX_BY][0] ?? null;
-        if ($indexCall !== null) {
-            $arg = $indexCall->getArgs()[0] ?? null;
+        // The last call of `indexBy()` counts, also inside a method of the query class, where its argument is unknown
+        foreach ($chain['calls'] as $call) {
+            if ($call['canBeIndexed']) {
+                return null;
+            }
 
-            return $arg === null || $arg->unpack ? null : $scope->getType($arg->value);
+            if ($call['name'] === self::METHOD_INDEX_BY && !$call['isOwn']) {
+                $arg = $call['node']->getArgs()[0] ?? null;
+
+                return $arg === null || $arg->unpack ? null : $scope->getType($arg->value);
+            }
         }
 
         // The method at the start of the chain may index the rows itself
-        $rootQuery = $this->resolveRootQuery($this->getChainRoot($query, $scope), $scope);
-
-        return $rootQuery === null || $rootQuery['canBeIndexed'] ? null : new NullType();
+        return $chain['rootQuery']['canBeIndexed'] ? null : new NullType();
     }
 
     /**
-     * Returns the calls that follow `find()` of a model, or a method that returns such a query, in the chain by their
-     * lowercase names, or `null` when the chain starts with anything else, or when that method itself or one of the
-     * user's query class may set up the query in any way. The last call of a method comes first.
+     * Returns the calls of Yii's own methods that follow `find()` of a model, or a method that returns such a query, in
+     * the chain by their lowercase names. The last call of a method comes first. The methods of the user's query class
+     * that leave the rows as they are, e.g. `active()`, are left out.
+     *
+     * Returns `null` when the chain starts with anything else, or when that method itself or one of the query class may
+     * set up the query in any way.
      *
      * @return array<string, non-empty-list<MethodCall>>|null
      */
     public function findCallsAfterFind(Expr $query, Scope $scope): ?array
     {
-        $calls = [];
-        $root = $this->getChainRoot($query, $scope);
-        while ($query !== $root && $query instanceof MethodCall && $query->name instanceof Identifier) {
-            $methodName = $query->name->toLowerString();
-            if (!$this->queryMethodAnalyzer->isYiiMethod($scope->getType($query->var), $methodName, $scope)) {
-                return null;
-            }
-
-            $calls[$methodName][] = $query;
-            $query = $query->var;
+        $chain = $this->resolveChain($query, $scope);
+        if ($chain === null) {
+            return null;
         }
 
-        $rootQuery = $this->resolveRootQuery($query, $scope);
+        $calls = [];
+        foreach ($chain['calls'] as $call) {
+            if (!$call['isOwn']) {
+                $calls[$call['name']][] = $call['node'];
+            }
+        }
+
+        return $calls;
+    }
+
+    /**
+     * Returns all the calls after the start of the chain, the last one first, and the query that the start gives, or
+     * `null` when either isn't known to leave the rows as they are.
+     *
+     * @return array{calls: list<QueryCall>, rootQuery: PlainQuery}|null
+     */
+    private function resolveChain(Expr $query, Scope $scope): ?array
+    {
+        if ($this->queryClassMethodAnalyzer->hasOwnPreparation($scope->getType($query), $scope)) {
+            return null;
+        }
+
+        $root = $this->getChainRoot($query, $scope);
+        $chain = $this->queryCallAnalyzer->findCalls($query, $scope);
+        if ($chain['start'] !== $root) {
+            return null;
+        }
+
+        $rootQuery = $this->resolveRootQuery($root, $scope);
         if ($rootQuery === null) {
             return null;
         }
 
-        $methodNames = array_keys($calls);
+        $calls = $this->queryCallAnalyzer->applyHiddenOverrides(
+            $chain['calls'],
+            $rootQuery,
+            $scope->getType($root),
+            $scope
+        );
 
-        return $this->queryMethodAnalyzer->canHideOverrides($rootQuery, $scope->getType($query), $methodNames, $scope)
-            ? null
-            : $calls;
+        return $calls === null ? null : ['calls' => $calls, 'rootQuery' => $rootQuery];
     }
 
     /**
@@ -272,7 +309,7 @@ final class QueryAnalyzer
         }
 
         foreach ($columns as $column) {
-            if (trim($column->getValue()) === '' || preg_match(self::TOTALS_PATTERN, $column->getValue()) === 1) {
+            if (!$this->queryClassMethodAnalyzer->isPlainGroup($column->getValue())) {
                 return false;
             }
         }

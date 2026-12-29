@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Resolvers;
 
-use MSpirkov\Yii2\PHPStan\Analyzers\QueryMethodAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\QueryCallAnalyzer;
+use MSpirkov\Yii2\PHPStan\Analyzers\QueryClassMethodAnalyzer;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
-use PhpParser\Node\Identifier;
 use PHPStan\Analyser\Scope;
 use PHPStan\Type\Type;
 
@@ -29,53 +29,30 @@ final class QueryColumnResolver
     private const COLUMN_SEPARATOR_PATTERN = '/\s*,\s*/';
     private const ALIASED_COLUMN_PATTERN = '/^(.*?)(?i:\s+as\s+|\s+)([a-z_][\w\-]*)$/iD';
 
-    /** @var list<string> the lowercase names of the methods that keep the selected columns and their tables */
-    private const NEUTRAL_METHODS = [
-        'addgroupby',
-        'addorderby',
-        'addparams',
-        'alias',
-        'andfiltercompare',
-        'andfilterhaving',
-        'andfilterwhere',
-        'andhaving',
-        'andoncondition',
-        'andwhere',
+    /**
+     * @var list<string> the lowercase names of the methods that change the rows but keep the selected columns and their
+     * tables
+     */
+    private const NEUTRAL_ROW_METHODS = [
         'asarray',
-        'cache',
-        'distinct',
         'emulateexecution',
-        'filterhaving',
-        'filterwhere',
-        'groupby',
-        'having',
-        'indexby',
-        'innerjoin',
         'innerjoinwith',
         'join',
         'joinwith',
-        'leftjoin',
-        'limit',
-        'nocache',
-        'offset',
-        'oncondition',
-        'orderby',
-        'orfilterhaving',
-        'orfilterwhere',
-        'orhaving',
-        'oroncondition',
-        'orwhere',
-        'params',
         'rightjoin',
-        'where',
         'with',
     ];
 
-    private QueryMethodAnalyzer $queryMethodAnalyzer;
+    private QueryCallAnalyzer $queryCallAnalyzer;
 
-    public function __construct(QueryMethodAnalyzer $queryMethodAnalyzer)
-    {
-        $this->queryMethodAnalyzer = $queryMethodAnalyzer;
+    private QueryClassMethodAnalyzer $queryClassMethodAnalyzer;
+
+    public function __construct(
+        QueryCallAnalyzer $queryCallAnalyzer,
+        QueryClassMethodAnalyzer $queryClassMethodAnalyzer
+    ) {
+        $this->queryCallAnalyzer = $queryCallAnalyzer;
+        $this->queryClassMethodAnalyzer = $queryClassMethodAnalyzer;
     }
 
     /**
@@ -84,23 +61,26 @@ final class QueryColumnResolver
      */
     public function resolveFirstColumn(Expr $query, Scope $scope): ?string
     {
-        while ($query instanceof MethodCall && $query->name instanceof Identifier) {
-            $methodName = $query->name->toLowerString();
+        if ($this->queryClassMethodAnalyzer->hasOwnPreparation($scope->getType($query), $scope)) {
+            return null;
+        }
 
-            // A query class may change the selected columns in its own methods
-            if (!$this->queryMethodAnalyzer->isYiiMethod($scope->getType($query->var), $methodName, $scope)) {
+        foreach ($this->queryCallAnalyzer->findCalls($query, $scope)['calls'] as $call) {
+            // Such a method of a query class doesn't change the selected columns
+            if ($call['isOwn']) {
+                continue;
+            }
+
+            if ($call['name'] === self::METHOD_SELECT) {
+                return $this->resolveSelect($call['node'], $scope);
+            }
+
+            $isNeutral = $this->queryClassMethodAnalyzer->isPlainMethodName($call['name'])
+                || in_array($call['name'], self::NEUTRAL_ROW_METHODS, true);
+
+            if (!$isNeutral) {
                 return null;
             }
-
-            if ($methodName === self::METHOD_SELECT) {
-                return $this->resolveSelect($query, $scope);
-            }
-
-            if (!in_array($methodName, self::NEUTRAL_METHODS, true)) {
-                return null;
-            }
-
-            $query = $query->var;
         }
 
         return null;

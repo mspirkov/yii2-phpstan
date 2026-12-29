@@ -135,9 +135,9 @@ function variables(ActiveQuery $query): void
 function queryClasses(CustomFindPostQuery $query, PopulatePostQuery $populateQuery, OnePostQuery $oneQuery): void
 {
     assertType('array{id: int}|null', CustomFindPost::find()->select('id')->asArray()->one());
-    assertType('array<string, mixed>|null', CustomFindPost::find()->latest()->asArray()->one());
+    assertType('array{id: int}|null', CustomFindPost::find()->latest()->asArray()->one());
     assertType('array<array<string, mixed>>', $query->asArray()->all());
-    assertType(CustomFindPost::class . '|null', CustomFindPost::find()->asArray()->latest()->one());
+    assertType('array{id: int}|null', CustomFindPost::find()->asArray()->latest()->one());
     assertType(Post::class . '|null', $populateQuery->asArray()->one());
     assertType('array{custom: int}|null', $oneQuery->asArray()->one());
 }
@@ -147,7 +147,7 @@ function customFinds(): void
     assertType('array{id: int}|null', ScopedPost::find()->asArray()->one());
     assertType('array{id: int}|null', CreatedPost::find()->asArray()->one());
     assertType('array<string, mixed>|null', DefaultWithPost::find()->select('id')->asArray()->one());
-    assertType('array<string, mixed>|null', LatestPost::find()->select('id')->asArray()->one());
+    assertType('array{id: int}|null', LatestPost::find()->select('id')->asArray()->one());
     assertType('array<string, mixed>|null', ConfiguredPost::find()->select('id')->asArray()->one());
     assertType('array<string, mixed>|null', ConfiguredCreatedPost::find()->select('id')->asArray()->one());
     assertType('array<string, mixed>|null', DefinitionPost::find()->select('id')->asArray()->one());

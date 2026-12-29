@@ -8,14 +8,12 @@ use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
 use MSpirkov\Yii2\PHPStan\Finders\MethodScopeNodeFinder;
 use MSpirkov\Yii2\PHPStan\Finders\ReferencedClassFinder;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
-use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
+use MSpirkov\Yii2\PHPStan\Resolvers\QueryCreationResolver;
+use MSpirkov\Yii2\PHPStan\Trackers\MethodDependencyTracker;
 use PhpParser\Node;
-use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\MethodCall;
-use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
@@ -25,18 +23,14 @@ use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\Return_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
-use PHPStan\Reflection\InitializerExprContext;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
-use yii\BaseYii;
-use yii\db\ActiveQuery;
 use yii\db\ActiveRecord;
-use yii\db\Query;
 
 /**
- * Analyzes the methods of an `ActiveQuery` and the methods that return one: reads from the body of a method like
- * `find()` of a repository whether the query has the rows of the model's table as they are. `canBeIndexed` of such a
- * query tells whether the body calls `indexBy()`, which only changes the keys of the rows.
+ * Analyzes the methods that return an `ActiveQuery`: reads from the body of a method like `find()` of a repository
+ * whether the query has the rows of the model's table as they are. `canBeIndexed` of such a query tells whether the body
+ * calls `indexBy()`, which only changes the keys of the rows.
  *
  * @internal
  *
@@ -51,49 +45,8 @@ use yii\db\Query;
  */
 final class QueryMethodAnalyzer
 {
-    private const METHOD_CREATE_OBJECT = 'createobject';
     private const METHOD_FIND = 'find';
     private const METHOD_INDEX_BY = 'indexby';
-
-    /** @var list<string> the methods in which a query class may set up every query it creates */
-    private const INITIALIZATION_METHODS = ['__construct', 'init'];
-
-    /** @var list<string> the lowercase names of the methods that change the rows of a query or how it returns them */
-    private const ROW_METHODS = [
-        'addselect',
-        'asarray',
-        'emulateexecution',
-        'from',
-        'innerjoinwith',
-        'inverseof',
-        'join',
-        'joinwith',
-        'rightjoin',
-        'select',
-        'union',
-        'with',
-        'withquery',
-    ];
-
-    /** @var list<string> the methods that run a query and build its rows */
-    private const RUN_METHODS = [
-        'all',
-        'average',
-        'batch',
-        'column',
-        'count',
-        'createCommand',
-        'createModels',
-        'each',
-        'max',
-        'min',
-        'one',
-        'populate',
-        'prepare',
-        'queryScalar',
-        'scalar',
-        'sum',
-    ];
 
     private ClassNodeFinder $classNodeFinder;
 
@@ -101,75 +54,37 @@ final class QueryMethodAnalyzer
 
     private ExpressionValueResolver $expressionValueResolver;
 
-    private FileDependencyTracker $fileDependencyTracker;
+    private MethodDependencyTracker $methodDependencyTracker;
 
     private MethodScopeNodeFinder $methodScopeNodeFinder;
+
+    private QueryClassMethodAnalyzer $queryClassMethodAnalyzer;
+
+    private QueryCreationResolver $queryCreationResolver;
 
     private ReferencedClassFinder $referencedClassFinder;
 
     /** @var array<string, PlainQuery|null> by the classes, with their type arguments, and the name of the method */
     private array $resolvedMethods = [];
 
-    /** @var array<string, array<string, string>> the files that the resolved methods were read from, by the same keys */
-    private array $methodFiles = [];
-
-    /** @var array<string, array<string, string>> the classes that the resolved methods refer to, by the same keys */
-    private array $referencedClasses = [];
-
     public function __construct(
         ClassNodeFinder $classNodeFinder,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
         ExpressionValueResolver $expressionValueResolver,
-        FileDependencyTracker $fileDependencyTracker,
+        MethodDependencyTracker $methodDependencyTracker,
         MethodScopeNodeFinder $methodScopeNodeFinder,
+        QueryClassMethodAnalyzer $queryClassMethodAnalyzer,
+        QueryCreationResolver $queryCreationResolver,
         ReferencedClassFinder $referencedClassFinder
     ) {
         $this->classNodeFinder = $classNodeFinder;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
         $this->expressionValueResolver = $expressionValueResolver;
-        $this->fileDependencyTracker = $fileDependencyTracker;
+        $this->methodDependencyTracker = $methodDependencyTracker;
         $this->methodScopeNodeFinder = $methodScopeNodeFinder;
+        $this->queryClassMethodAnalyzer = $queryClassMethodAnalyzer;
+        $this->queryCreationResolver = $queryCreationResolver;
         $this->referencedClassFinder = $referencedClassFinder;
-    }
-
-    /**
-     * Whether `ActiveQuery` or `Query` itself declares the method of the query, rather than a query class of the user.
-     */
-    public function isYiiMethod(Type $queryType, string $methodName, Scope $scope): bool
-    {
-        $queryClass = $this->expressionTypeAnalyzer->getSingleClassReflectionOfType($queryType, ActiveQuery::class);
-        if ($queryClass === null || !$queryClass->hasMethod($methodName)) {
-            return false;
-        }
-
-        $declaringClass = $queryClass->getMethod($methodName, $scope)->getDeclaringClass();
-
-        return in_array($declaringClass->getName(), [ActiveQuery::class, Query::class], true);
-    }
-
-    /**
-     * @param list<string> $methodNames
-     */
-    public function areYiiMethods(Type $queryType, array $methodNames, Scope $scope): bool
-    {
-        foreach ($methodNames as $methodName) {
-            if (!$this->isYiiMethod($queryType, $methodName, $scope)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Whether one of Yii's own methods changes the columns or the relations in the rows of a query, or how it returns
-     * them.
-     *
-     * @param list<string> $methodNames in lowercase
-     */
-    public function canChangeRows(array $methodNames): bool
-    {
-        return array_intersect(self::ROW_METHODS, $methodNames) !== [];
     }
 
     /**
@@ -198,29 +113,6 @@ final class QueryMethodAnalyzer
         $query = $this->resolveMethod($classReflection, $classReflection, $methodName, $scope);
 
         return $query !== null && in_array($query['modelName'], [null, $modelClass->getName()], true) ? $query : null;
-    }
-
-    /**
-     * Whether the query may be of a class that the declared type doesn't name, e.g. a `PostQuery` returned as an
-     * `ActiveQuery<Post>`, and that overrides one of the methods called on the query or one that runs it.
-     *
-     * @param PlainQuery $query
-     * @param list<string> $methodNames
-     */
-    public function canHideOverrides(array $query, Type $declaredType, array $methodNames, Scope $scope): bool
-    {
-        $declaredClassNames = $declaredType->getObjectClassNames();
-        foreach ($query['queryTypes'] as $queryType) {
-            if ($queryType->getObjectClassNames() === $declaredClassNames) {
-                continue;
-            }
-
-            if (!$this->areYiiMethods($queryType, array_merge(self::RUN_METHODS, $methodNames), $scope)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
@@ -258,24 +150,11 @@ final class QueryMethodAnalyzer
         if (!array_key_exists($key, $this->resolvedMethods)) {
             // Stops the methods that call each other
             $this->resolvedMethods[$key] = null;
-            $this->methodFiles[$key] = $this->fileDependencyTracker->getFiles($calledClass, $declaringClass);
-            $this->referencedClasses[$key] = [];
+            $this->methodDependencyTracker->addMethod($key, $calledClass, $declaringClass);
             $this->resolvedMethods[$key] = $this->resolveBody($key, $declaringClass, $calledClass, $methodName, $scope);
         }
 
-        if ($callerKey === null) {
-            foreach ($this->methodFiles[$key] as $file) {
-                $this->fileDependencyTracker->trackFile($file, $scope);
-            }
-
-            $this->fileDependencyTracker->trackReferencedClasses($this->referencedClasses[$key], $scope);
-        } else {
-            $this->methodFiles[$callerKey] = array_merge($this->methodFiles[$callerKey], $this->methodFiles[$key]);
-            $this->referencedClasses[$callerKey] = array_merge(
-                $this->referencedClasses[$callerKey],
-                $this->referencedClasses[$key]
-            );
-        }
+        $this->methodDependencyTracker->track($key, $callerKey, $scope);
 
         return $this->resolvedMethods[$key];
     }
@@ -296,7 +175,10 @@ final class QueryMethodAnalyzer
         }
 
         $stmts = $method->stmts ?? [];
-        $this->referencedClasses[$key] = $this->referencedClassFinder->find($stmts, $declaringClass);
+        $this->methodDependencyTracker->addReferencedClasses(
+            $key,
+            $this->referencedClassFinder->find($stmts, $declaringClass)
+        );
 
         $parameters = [];
         foreach ($method->params as $param) {
@@ -374,6 +256,7 @@ final class QueryMethodAnalyzer
         return $this->keepIfPlain(
             $this->resolveChainStart($chain['start'], $body, $scope),
             $chain['methodNames'],
+            $body['key'],
             $scope
         );
     }
@@ -381,18 +264,24 @@ final class QueryMethodAnalyzer
     /**
      * @param PlainQuery|null $query
      * @param list<string> $methodNames the lowercase names of the methods called on the query
+     * @param string $key the key of the method whose body calls them
      *
      * @return PlainQuery|null
      */
-    private function keepIfPlain(?array $query, array $methodNames, Scope $scope): ?array
+    private function keepIfPlain(?array $query, array $methodNames, string $key, Scope $scope): ?array
     {
-        if ($query === null || $this->canChangeRows($methodNames)) {
+        if ($query === null || $this->queryClassMethodAnalyzer->canChangeRows($methodNames)) {
             return null;
         }
 
         foreach ($query['queryTypes'] as $queryType) {
-            if (!$this->areYiiMethods($queryType, $methodNames, $scope)) {
-                return null;
+            foreach ($methodNames as $methodName) {
+                $method = $this->queryClassMethodAnalyzer->resolveMethod($queryType, $methodName, $scope, $key);
+                if ($method === null) {
+                    return null;
+                }
+
+                $query['canBeIndexed'] = $query['canBeIndexed'] || $method['canBeIndexed'];
             }
         }
 
@@ -442,9 +331,13 @@ final class QueryMethodAnalyzer
                 : null;
         }
 
-        $queryClassName = $this->resolveCreatedClassName($expr, $body['declaringClass']);
-        if ($queryClassName !== null) {
-            return $this->resolveCreatedQuery($queryClassName);
+        $queryClass = $this->queryCreationResolver->resolve($expr, $body['declaringClass']);
+        if ($queryClass !== null) {
+            return [
+                'queryTypes' => [new ObjectType($queryClass->getName())],
+                'modelName' => null,
+                'canBeIndexed' => false,
+            ];
         }
 
         return $expr instanceof StaticCall ? $this->resolveStaticCall($expr, $body, $scope) : null;
@@ -457,16 +350,7 @@ final class QueryMethodAnalyzer
      */
     private function resolveThisCall(string $methodName, array $body, Scope $scope): ?array
     {
-        $classReflection = $body['calledClass'];
-        $declaringClass = $body['declaringClass'];
-
-        // PHP calls the private method of the class with the calling code, even when a subclass has one of that name
-        if ($declaringClass->hasNativeMethod($methodName)) {
-            $method = $declaringClass->getNativeMethod($methodName);
-            if ($method->isPrivate() && $method->getDeclaringClass()->getName() === $declaringClass->getName()) {
-                $classReflection = $declaringClass;
-            }
-        }
+        $classReflection = $this->expressionTypeAnalyzer->resolveThisMethodClass($methodName, $body['declaringClass'], $body['calledClass']);
 
         return $this->resolveMethod($classReflection, $body['calledClass'], $methodName, $scope, $body['key']);
     }
@@ -519,7 +403,12 @@ final class QueryMethodAnalyzer
             return null;
         }
 
-        return $this->keepIfPlain($this->resolveExpressions($createdExprs, $body, $scope), $methodNames, $scope);
+        return $this->keepIfPlain(
+            $this->resolveExpressions($createdExprs, $body, $scope),
+            $methodNames,
+            $body['key'],
+            $scope
+        );
     }
 
     /**
@@ -600,7 +489,11 @@ final class QueryMethodAnalyzer
         }
 
         // Only the type of the property names the model, not the body of the method
-        $this->referencedClasses[$body['key']][$modelClass->getName()] = $modelClass->getName();
+        $this->methodDependencyTracker->addReferencedClasses(
+            $body['key'],
+            [$modelClass->getName() => $modelClass->getName()]
+        );
+
         $query = $this->resolveMethod($modelClass, $modelClass, self::METHOD_FIND, $scope, $body['key']);
 
         return $query === null ? null : array_merge($query, ['modelName' => null]);
@@ -623,70 +516,5 @@ final class QueryMethodAnalyzer
         return $body['calledClass']->hasNativeProperty($propertyName)
             ? $body['calledClass']->getNativeProperty($propertyName)->getReadableType()
             : null;
-    }
-
-    /**
-     * @return PlainQuery|null
-     */
-    private function resolveCreatedQuery(string $queryClassName): ?array
-    {
-        $queryType = new ObjectType($queryClassName);
-        $queryClass = $queryType->getClassReflection();
-        if ($queryClass === null) {
-            return null;
-        }
-
-        $hasYiiInitialization = $this->expressionTypeAnalyzer->hasMethodsOf(
-            $queryClass,
-            ActiveQuery::class,
-            self::INITIALIZATION_METHODS
-        );
-
-        return $hasYiiInitialization ? ['queryTypes' => [$queryType], 'modelName' => null, 'canBeIndexed' => false] : null;
-    }
-
-    /**
-     * Returns the class that `new PostQuery(static::class)` or `Yii::createObject(PostQuery::class, [static::class])`
-     * creates, or `null` for any other expression, also with a config, which may set up the query, or with unpacked
-     * arguments, which may include one.
-     */
-    private function resolveCreatedClassName(Expr $expr, ClassReflection $declaringClass): ?string
-    {
-        if ($expr instanceof New_ && $expr->class instanceof Name) {
-            $modelArg = $expr->args[0] ?? null;
-            if (count($expr->args) !== 1 || !$modelArg instanceof Arg || $modelArg->unpack) {
-                return null;
-            }
-
-            return $expr->class->toString();
-        }
-
-        if (!$expr instanceof StaticCall || !$expr->class instanceof Name || !$expr->name instanceof Identifier) {
-            return null;
-        }
-
-        $isYii = $this->expressionTypeAnalyzer->isClassNameOf($expr->class->toString(), BaseYii::class);
-        if (!$isYii || $expr->name->toLowerString() !== self::METHOD_CREATE_OBJECT) {
-            return null;
-        }
-
-        $classArg = $expr->args[0] ?? null;
-        $paramsArg = $expr->args[1] ?? null;
-        if (!$classArg instanceof Arg || !$paramsArg instanceof Arg || $paramsArg->unpack) {
-            return null;
-        }
-
-        if (!$paramsArg->value instanceof Array_ || count($paramsArg->value->items) !== 1) {
-            return null;
-        }
-
-        if ($paramsArg->value->items[0]->unpack) {
-            return null;
-        }
-
-        return $this->expressionValueResolver->getSingleInitializerStringValue(
-            $classArg->value,
-            InitializerExprContext::fromClassReflection($declaringClass)
-        );
     }
 }
