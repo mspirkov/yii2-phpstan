@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Tests\Analyzers\Source\DbConnectionHandler;
 
+use Closure;
 use Throwable;
 use Yii;
 use yii\base\Event;
@@ -34,6 +35,13 @@ class ConnectionEvents
         foreach (Yii::$app->params['pdoAttributes'] as $attribute => $value) {
             $event->sender->getMasterPdo()->setAttribute($attribute, $value);
         }
+    }
+
+    public static function createTimeZoneHandler(string $timeZone): Closure
+    {
+        return static function (Event $event) use ($timeZone): void {
+            $event->sender->createCommand('SET time_zone = :zone', [':zone' => $timeZone])->execute();
+        };
     }
 
     /**

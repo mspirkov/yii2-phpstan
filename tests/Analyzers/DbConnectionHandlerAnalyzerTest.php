@@ -51,6 +51,20 @@ final class DbConnectionHandlerAnalyzerTest extends PHPStanTestCase
         }
     }
 
+    public function testTracksTheFileOfTheClosure(): void
+    {
+        // A closure that a class returns, as the hash of the result cache may not have the file of the class
+        $handler = ConnectionEvents::createTimeZoneHandler('+00:00');
+        foreach (['first', 'second'] as $analysedFile) {
+            $scope = $this->createMock(TrackingScope::class);
+            $scope->expects(self::once())
+                ->method('trackFileDependency')
+                ->with((new ReflectionClass(ConnectionEvents::class))->getFileName());
+
+            self::assertFalse($this->getAnalyzer()->canChangePdoAttributes($handler, $scope), $analysedFile);
+        }
+    }
+
     public static function getAdditionalConfigFiles(): array
     {
         return array_merge(parent::getAdditionalConfigFiles(), [__DIR__ . '/../../extension.neon']);

@@ -50,6 +50,23 @@ return [
             Yii::debug($sql);
         }
     },
+    'foreachDestructuring' => static function (Event $event): void {
+        foreach ([['time_zone', '+00:00'], ['sql_mode', '']] as [$name, $value]) {
+            $event->sender->createCommand("SET $name = :value", [':value' => $value])->execute();
+            Yii::debug($name);
+        }
+    },
+    'destructuring' => static function (Event $event): void {
+        [$name, $value] = explode('=', 'time_zone=+00:00');
+        $event->sender->masterPdo->exec("SET $name = '$value'");
+        Yii::debug($name);
+    },
+    'coalesceAssignment' => static function (Event $event): void {
+        $timeZone = Yii::$app->params['dbTimeZone'];
+        $timeZone ??= 'UTC';
+        $event->sender->createCommand('SET time_zone = :zone', [':zone' => $timeZone])->execute();
+        Yii::debug($timeZone);
+    },
     'closure' => static function (): void {
         Yii::$app->formatter->defaultTimeZone = 'UTC';
         Yii::$app->on('afterRequest', static function (): void {

@@ -17,6 +17,18 @@ return [
         $pdo = $event->sender->getMasterPdo();
         $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);
     },
+    'masterPdoProperty' => static function (Event $event): void {
+        ConnectionEvents::configure($event->sender->masterPdo);
+    },
+    'slavePdoProperty' => static function (Event $event): void {
+        ConnectionEvents::configure($event->sender->slavePdo);
+    },
+    'masterProperty' => static function (Event $event): void {
+        $event->sender->master->close();
+    },
+    'slaveProperty' => static function (Event $event): void {
+        $event->sender->slave->attributes = [PDO::ATTR_STRINGIFY_FETCHES => true];
+    },
     'attributeOfUnknownObject' => static function (): void {
         ConnectionEvents::getPdo()->setAttribute(PDO::ATTR_STRINGIFY_FETCHES, true);
     },
@@ -36,6 +48,28 @@ return [
             ConnectionEvents::configure($db);
         }
     },
+    'foreachDestructuring' => static function (Event $event): void {
+        $db = null;
+        foreach ([[$event->sender, 'UTC'], [Yii::$app->db, 'Europe/Berlin']] as [$db, $timeZone]) {
+            ConnectionEvents::configure($db);
+        }
+    },
+    'foreachNestedDestructuring' => static function (Event $event): void {
+        $db = null;
+        foreach ([['UTC', ['db' => $event->sender]]] as [, ['db' => $db]]) {
+            ConnectionEvents::configure($db);
+        }
+    },
+    'foreachPropertyByReference' => static function (Event $event): void {
+        foreach ($event->sender->attributes as &$value) {
+            $value = true;
+        }
+    },
+    'foreachIntoProperty' => static function (Event $event): void {
+        foreach ([false, true] as $event->sender->emulatePrepare) {
+            $event->sender->createCommand('SELECT 1')->execute();
+        }
+    },
     'foreachPassedLater' => static function (Event $event): void {
         $previous = null;
         $current = null;
@@ -48,6 +82,27 @@ return [
     'reference' => static function (Event $event): void {
         $db = &$event->sender;
         ConnectionEvents::configure($db);
+    },
+    'propertyReference' => static function (Event $event): void {
+        $attributes = &$event->sender->attributes;
+        $attributes[PDO::ATTR_STRINGIFY_FETCHES] = true;
+    },
+    'propertyDestructuring' => static function (Event $event): void {
+        [$charset, $event->sender->emulatePrepare] = ['utf8mb4', true];
+    },
+    'destructuring' => static function (Event $event): void {
+        [$db, $timeZone] = [$event->sender, 'UTC'];
+        ConnectionEvents::configure($db);
+    },
+    'coalesceAssignment' => static function (Event $event): void {
+        $db = null;
+        $db ??= $event->sender;
+        ConnectionEvents::configure($db);
+    },
+    'combinedArray' => static function (Event $event): void {
+        $context = ['timeZone' => 'UTC'];
+        $context += ['connection' => $event->sender];
+        ConnectionEvents::configure($context);
     },
     'reassignedParameter' => static function ($db): void {
         ConnectionEvents::configure($db);

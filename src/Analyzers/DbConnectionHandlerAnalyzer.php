@@ -21,6 +21,7 @@ use PhpParser\Node\Expr\Closure as ClosureNode;
 use PhpParser\Node\Expr\Eval_;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\Include_;
+use PhpParser\Node\Expr\List_;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\NullsafeMethodCall;
 use PhpParser\Node\Expr\NullsafePropertyFetch;
@@ -36,6 +37,7 @@ use PhpParser\Node\Stmt\Foreach_;
 use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Type\ObjectType;
+use ReflectionFunction;
 use SplObjectStorage;
 
 /**
@@ -59,7 +61,15 @@ final class DbConnectionHandlerAnalyzer
     ];
 
     /** @var list<string> the properties that hold a connection or its PDO instance */
-    private const CONNECTION_PROPERTIES = ['db', 'pdo', 'sender'];
+    private const CONNECTION_PROPERTIES = [
+        'db',
+        'master',
+        'masterPdo',
+        'pdo',
+        'sender',
+        'slave',
+        'slavePdo',
+    ];
 
     /** @var list<string> the lowercase names of the methods of a connection and PDO that leave the PDO attributes alone */
     private const HARMLESS_METHODS = [
@@ -127,7 +137,7 @@ final class DbConnectionHandlerAnalyzer
         }
 
         if ($handler instanceof Closure) {
-            return $this->canClosureChangePdoAttributes($handler);
+            return $this->canClosureChangePdoAttributes($handler, $scope);
         }
 
         $callable = is_string($handler) ? explode('::', $handler, 2) : $handler;
@@ -144,9 +154,15 @@ final class DbConnectionHandlerAnalyzer
     /**
      * @param Closure(mixed ...): mixed $closure
      */
-    private function canClosureChangePdoAttributes(Closure $closure): bool
+    private function canClosureChangePdoAttributes(Closure $closure, Scope $scope): bool
     {
-        // The files of the configs are in the hash of the result cache, so they aren't tracked
+        // The hash of the result cache has the files of the configs, but not a class that a bootstrap file has loaded
+        // before them, and its method may return the closure
+        $file = (new ReflectionFunction($closure))->getFileName();
+        if ($file !== false) {
+            $this->fileDependencyTracker->trackFile($file, $scope);
+        }
+
         if (!isset($this->closureResults[$closure])) {
             $node = $this->closureNodeFinder->find($closure);
             $this->closureResults[$closure] = $node === null || $this->canCodeChangePdoAttributes($node);
@@ -200,6 +216,14 @@ final class DbConnectionHandlerAnalyzer
             if ($isAssignment && $this->canAssignmentChangePdoAttributes($node->var, $node->expr, $safeVariables)) {
                 return true;
             }
+
+            if ($node instanceof AssignRef && $this->isConnectionProperty($node->expr, $safeVariables)) {
+                return true;
+            }
+
+            if ($node instanceof Foreach_ && $this->canForeachChangePdoAttributes($node, $safeVariables)) {
+                return true;
+            }
         }
 
         return false;
@@ -229,15 +253,16 @@ final class DbConnectionHandlerAnalyzer
                 $safeVariables[$node->var->name] = true;
             }
 
-            $isAssignment = $node instanceof Assign || $node instanceof AssignRef;
-            if ($isAssignment && $node->var instanceof Variable && is_string($node->var->name)) {
-                $safeVariables[$node->var->name] = true;
-                $assignments[] = ['name' => $node->var->name, 'expr' => $node->expr];
+            $isAssignment = $node instanceof Assign || $node instanceof AssignOp || $node instanceof AssignRef;
+            if (!$isAssignment && !$node instanceof Foreach_) {
+                continue;
             }
 
-            if ($node instanceof Foreach_ && $node->valueVar instanceof Variable && is_string($node->valueVar->name)) {
-                $safeVariables[$node->valueVar->name] = true;
-                $assignments[] = ['name' => $node->valueVar->name, 'expr' => $node->expr];
+            foreach ($this->getTargets($isAssignment ? $node->var : $node->valueVar) as $target) {
+                if ($target instanceof Variable && is_string($target->name)) {
+                    $safeVariables[$target->name] = true;
+                    $assignments[] = ['name' => $target->name, 'expr' => $node->expr];
+                }
             }
         }
 
@@ -300,24 +325,77 @@ final class DbConnectionHandlerAnalyzer
      */
     private function canAssignmentChangePdoAttributes(Expr $target, Expr $value, array $safeVariables): bool
     {
-        // The variables themselves are followed
-        if ($target instanceof Variable) {
-            return false;
+        foreach ($this->getTargets($target) as $singleTarget) {
+            // The variables themselves are followed
+            if ($singleTarget instanceof Variable) {
+                continue;
+            }
+
+            if ($this->canHoldConnection($value, $safeVariables)) {
+                return true;
+            }
+
+            if ($this->isConnectionProperty($singleTarget, $safeVariables)) {
+                return true;
+            }
         }
 
-        if ($this->canHoldConnection($value, $safeVariables)) {
+        return false;
+    }
+
+    /**
+     * Whether the loop assigns its values like `canAssignmentChangePdoAttributes()`, or iterates over a property of the
+     * connection by reference, which lets it change the property.
+     *
+     * @param array<string, true> $safeVariables
+     */
+    private function canForeachChangePdoAttributes(Foreach_ $foreach, array $safeVariables): bool
+    {
+        if ($foreach->byRef && $this->isConnectionProperty($foreach->expr, $safeVariables)) {
             return true;
         }
 
-        while ($target instanceof ArrayDimFetch) {
-            $target = $target->var;
+        return $this->canAssignmentChangePdoAttributes($foreach->valueVar, $foreach->expr, $safeVariables);
+    }
+
+    /**
+     * Returns what an assignment sets: the target itself, or each of the targets that it destructures the value into.
+     *
+     * @return list<Expr>
+     */
+    private function getTargets(Expr $target): array
+    {
+        if (!$target instanceof List_) {
+            return [$target];
         }
 
-        if (!$target instanceof PropertyFetch || !$this->canHoldConnection($target->var, $safeVariables)) {
+        $targets = [];
+        foreach ($target->items as $item) {
+            // `[, $db]` skips an item
+            if ($item !== null) {
+                $targets = array_merge($targets, $this->getTargets($item->value));
+            }
+        }
+
+        return $targets;
+    }
+
+    /**
+     * Whether the expression is a property of the connection, or an item of one, whose change may affect the attributes.
+     *
+     * @param array<string, true> $safeVariables
+     */
+    private function isConnectionProperty(Expr $expr, array $safeVariables): bool
+    {
+        while ($expr instanceof ArrayDimFetch) {
+            $expr = $expr->var;
+        }
+
+        if (!$expr instanceof PropertyFetch || !$this->canHoldConnection($expr->var, $safeVariables)) {
             return false;
         }
 
-        return !$target->name instanceof Identifier || $target->name->toString() !== self::PROPERTY_HANDLED;
+        return !$expr->name instanceof Identifier || $expr->name->toString() !== self::PROPERTY_HANDLED;
     }
 
     /**
