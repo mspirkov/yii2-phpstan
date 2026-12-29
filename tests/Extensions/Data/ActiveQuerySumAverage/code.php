@@ -76,3 +76,12 @@ function queryClasses(CommandPostQuery $commandQuery, SumPostQuery $sumQuery, Ac
     assertType('mixed', $union->average('id'));
     assertType('mixed', (new Query())->sum('id'));
 }
+
+function afterOpenHandlers(): void
+{
+    assertType('int|numeric-string|null', Post::find()->sum('id', Yii::$app->afterOpen));
+    assertType('numeric-string|null', Post::find()->average('id', Yii::$app->afterOpen));
+
+    assertType('int|numeric-string|null', Post::find()->sum('id', Yii::$app->afterOpenAttribute));
+    assertType('int|numeric-string|null', Post::find()->average('id', Yii::$app->afterOpenAttribute));
+}

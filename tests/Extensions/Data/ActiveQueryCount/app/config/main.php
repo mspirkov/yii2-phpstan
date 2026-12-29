@@ -9,6 +9,7 @@ use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryCount\EmulatingConn
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryCount\InitializingConnection;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryCount\MasterConnection;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryCount\ReconnectingConnection;
+use yii\base\Event;
 use yii\db\Connection;
 use yii\di\Container;
 use yii\di\Instance;
@@ -22,6 +23,12 @@ $config = ['dsn' => 'mysql:host=localhost', 'emulatePrepare' => false];
 $stringifyConfig = ['dsn' => 'mysql:host=localhost', 'attributes' => [PDO::ATTR_STRINGIFY_FETCHES => true]];
 $servers = ['main' => $config];
 $driver = 'mysql';
+$timeZone = static function (Event $event): void {
+    $event->sender->createCommand("SET time_zone = '+00:00'")->execute();
+};
+$stringifyFetches = static function (Event $event): void {
+    $event->sender->pdo->setAttribute(PDO::ATTR_STRINGIFY_FETCHES, true);
+};
 
 return [
     'container' => [
@@ -38,6 +45,8 @@ return [
             'definition.otherCycle' => 'definition.cycle',
             'definition.object' => new Connection($config),
             'definition.callable' => [ConnectionFactory::class, 'create'],
+            'definition.afterOpen' => array_merge($native, ['on afterOpen' => $timeZone]),
+            'definition.afterOpenAttribute' => array_merge($native, ['on afterOpen' => $stringifyFetches]),
             'definition.withoutClass' => ['dsn' => 'mysql:host=localhost'],
 
             'closure.passedConfig' => static fn(Container $container, array $params, array $config): Connection
@@ -82,7 +91,9 @@ return [
         'sqlsrv' => ['class' => Connection::class, 'dsn' => 'sqlsrv:Server=localhost'],
         'withoutDsn' => ['class' => Connection::class, 'dsn' => false],
         'otherDriver' => array_merge($native, ['driverName' => 'pgsql']),
-        'afterOpen' => array_merge($native, ['on afterOpen' => static function (): void {}]),
+        'constructorConfig' => array_merge($native, ['__construct()' => [$stringifyConfig]]),
+        'sharedPdo' => array_merge($native, ['pdo' => new stdClass()]),
+        'customPdoClass' => array_merge($native, ['pdoClass' => 'app\\db\\StringifyingPdo']),
         'initializing' => array_merge($native, ['class' => InitializingConnection::class]),
         'configuring' => array_merge($native, ['class' => ConfiguringConnection::class]),
         'emulating' => ['class' => EmulatingConnection::class, 'dsn' => 'mysql:host=localhost'],
@@ -169,5 +180,33 @@ return [
         },
         'closureWithoutReturn' => static function (): void {},
         'closureInternal' => Closure::fromCallable('uniqid'),
+        'closureAfterOpen' => static fn(): Connection => new Connection(array_merge($config, [
+            'on afterOpen' => static function (Event $event): void {
+                $event->sender->createCommand("SET time_zone = '+00:00'")->execute();
+            },
+        ])),
+        'closureAfterOpenAttribute' => static fn(): Connection => new Connection(array_merge($config, [
+            'on afterOpen' => static fn(Event $event) => $event->sender->pdo->setAttribute(17, true),
+        ])),
+
+        'afterOpenCommand' => array_merge($native, ['on afterOpen' => $timeZone]),
+        'afterOpenAttribute' => array_merge($native, ['on afterOpen' => $stringifyFetches]),
+        'afterOpenStrings' => array_merge($stringify, ['on afterOpen' => $timeZone]),
+        'afterOpenSlave' => array_merge($native, ['slaves' => [array_merge($slave, ['on afterOpen' => $timeZone])]]),
+        'afterOpenSlaveAttribute' => array_merge($native, [
+            'slaveConfig' => ['on afterOpen' => $stringifyFetches],
+            'slaves' => [$slave],
+        ]),
+        'afterOpenMaster' => [
+            'class' => Connection::class,
+            'masterConfig' => ['on afterOpen' => $timeZone],
+            'masters' => [$slave],
+        ],
+        'afterOpenMasterAttribute' => [
+            'class' => Connection::class,
+            'masters' => [$slave, array_merge($slave, ['on afterOpen' => $stringifyFetches])],
+        ],
+        'afterOpenDefinition' => ['class' => 'definition.afterOpen'],
+        'afterOpenDefinitionAttribute' => ['class' => 'definition.afterOpenAttribute'],
     ],
 ];

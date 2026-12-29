@@ -76,3 +76,12 @@ function queryClasses(
     assertType('mixed', $union->min('id'));
     assertType('mixed', (new Query())->max('id'));
 }
+
+function afterOpenHandlers(): void
+{
+    assertType('int|null', Post::find()->max('id', Yii::$app->afterOpen));
+    assertType('int|null', Post::find()->min('id', Yii::$app->afterOpen));
+
+    assertType('int|numeric-string|null', Post::find()->max('id', Yii::$app->afterOpenAttribute));
+    assertType('int|numeric-string|null', Post::find()->min('id', Yii::$app->afterOpenAttribute));
+}

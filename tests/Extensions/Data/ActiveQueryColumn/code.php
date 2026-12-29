@@ -109,3 +109,12 @@ function queryClasses(ActiveQuery $bare, CommandPostQuery $commandQuery, ColumnP
     assertType('list<string>', $columnQuery->select('id')->column());
     assertType('array', (new Query())->select('id')->column());
 }
+
+function afterOpenHandlers(): void
+{
+    assertType('list<int>', Post::find()->select('id')->column(Yii::$app->afterOpen));
+    assertType('array<int, string>', Post::find()->select('title')->indexBy('id')->column(Yii::$app->afterOpen));
+
+    assertType('list<int|numeric-string>', Post::find()->select('id')->column(Yii::$app->afterOpenAttribute));
+    assertType('array<int|numeric-string, string>', Post::find()->select('title')->indexBy('id')->column(Yii::$app->afterOpenAttribute));
+}

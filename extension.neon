@@ -592,6 +592,8 @@ services:
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\DbConnectionAnalyzer
 	-
+		class: MSpirkov\Yii2\PHPStan\Analyzers\DbConnectionHandlerAnalyzer
+	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ExpressionTypeAnalyzer
 	-
 		class: MSpirkov\Yii2\PHPStan\Analyzers\ModelAnalyzer

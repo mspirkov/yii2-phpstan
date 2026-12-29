@@ -47,7 +47,9 @@ function unknown(): void
     assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->sqlsrv));
     assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->withoutDsn));
     assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->otherDriver));
-    assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->afterOpen));
+    assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->constructorConfig));
+    assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->sharedPdo));
+    assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->customPdoClass));
     assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->initializing));
     assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->configuring));
     assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->emulating));
@@ -123,4 +125,27 @@ function closureUnknown(): void
     assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->closureFactory));
     assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->closureWithoutReturn));
     assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->closureInternal));
+}
+
+function afterOpenNative(): void
+{
+    assertType('int<0, max>', Post::find()->count('*', Yii::$app->afterOpenCommand));
+    assertType('int<0, max>', Post::find()->count('*', Yii::$app->afterOpenSlave));
+    assertType('int<0, max>', Post::find()->count('*', Yii::$app->afterOpenMaster));
+    assertType('int<0, max>', Post::find()->count('*', Yii::$app->afterOpenDefinition));
+    assertType('int<0, max>', Post::find()->count('*', Yii::$app->closureAfterOpen));
+}
+
+function afterOpenStrings(): void
+{
+    assertType('numeric-string', Post::find()->count('*', Yii::$app->afterOpenStrings));
+}
+
+function afterOpenUnknown(): void
+{
+    assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->afterOpenAttribute));
+    assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->afterOpenSlaveAttribute));
+    assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->afterOpenMasterAttribute));
+    assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->afterOpenDefinitionAttribute));
+    assertType('int<0, max>|numeric-string', Post::find()->count('*', Yii::$app->closureAfterOpenAttribute));
 }

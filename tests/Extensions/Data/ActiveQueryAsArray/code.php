@@ -155,3 +155,12 @@ function customFinds(): void
     assertType('array<string, mixed>|null', OtherFindPost::find()->select('id')->asArray()->one());
     assertType('array{id: int}|null', VariablePost::find()->select('id')->asArray()->one());
 }
+
+function afterOpenHandlers(): void
+{
+    assertType('array{id: int}|null', Post::find()->select('id')->asArray()->one(Yii::$app->afterOpen));
+    assertType('array<array{id: int}>', Post::find()->select('id')->asArray()->all(Yii::$app->afterOpen));
+
+    assertType('array{id: int|numeric-string}|null', Post::find()->select('id')->asArray()->one(Yii::$app->afterOpenAttribute));
+    assertType('array<array{id: int|numeric-string}>', Post::find()->select('id')->asArray()->all(Yii::$app->afterOpenAttribute));
+}

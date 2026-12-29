@@ -38,6 +38,8 @@ return RectorConfig::configure()
         __DIR__ . '/phpstan.dist.neon',
     ])
     ->withSkip([
+        __DIR__ . '/tests/Analyzers/Data',
+        __DIR__ . '/tests/Analyzers/Source',
         __DIR__ . '/tests/Providers/Data',
         __DIR__ . '/tests/Extensions/Data',
         __DIR__ . '/tests/Extensions/Source',

@@ -166,3 +166,12 @@ function queryClasses(
     assertType('int|string|false|null', $union->select('id')->scalar());
     assertType('int|string|false|null', (new Query())->select('id')->scalar());
 }
+
+function afterOpenHandlers(): void
+{
+    assertType('int|false', Post::find()->select('id')->scalar(Yii::$app->afterOpen));
+    assertType('int<0, max>|false', Post::find()->select('COUNT(*)')->scalar(Yii::$app->afterOpen));
+
+    assertType('int|numeric-string|false', Post::find()->select('id')->scalar(Yii::$app->afterOpenAttribute));
+    assertType('int<0, max>|numeric-string|false', Post::find()->select('COUNT(*)')->scalar(Yii::$app->afterOpenAttribute));
+}
