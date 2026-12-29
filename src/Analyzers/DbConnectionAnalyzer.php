@@ -45,6 +45,9 @@ final class DbConnectionAnalyzer
 
     private const DRIVER_SQLITE = 'sqlite';
 
+    /** The config key of the handler that runs once the connection is open and its PDO attributes are set */
+    private const CONFIG_KEY_AFTER_OPEN = 'on afterOpen';
+
     private const PROPERTY_MASTER_CONFIG = 'masterConfig';
     private const PROPERTY_MASTERS = 'masters';
     private const PROPERTY_SLAVE_CONFIG = 'slaveConfig';
@@ -81,7 +84,6 @@ final class DbConnectionAnalyzer
     /** @var list<string> the config keys that may change the PDO attributes in a way the config doesn't tell */
     private const OPAQUE_CONFIG_KEYS = [
         '__construct()',
-        'on afterOpen',
         'pdo',
         'pdoClass',
     ];
@@ -92,17 +94,21 @@ final class DbConnectionAnalyzer
 
     private DbConnectionComponentResolver $dbConnectionComponentResolver;
 
+    private DbConnectionHandlerAnalyzer $dbConnectionHandlerAnalyzer;
+
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
     public function __construct(
         ApplicationConfigAnalyzer $applicationConfigAnalyzer,
         ContainerDefinitionAnalyzer $containerDefinitionAnalyzer,
         DbConnectionComponentResolver $dbConnectionComponentResolver,
+        DbConnectionHandlerAnalyzer $dbConnectionHandlerAnalyzer,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer
     ) {
         $this->applicationConfigAnalyzer = $applicationConfigAnalyzer;
         $this->containerDefinitionAnalyzer = $containerDefinitionAnalyzer;
         $this->dbConnectionComponentResolver = $dbConnectionComponentResolver;
+        $this->dbConnectionHandlerAnalyzer = $dbConnectionHandlerAnalyzer;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
     }
 
@@ -187,14 +193,12 @@ final class DbConnectionAnalyzer
             return $this->createConnection(null, TrinaryLogic::createMaybe());
         }
 
-        $phpVersionType = $scope->getPhpVersion()->getType();
-
         $connections = [];
         foreach ($this->applicationConfigAnalyzer->findComponentConfigs($componentId, $scope) as $componentConfig) {
             $connections[] = $this->resolveComponent(
                 $componentConfig['objectConfig'],
                 $componentConfig['applicationConfig'],
-                $phpVersionType
+                $scope
             );
         }
 
@@ -207,10 +211,10 @@ final class DbConnectionAnalyzer
      *
      * @return DbConnection
      */
-    private function resolveComponent(?array $config, array $applicationConfig, Type $phpVersionType): array
+    private function resolveComponent(?array $config, array $applicationConfig, Scope $scope): array
     {
         // A query reads from a slave, or from the master when it runs in a transaction or no slave is available
-        $connections = [$this->resolveServer($config, $applicationConfig, $phpVersionType)];
+        $connections = [$this->resolveServer($config, $applicationConfig, $scope)];
         if ($config !== null && (bool) ($config['enableSlaves'] ?? true)) {
             $slaveConfigs = $this->getPoolConfigs(
                 $config,
@@ -220,7 +224,7 @@ final class DbConnectionAnalyzer
             );
 
             foreach ($slaveConfigs as $slaveConfig) {
-                $connections[] = $this->resolveServer($slaveConfig, $applicationConfig, $phpVersionType);
+                $connections[] = $this->resolveServer($slaveConfig, $applicationConfig, $scope);
             }
         }
 
@@ -238,10 +242,10 @@ final class DbConnectionAnalyzer
     private function resolveServer(
         ?array $config,
         array $applicationConfig,
-        Type $phpVersionType,
+        Scope $scope,
         bool $isMaster = false
     ): array {
-        if ($config === null || !$this->isTransparent($config)) {
+        if ($config === null || !$this->isTransparent($config, $scope)) {
             return $this->createConnection(null, TrinaryLogic::createMaybe());
         }
 
@@ -253,7 +257,7 @@ final class DbConnectionAnalyzer
         );
 
         if ($masterConfigs === []) {
-            return $this->resolvePdo($config, $phpVersionType);
+            return $this->resolvePdo($config, $scope->getPhpVersion()->getType());
         }
 
         // Masters that a container definition gives to every connection have the same masters themselves, without end
@@ -263,7 +267,7 @@ final class DbConnectionAnalyzer
 
         $connections = [];
         foreach ($masterConfigs as $masterConfig) {
-            $connections[] = $this->resolveServer($masterConfig, $applicationConfig, $phpVersionType, true);
+            $connections[] = $this->resolveServer($masterConfig, $applicationConfig, $scope, true);
         }
 
         return $this->mergeConnections($connections);
@@ -382,11 +386,11 @@ final class DbConnectionAnalyzer
     }
 
     /**
-     * Whether the config alone tells the PDO attributes of the connection.
+     * Whether the config tells the PDO attributes of the connection, i.e. no other code may change them.
      *
      * @param array<mixed> $config
      */
-    private function isTransparent(array $config): bool
+    private function isTransparent(array $config, Scope $scope): bool
     {
         foreach (self::OPAQUE_CONFIG_KEYS as $key) {
             if (isset($config[$key])) {
@@ -395,6 +399,11 @@ final class DbConnectionAnalyzer
         }
 
         if ($this->hasUnknownValues($config)) {
+            return false;
+        }
+
+        $handler = $config[self::CONFIG_KEY_AFTER_OPEN] ?? null;
+        if ($handler !== null && $this->dbConnectionHandlerAnalyzer->canChangePdoAttributes($handler, $scope)) {
             return false;
         }
 

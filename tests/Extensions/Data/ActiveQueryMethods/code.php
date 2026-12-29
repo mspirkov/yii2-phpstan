@@ -14,6 +14,7 @@ use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\OrderReader
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\ScopedOrder;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\ShadowingOrderReader;
 use MSpirkov\Yii2\PHPStan\Tests\Extensions\Source\ActiveQueryMethods\UnclearOrderReader;
+use Yii;
 
 use function PHPStan\Testing\assertType;
 
@@ -135,4 +136,13 @@ function unclearQueries(UnclearOrderReader $reader, AbstractOrderReader $abstrac
     assertType('int|false|null', $reader->selecting()->select('id')->scalar());
     assertType('int|false|null', $union->returned()->select('id')->scalar());
     assertType('int|false|null', $reader->{'selecting'}()->select('id')->scalar());
+}
+
+function afterOpenHandlers(OrderReader $reader): void
+{
+    assertType('array<array{id: int}>', $reader->returned()->select('id')->asArray()->all(Yii::$app->afterOpen));
+    assertType('int|false', $reader->returned()->select('id')->scalar(Yii::$app->afterOpen));
+
+    assertType('array<array{id: int|numeric-string}>', $reader->returned()->select('id')->asArray()->all(Yii::$app->afterOpenAttribute));
+    assertType('int|numeric-string|false', $reader->returned()->select('id')->scalar(Yii::$app->afterOpenAttribute));
 }

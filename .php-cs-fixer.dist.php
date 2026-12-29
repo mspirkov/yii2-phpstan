@@ -14,6 +14,8 @@ use PhpCsFixerCustomFixers\Fixers;
 $finder = (new Finder())
     ->in(__DIR__)
     ->exclude([
+        'tests/Analyzers/Data',
+        'tests/Analyzers/Source',
         'tests/Providers/Data',
         'tests/Extensions/Data',
         'tests/Extensions/Source',

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use yii\base\Event;
 use yii\db\Connection;
 
 return [
@@ -11,6 +12,20 @@ return [
             'class' => Connection::class,
             'dsn' => 'pgsql:host=localhost',
             'attributes' => [PDO::ATTR_STRINGIFY_FETCHES => true],
+        ],
+        'afterOpen' => [
+            'class' => Connection::class,
+            'dsn' => 'pgsql:host=localhost',
+            'on afterOpen' => static function (Event $event): void {
+                $event->sender->createCommand("SET TIME ZONE 'UTC'")->execute();
+            },
+        ],
+        'afterOpenAttribute' => [
+            'class' => Connection::class,
+            'dsn' => 'pgsql:host=localhost',
+            'on afterOpen' => static function (Event $event): void {
+                $event->sender->pdo->setAttribute(PDO::ATTR_STRINGIFY_FETCHES, true);
+            },
         ],
     ],
 ];
