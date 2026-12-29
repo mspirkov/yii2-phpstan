@@ -11,6 +11,7 @@ use MSpirkov\Yii2\PHPStan\Analyzers\YiiAppAnalyzer;
 use MSpirkov\Yii2\PHPStan\Finders\ClassNodeFinder;
 use MSpirkov\Yii2\PHPStan\Finders\ReferencedClassFinder;
 use MSpirkov\Yii2\PHPStan\Trackers\FileDependencyTracker;
+use MSpirkov\Yii2\PHPStan\Visitors\VariableValueVisitor;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\PropertyFetch;
@@ -115,6 +116,12 @@ final class DbConnectionComponentResolver
 
     public function resolveExpression(Expr $expr, Scope $scope): ?string
     {
+        // `$db` after `$db = Yii::$app->db`
+        $value = $expr->getAttribute(VariableValueVisitor::ATTRIBUTE);
+        if ($value instanceof Expr) {
+            $expr = $value;
+        }
+
         // `Post::getDb()`
         if ($expr instanceof StaticCall) {
             return $this->resolveGetDbCall($expr, $scope);

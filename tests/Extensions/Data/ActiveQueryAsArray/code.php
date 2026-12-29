@@ -85,6 +85,9 @@ function connections(Connection $db): void
         Post::find()->select('id')->asArray()->each(100, Yii::$app->stringify)
     );
     assertType('array{id: int|numeric-string}|null', Post::find()->select('id')->asArray()->one($db));
+
+    $stringify = Yii::$app->stringify;
+    assertType('array{id: numeric-string}|null', Post::find()->select('id')->asArray()->one($stringify));
 }
 
 /**
