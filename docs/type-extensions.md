@@ -119,7 +119,7 @@ Yii::$app->params['pageSzie']; // ✗ Offset 'pageSzie' does not exist
 
 ## `ActiveQuery` return types
 
-Integers resolve to the type in which the DB connection returns them, which depends on its config and the PHP version.
+Integers resolve to the type in which the DB connection returns them, which depends on its config and the PHP version. The connection may also be in a variable that the function assigns only once, like `$db = Yii::$app->db`.
 
 The chain may include methods of your own classes that return a query, like `active()` of a query class or `find()` of a repository, as long as they only add conditions, sorting, limits and the like. Their overrides in subclasses that the types in the code don't name aren't taken into account.
 
