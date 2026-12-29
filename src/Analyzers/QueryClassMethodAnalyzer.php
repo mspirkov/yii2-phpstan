@@ -367,18 +367,13 @@ final class QueryClassMethodAnalyzer
             $expr = $expr->var;
         }
 
-        if ($expr instanceof StaticCall && $this->isParentCall($expr) && !$expr->isFirstClassCallable()) {
+        if ($expr instanceof StaticCall && !$expr->isFirstClassCallable()) {
             $calls[] = $expr;
 
-            return $calls;
+            return $this->expressionValueResolver->isParentKeyword($expr->class) ? $calls : null;
         }
 
         return $this->expressionValueResolver->isThisExpression($expr) ? $calls : null;
-    }
-
-    private function isParentCall(StaticCall $call): bool
-    {
-        return $call->class instanceof Name && $call->class->toLowerString() === 'parent';
     }
 
     /**
@@ -439,7 +434,7 @@ final class QueryClassMethodAnalyzer
 
     private function resolveStaticCallClass(Name $name, ClassReflection $declaringClass): ?ClassReflection
     {
-        if ($name->toLowerString() === 'parent') {
+        if ($this->expressionValueResolver->isParentKeyword($name)) {
             return $declaringClass->getParentClass();
         }
 

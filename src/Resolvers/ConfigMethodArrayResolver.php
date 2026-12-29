@@ -19,7 +19,6 @@ use PhpParser\Node\Expr\BinaryOp\Plus;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
-use PhpParser\Node\Name;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\InitializerExprContext;
@@ -203,7 +202,7 @@ final class ConfigMethodArrayResolver
             return $this->resolveArray($expr, $ownerClass, $methodName);
         }
 
-        if ($this->isParentCall($expr, $methodName)) {
+        if ($this->isParentMethodCall($expr, $methodName)) {
             $parentClass = $ownerClass->getParentClass();
 
             return $parentClass === null ? null : $this->resolveParentMethod($ownerClass, $parentClass, $methodName);
@@ -415,13 +414,13 @@ final class ConfigMethodArrayResolver
         return $builder->getArray();
     }
 
-    private function isParentCall(Expr $expr, string $methodName): bool
+    private function isParentMethodCall(Expr $expr, string $methodName): bool
     {
-        return $expr instanceof StaticCall
-            && $expr->class instanceof Name
-            && $expr->class->toLowerString() === 'parent'
-            && $expr->name instanceof Identifier
-            && $expr->name->toLowerString() === strtolower($methodName);
+        if (!$expr instanceof StaticCall || !$this->expressionValueResolver->isParentKeyword($expr->class)) {
+            return false;
+        }
+
+        return $expr->name instanceof Identifier && $expr->name->toLowerString() === strtolower($methodName);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
+use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
@@ -53,6 +54,8 @@ final class QueryAnalyzer
 
     private ExpressionTypeAnalyzer $expressionTypeAnalyzer;
 
+    private ExpressionValueResolver $expressionValueResolver;
+
     private QueryCallAnalyzer $queryCallAnalyzer;
 
     private QueryClassMethodAnalyzer $queryClassMethodAnalyzer;
@@ -62,12 +65,14 @@ final class QueryAnalyzer
     public function __construct(
         ActiveRecordRelationAnalyzer $activeRecordRelationAnalyzer,
         ExpressionTypeAnalyzer $expressionTypeAnalyzer,
+        ExpressionValueResolver $expressionValueResolver,
         QueryCallAnalyzer $queryCallAnalyzer,
         QueryClassMethodAnalyzer $queryClassMethodAnalyzer,
         QueryMethodAnalyzer $queryMethodAnalyzer
     ) {
         $this->activeRecordRelationAnalyzer = $activeRecordRelationAnalyzer;
         $this->expressionTypeAnalyzer = $expressionTypeAnalyzer;
+        $this->expressionValueResolver = $expressionValueResolver;
         $this->queryCallAnalyzer = $queryCallAnalyzer;
         $this->queryClassMethodAnalyzer = $queryClassMethodAnalyzer;
         $this->queryMethodAnalyzer = $queryMethodAnalyzer;
@@ -88,7 +93,7 @@ final class QueryAnalyzer
         $root = $this->getChainRoot($query, $scope);
         if ($root instanceof StaticCall && $root->class instanceof Name && $root->class->isSpecialClassName()) {
             $calledClass = $scope->getClassReflection();
-            $canBeSubclass = $root->class->toLowerString() === 'parent';
+            $canBeSubclass = $this->expressionValueResolver->isParentKeyword($root->class);
         } elseif ($root instanceof MethodCall || ($root instanceof StaticCall && $root->class instanceof Expr)) {
             $calledClass = $this->resolveCalledClass($root, $scope);
             $canBeSubclass = false;
