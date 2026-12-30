@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MSpirkov\Yii2\PHPStan\Analyzers;
 
 use MSpirkov\Yii2\PHPStan\Factories\ErrorFactory;
+use MSpirkov\Yii2\PHPStan\Factories\TypeFactory;
 use MSpirkov\Yii2\PHPStan\Resolvers\ExpressionValueResolver;
 use MSpirkov\Yii2\PHPStan\Rules\Identifiers;
 use PhpParser\Node\ArrayItem;
@@ -14,8 +15,10 @@ use PHPStan\Reflection\ClassReflection;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Type\MixedType;
 use PHPStan\Type\ObjectType;
+use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\VerbosityLevel;
+use yii\db\ActiveRecord;
 use yii\db\ExpressionInterface;
 
 /**
@@ -141,6 +144,10 @@ final class ActiveRecordAttributeArrayAnalyzer
             return [];
         }
 
+        if ($this->isNumericStringForNumber($classReflection, $expectedType, $actualType)) {
+            return [];
+        }
+
         return [
             ErrorFactory::create(
                 sprintf(
@@ -155,5 +162,31 @@ final class ActiveRecordAttributeArrayAnalyzer
                 $item->value->getStartLine()
             ),
         ];
+    }
+
+    /**
+     * Checks whether the value for a number attribute is a numeric string, or may be one, as in `numeric-string|false`.
+     * A plain `string` isn't.
+     */
+    private function isNumericStringForNumber(
+        ClassReflection $classReflection,
+        Type $expectedType,
+        Type $actualType
+    ): bool {
+        // The value goes into the SQL without getting into a model, and the database converts it to the type of the
+        // column, while MongoDB stores and compares values with their types
+        if (!$classReflection->is(ActiveRecord::class)) {
+            return false;
+        }
+
+        if ($expectedType->isInteger()->no() && $expectedType->isFloat()->no()) {
+            return false;
+        }
+
+        // `accepts()` can't tell a plain string here: `numeric-string` maybe accepts it. Removing `numeric-string`
+        // changes only a type that includes numeric strings explicitly
+        $otherType = TypeCombinator::remove($actualType, TypeFactory::createNumericString());
+
+        return !$otherType->equals($actualType);
     }
 }
