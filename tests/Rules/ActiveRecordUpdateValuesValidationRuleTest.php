@@ -36,6 +36,21 @@ final class ActiveRecordUpdateValuesValidationRuleTest extends AbstractTestCase
         );
     }
 
+    public function testRuleAcceptsNumericStringsForNumbers(): void
+    {
+        $customerClass = Customer::class;
+
+        $this->analyse(
+            [self::getDataFilePath('numeric-strings')],
+            [
+                [sprintf('Value for attribute "status" on ActiveRecord %s in updateAll() attributes must be int, string given.', $customerClass), 30],
+                [sprintf('Value for attribute "status" on ActiveRecord %s in updateAll() attributes must be int, array<string> given.', $customerClass), 31],
+                [sprintf('Value for attribute "age" on ActiveRecord %s in updateAllCounters() counters must be int, string given.', $customerClass), 32],
+                [sprintf('Value for attribute "status" on ActiveRecord %s in updateAll() attributes must be int, string given.', MongoCustomer::class), 35],
+            ],
+        );
+    }
+
     protected static function getRuleClass(): string
     {
         return ActiveRecordUpdateValuesValidationRule::class;

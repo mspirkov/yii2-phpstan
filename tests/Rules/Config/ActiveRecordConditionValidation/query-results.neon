@@ -1,0 +1,8 @@
+parameters:
+	mspirkovYii2:
+		applicationConfigs:
+			-
+				paths:
+					- tests/Rules/Data/ActiveRecordConditionValidation/query-results
+				files:
+					- tests/Rules/Data/ActiveRecordConditionValidation/query-results/config/main.php

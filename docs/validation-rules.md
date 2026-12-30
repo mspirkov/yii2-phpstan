@@ -92,7 +92,7 @@ Customer::find()->with('orders.oops')->all();       // ✗ typo — no such rela
 
 ## Active Record condition validation
 
-Checks the attributes and value types in the array conditions of `findOne()`, `findAll()`, `deleteAll()`, `updateAll()` and `updateAllCounters()`. An `ExpressionInterface` value fits any attribute.
+Checks the attributes and value types in the array conditions of `findOne()`, `findAll()`, `deleteAll()`, `updateAll()` and `updateAllCounters()`. An `ExpressionInterface` value fits any attribute, and a numeric string fits a number attribute of a `yii\db\ActiveRecord` model.
 
 ```php
 /**
@@ -107,7 +107,8 @@ Customer::findOne(['status' => 1]);                           // ✓
 Customer::findOne(['status' => [1, 2]]);                      // ✓ IN (1, 2)
 Customer::findOne(['updated_at' => new Expression('NOW()')]); // ✓ raw SQL, not type-checked
 Customer::findOne(['statuss' => 1]);                          // ✗ typo — unknown attribute
-Customer::findOne(['status' => '1']);                         // ✗ wrong type — int expected
+Customer::findOne(['status' => '1']);                         // ✓ numeric string
+Customer::findOne(['status' => 'active']);                    // ✗ wrong type — int expected
 Customer::deleteAll(['statuss' => 1]);                        // ✗ typo — unknown attribute
 Customer::updateAll(['status' => 1], ['idd' => 5]);           // ✗ typo — unknown attribute in the condition
 ```
@@ -162,7 +163,7 @@ final class OrderItem extends ActiveRecord { /* ... */ }
 
 ## Active Record update values validation
 
-Checks the attributes and value types in the values of `updateAll()` and `updateAllCounters()`. Unlike in a condition, an array value is a type mismatch, and an `ExpressionInterface` value fits any attribute.
+Checks the attributes and value types in the values of `updateAll()` and `updateAllCounters()`. Unlike in a condition, an array value is a type mismatch. An `ExpressionInterface` value fits any attribute, and a numeric string fits a number attribute of a `yii\db\ActiveRecord` model.
 
 ```php
 /**
@@ -176,6 +177,7 @@ final class Customer extends ActiveRecord { /* ... */ }
 Customer::updateAll(['status' => 1], ['id' => 5]);              // ✓
 Customer::updateAll(['updated_at' => new Expression('NOW()')]); // ✓ raw SQL, not type-checked
 Customer::updateAll(['statuss' => 1]);                          // ✗ typo — unknown attribute
+Customer::updateAll(['status' => '1']);                         // ✓ numeric string
 Customer::updateAll(['status' => 'active']);                    // ✗ wrong type — int expected
 Customer::updateAllCounters(['age' => 1]);                      // ✓
 Customer::updateAllCounters(['agee' => 1]);                     // ✗ typo — unknown attribute

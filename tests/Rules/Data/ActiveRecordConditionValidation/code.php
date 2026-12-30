@@ -38,7 +38,7 @@ final class InvalidCustomerUsage
     public function run(): void
     {
         Customer::findOne(['statuss' => 1]);
-        Customer::findOne(['status' => '1']);
+        Customer::findOne(['status' => 'active']);
         Customer::findOne(['status' => ['bad', 'values']]);
         Customer::findAll(['emial' => 'name@example.com']);
         Customer::deleteAll(['statuss' => 1]);
